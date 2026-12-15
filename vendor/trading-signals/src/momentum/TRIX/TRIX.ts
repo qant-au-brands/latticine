@@ -1,0 +1,69 @@
+import {IndicatorInputShape, ZeroCrossSeries} from '../../base/Indicator.js';
+import {EMA} from '../../trend/EMA/EMA.js';
+
+/**
+ * Triple Smoothed EMA Rate of Change (TRIX)
+ * Type: Momentum
+ *
+ * TRIX was developed by Jack Hutson and reports the percent change of a triple smoothed EMA from one candle to the
+ * next. The triple smoothing filters out moves shorter than the interval, so TRIX only reacts to changes it
+ * considers significant — its zero-line crossings are used as trend-change signals with less whipsaw than raw
+ * momentum oscillators.
+ *
+ * The percent change divides by the current triple EMA, matching Tulip Indicators. Note: TA-Lib and most charting
+ * platforms divide by the previous value instead, so their readings differ slightly.
+ *
+ * @see https://www.investopedia.com/terms/t/trix.asp
+ * @see https://tulipindicators.org/trix
+ */
+export class TRIX extends ZeroCrossSeries {
+  override readonly inputShape = IndicatorInputShape.PRICE;
+
+  readonly #single: EMA;
+  readonly #double: EMA;
+  readonly #triple: EMA;
+  #previousTripleEma?: number;
+  #penultimateTripleEma?: number;
+
+  public readonly interval: number;
+
+  constructor(interval: number) {
+    super();
+    this.interval = interval;
+    this.#single = new EMA(interval);
+    this.#double = new EMA(interval);
+    this.#triple = new EMA(interval);
+  }
+
+  override getRequiredInputs() {
+    return 3 * (this.interval - 1) + 2;
+  }
+
+  update(price: number, replace: boolean) {
+    const single = this.#single.update(price, replace);
+
+    if (this.#single.isStable) {
+      const double = this.#double.update(single, replace);
+
+      if (this.#double.isStable) {
+        const triple = this.#triple.update(double, replace);
+
+        if (this.#triple.isStable) {
+          const previous = replace ? this.#penultimateTripleEma : this.#previousTripleEma;
+
+          if (!replace) {
+            this.#penultimateTripleEma = this.#previousTripleEma;
+          }
+
+          this.#previousTripleEma = triple;
+
+          if (previous !== undefined && triple !== 0) {
+            return this.setResult((100 * (triple - previous)) / triple, replace);
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+}
