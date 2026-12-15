@@ -1,1 +1,3 @@
 graphify-out/graph.json merge=graphify
+# Sample data is kept byte for byte as exported, line endings included.
+fixtures/** -text
