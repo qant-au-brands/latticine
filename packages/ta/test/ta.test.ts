@@ -1,0 +1,46 @@
+import {describe, expect, it} from 'vitest';
+import type {SessionBars} from '@latticine/core';
+import {computeIndicator, defaultParams, findIndicator, INDICATORS, SessionVWAP} from '../src/index.ts';
+
+function bars(closes: number[], days?: number[]): SessionBars {
+  return {
+    t: closes.map((_, i) => i * 60),
+    o: closes,
+    h: closes.map(c => c + 1),
+    l: closes.map(c => c - 1),
+    c: closes,
+    v: closes.map(() => 1),
+    d: days ?? closes.map(() => 20260302),
+  };
+}
+
+describe('indicators', () => {
+  it('computes a simple moving average aligned to the bars', () => {
+    const out = computeIndicator(findIndicator('sma'), {period: 3}, bars([1, 2, 3, 4, 5]));
+    expect(out.value).toEqual([null, null, 2, 3, 4]);
+  });
+
+  it('runs every registered indicator with its defaults', () => {
+    const series = bars(Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01));
+    for (const def of INDICATORS) {
+      const out = computeIndicator(def, defaultParams(def), series);
+      for (const output of def.outputs) {
+        expect(out[output.key], `${def.id}.${output.key}`).toHaveLength(300);
+        expect(out[output.key]!.at(-1), `${def.id}.${output.key}`).toEqual(expect.any(Number));
+      }
+    }
+  });
+
+  it('restarts the session VWAP on each trading day', () => {
+    const out = computeIndicator(findIndicator('session-vwap'), {}, bars([10, 20, 30, 40], [1, 1, 2, 2]));
+    expect(out.value).toEqual([10, 15, 30, 35]);
+  });
+
+  it('extends the vendored library without changing it', () => {
+    const vwap = new SessionVWAP();
+    vwap.add({high: 11, low: 9, close: 10, volume: 1, day: 1});
+    expect(vwap.add({high: 21, low: 19, close: 20, volume: 3, day: 1})).toBe(17.5);
+    expect(vwap.replace({high: 31, low: 29, close: 30, volume: 1, day: 1})).toBe(20);
+    expect(vwap.isStable).toBe(true);
+  });
+});
