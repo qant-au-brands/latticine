@@ -1,0 +1,40 @@
+# OS
+.DS_Store
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+
+# Service account keys - never commit
+*-firebase.json
+firebase-adminsdk-*.json
+
+# Dependencies
+node_modules/
+
+# Next.js build output (when the site materialises)
+.next/
+out/
+
+# Build artefacts
+dist/
+build/
+*.log
+.tsbuildinfo
+
+# graphify local index (rebuilt by post-commit hook)
+graphify-out/
+
+# IDE
+.idea/
+.vscode/
+
+# Scout posture scans - session artefacts, regenerable
+scout-out/
+
+# Superpowers per-session staging - never committed
+.superpowers/
+
+# Cloudflare Origin CA certificate + private key PEM - local-only, never commit
+.origin*
