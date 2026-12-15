@@ -20,6 +20,8 @@ out/
 # Build artefacts
 dist/
 build/
+# Vendored packages keep their published dist/ folders.
+!vendor/*/dist/
 *.log
 .tsbuildinfo
 
