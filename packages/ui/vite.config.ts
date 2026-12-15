@@ -6,10 +6,14 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react()],
   resolve: {
-    alias: {
+    alias: [
       // The vendored copy ships source, not a build, so it is read from src/.
-      'trading-signals': fileURLToPath(new URL('../../vendor/trading-signals/src/index.ts', import.meta.url)),
-    },
+      {find: /^trading-signals$/, replacement: fileURLToPath(new URL('../../vendor/trading-signals/src/index.ts', import.meta.url))},
+      // uPlot is read straight from its vendored build. It is not an npm dependency: a file:
+      // link would install its own build tools as well.
+      {find: /^uplot$/, replacement: fileURLToPath(new URL('../../vendor/uplot/dist/uPlot.esm.js', import.meta.url))},
+      {find: /^uplot\//, replacement: fileURLToPath(new URL('../../vendor/uplot/', import.meta.url))},
+    ],
   },
   // Given as a string so esbuild does not read the vendored tsconfig.json, which extends a file
   // upstream keeps at its monorepo root and the vendored copy does not have.

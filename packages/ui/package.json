@@ -8,7 +8,6 @@
     "@latticine/core": "*",
     "@latticine/ta": "*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "uplot": "file:../../vendor/uplot"
+    "react-dom": "^19.0.0"
   }
 }
