@@ -57,7 +57,8 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 | `packages/server` | The local HTTP server: data files, calendars and bars |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
-| `fixtures/bars` | One month of sample one-minute bars, used by the tests |
+| `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
+| `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
 | `vendor` | Third-party libraries kept in the repo unchanged (see below) |
 
 ## Vendored libraries

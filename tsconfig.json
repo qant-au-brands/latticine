@@ -17,5 +17,5 @@
       "trading-signals": ["vendor/trading-signals/src/index.ts"]
     }
   },
-  "include": ["packages/*/src", "packages/*/test", "vitest.config.ts", "packages/ui/vite.config.ts"]
+  "include": ["packages/*/src", "packages/*/test", "scripts/*.ts", "vitest.config.ts", "packages/ui/vite.config.ts"]
 }

@@ -1,7 +1,39 @@
 # Sample bars
 
-One-minute bars for March 2026, kept exactly as exported (bytes unchanged) so the importer is
-tested on real-world input, defects included.
+Two kinds of file, for AUDUSD and XAUUSD:
+
+- **Raw:** one-minute bars for March 2026, kept exactly as exported (bytes unchanged) so the
+  importer is tested on real-world input, defects included.
+- **Derived:** built from each instrument's full one-minute history by
+  `scripts/build-sample-bars.ts`, with the instrument's default calendar, exactly as the app
+  builds bars:
+
+| Timeframe | Trading days | AUDUSD bars | XAUUSD bars |
+|---|---|---|---|
+| D1 | whole history (from 5 August 2003 and 6 May 2003) to 30 October 2026 | 6,049 | 6,088 |
+| H1 | 3 November 2025 to 30 October 2026 | 6,176 | 5,889 |
+| M30 | 3 August to 30 October 2026 | 3,072 | 2,985 |
+| M15 | 3 August to 30 October 2026 | 6,144 | 5,970 |
+| M5 | 3 August to 30 October 2026 | 18,430 | 17,910 |
+| M1 | 3 August to 30 October 2026 | 91,526 | 89,548 |
+
+Derived files use the same format, with each bar labelled by the instant its period opens on
+the calendar (a D1 bar opens at 17:00 New York, 21:00 or 22:00 UTC the evening before its
+trading day, even for gold, whose first trade of the day is at 18:00). The script drops the
+rows the importer drops (nine AUDUSD placeholder rows, one malformed XAUUSD line) and sums
+the nine negative AUDUSD volumes as zero. Over the whole history, 9,684 AUDUSD and 68,145
+XAUUSD minutes fall where today's calendars say the market is shut (older years kept other
+hours); they are kept in the bars they fall in. `packages/core/test/derived.test.ts` checks
+that every longer file is exactly what the app builds from a shorter one, and that the H1 file
+matches the raw March file.
+
+To rebuild them from a full history file (header and columns as below):
+
+```
+npx tsx scripts/build-sample-bars.ts AUDUSD.txt XAUUSD.txt
+```
+
+## Raw files
 
 | File | Instrument | Rows | Line endings |
 |---|---|---|---|
