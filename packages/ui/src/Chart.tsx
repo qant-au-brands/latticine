@@ -1,0 +1,211 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+import uPlot from 'uplot';
+import {type CalendarSpec, ymdToMs} from '@latticine/core';
+import type {IndicatorDef, IndicatorOutputs} from '@latticine/ta';
+import type {BarsResponse} from './api.ts';
+import {candlesPlugin, navigationPlugin, sessionLinesPlugin} from './plugins.ts';
+import {cssVar, type IndicatorInstance, SERIES_COLOURS} from './model.ts';
+
+export interface PlottedIndicator {
+  instance: IndicatorInstance;
+  def: IndicatorDef;
+  outputs: IndicatorOutputs;
+}
+
+interface Props {
+  data: BarsResponse;
+  calendar: CalendarSpec | undefined;
+  indicators: PlottedIndicator[];
+}
+
+const SEPARATE_PANE_HEIGHT = 130;
+const INITIAL_BARS = 150;
+
+/** Decimal places the prices are quoted to, read from the data. */
+function priceDecimals(values: number[]): number {
+  let decimals = 0;
+  for (const v of values.slice(-500)) decimals = Math.max(decimals, (String(v).split('.')[1] ?? '').length);
+  return Math.min(decimals, 6);
+}
+
+export function Chart({data, calendar, indicators}: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<{key: BarsResponse; min: number; max: number} | null>(null);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const bars = data.bars;
+  const n = bars.t.length;
+  const decimals = useMemo(() => priceDecimals(bars.c), [bars]);
+  const timezone = calendar?.timezone ?? 'UTC';
+
+  const label = useMemo(() => {
+    const time = new Intl.DateTimeFormat('en-GB', {timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    const date = new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
+    return (i: number) => (data.timeframe === 'D1' ? date.format(ymdToMs(bars.d[i]!)) : time.format(bars.t[i]! * 1000));
+  }, [bars, data.timeframe, timezone]);
+
+  useEffect(() => {
+    const root = host.current;
+    if (!root) return;
+    const xs = Array.from({length: n}, (_, i) => i);
+    const separate = indicators.filter(p => p.def.pane === 'separate');
+    const overlays = indicators.filter(p => p.def.pane === 'price');
+    const colour = (k: number) => cssVar(SERIES_COLOURS[k % SERIES_COLOURS.length]!);
+    const axisStroke = cssVar('--axis');
+    const gridStroke = cssVar('--grid');
+    const syncKey = `latticine-${Math.random()}`;
+
+    const tickTime = new Intl.DateTimeFormat('en-GB', {timeZone: timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    const tickDate = new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', day: 'numeric', month: 'short', year: '2-digit'});
+    const tick = (i: number) => (data.timeframe === 'D1' ? tickDate.format(ymdToMs(bars.d[i]!)) : tickTime.format(bars.t[i]! * 1000));
+
+    const xAxis = (show: boolean): uPlot.Axis => ({
+      show,
+      stroke: axisStroke,
+      grid: {stroke: gridStroke, width: 1},
+      ticks: {stroke: gridStroke},
+      space: 110,
+      incrs: [1, 2, 3, 4, 6, 8, 12, 24, 48, 96, 120, 240, 480, 960, 1440, 2880, 5760, 11520, 23040],
+      values: (_u, splits) => splits.map(i => (Number.isInteger(i) && i >= 0 && i < n ? tick(i) : '')),
+    });
+    const yAxis = (): uPlot.Axis => ({
+      side: 1,
+      stroke: axisStroke,
+      grid: {stroke: gridStroke, width: 1},
+      ticks: {stroke: gridStroke},
+      size: 70,
+      // Enough decimals to tell neighbouring labels apart, from the step between them.
+      values: (_u, splits, _axis, _space, step) => splits.map(v => v.toFixed(Math.max(0, Math.min(8, Math.ceil(-Math.log10(step)))))),
+    });
+    const padded: uPlot.Range.Function = (_u, min, max) => {
+      if (min == null || max == null) return [0, 1];
+      const pad = (max - min) * 0.06 || Math.abs(max) * 0.001 || 1;
+      return [min - pad, max + pad];
+    };
+
+    const plots: uPlot[] = [];
+    let syncing = false;
+    const syncScale = (u: uPlot, key: string) => {
+      if (key !== 'x' || syncing) return;
+      syncing = true;
+      const {min, max} = u.scales.x;
+      view.current = {key: data, min: min!, max: max!};
+      for (const other of plots) if (other !== u) other.setScale('x', {min: min!, max: max!});
+      syncing = false;
+    };
+    let frame = 0;
+    const onCursor = (u: uPlot) => {
+      cancelAnimationFrame(frame);
+      const idx = u.cursor.idx;
+      frame = requestAnimationFrame(() => setCursor(idx ?? null));
+    };
+    const common = (extra: Partial<uPlot.Options>, last: boolean): Partial<uPlot.Options> => ({
+      legend: {show: false},
+      cursor: {sync: {key: syncKey}, drag: {x: false, y: false}, points: {show: false}, bind: {dblclick: () => () => null}},
+      scales: {x: {time: false}, y: {range: padded}},
+      padding: [8, 0, last ? 0 : 4, 8],
+      plugins: [navigationPlugin(n, () => plots, INITIAL_BARS)],
+      ...extra,
+    });
+
+    const panes: HTMLDivElement[] = [];
+    const addPane = (title?: string) => {
+      const pane = document.createElement('div');
+      pane.className = 'pane';
+      if (title) {
+        const tag = document.createElement('span');
+        tag.className = 'pane-label';
+        tag.textContent = title;
+        pane.append(tag);
+      }
+      root.append(pane);
+      panes.push(pane);
+      return pane;
+    };
+
+    // The price pane: high and low drive the price scale, the candles are drawn by a plugin under the lines.
+    let k = 0;
+    const overlaySeries: uPlot.Series[] = [];
+    const overlayData: (number | null)[][] = [];
+    for (const p of overlays) {
+      for (const output of p.def.outputs) {
+        overlaySeries.push({label: output.label, stroke: colour(k), width: 1.25, points: {show: false}});
+        overlayData.push(p.outputs[output.key]!);
+      }
+      k++;
+    }
+    const priceOpts = {
+      ...common(
+        {
+          series: [{}, {label: 'High', stroke: 'transparent', points: {show: false}}, {label: 'Low', stroke: 'transparent', points: {show: false}}, ...overlaySeries],
+          axes: [xAxis(separate.length === 0), yAxis()],
+          hooks: {setScale: [syncScale], setCursor: [onCursor]},
+        },
+        separate.length === 0
+      ),
+    } as uPlot.Options;
+    priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down'))];
+    plots.push(new uPlot({...priceOpts, width: 100, height: 100}, [xs, bars.h, bars.l, ...overlayData] as uPlot.AlignedData, addPane()));
+
+    separate.forEach((p, index) => {
+      const series: uPlot.Series[] = p.def.outputs.map(output => {
+        const stroke = colour(k++);
+        return output.style === 'histogram'
+          ? {label: output.label, stroke, fill: stroke + '66', width: 0, paths: uPlot.paths.bars!({size: [0.6, 100]}), points: {show: false}}
+          : {label: output.label, stroke, width: 1.25, points: {show: false}};
+      });
+      const last = index === separate.length - 1;
+      const title = `${p.def.name}${p.def.params.length ? ` (${p.def.params.map(q => p.instance.params[q.key]).join(', ')})` : ''}`;
+      const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
+      plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...p.def.outputs.map(o => p.outputs[o.key]!)] as uPlot.AlignedData, addPane(title)));
+    });
+
+    const layout = () => {
+      const width = root.clientWidth;
+      const total = root.clientHeight;
+      const priceHeight = Math.max(200, total - separate.length * SEPARATE_PANE_HEIGHT);
+      plots.forEach((u, i) => u.setSize({width, height: i === 0 ? priceHeight : SEPARATE_PANE_HEIGHT}));
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(root);
+
+    // Keep the zoom when only the indicators change; start at the latest bars for new data.
+    const keep = view.current?.key === data ? view.current : null;
+    plots[0]!.setScale('x', keep ?? {min: Math.max(-0.5, n - INITIAL_BARS - 0.5), max: n - 0.5 + 3});
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      plots.forEach(u => u.destroy());
+      panes.forEach(p => p.remove());
+    };
+  }, [data, bars, indicators, n, decimals, timezone]);
+
+  const i = cursor ?? n - 1;
+  const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));
+
+  return (
+    <div className="chart">
+      <div className="legend">
+        <span className="legend-time">{label(i)}</span>
+        <span>O {fmt(bars.o[i])}</span>
+        <span>H {fmt(bars.h[i])}</span>
+        <span>L {fmt(bars.l[i])}</span>
+        <span>C {fmt(bars.c[i])}</span>
+        <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
+        {indicators.map(p =>
+          p.def.outputs.map(o => {
+            const v = p.outputs[o.key]![i];
+            return (
+              <span key={`${p.instance.uid}-${o.key}`} className="legend-indicator">
+                {o.label} {v == null ? '–' : p.def.pane === 'price' ? fmt(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 4)}
+              </span>
+            );
+          })
+        )}
+      </div>
+      <div className="panes" ref={host} />
+      <p className="hint chart-hint">Scroll to zoom, drag to pan, double-click to return to the latest bars. Times are {timezone === 'UTC' ? 'UTC' : `${timezone} time`}.</p>
+    </div>
+  );
+}

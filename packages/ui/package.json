@@ -1,0 +1,14 @@
+{
+  "name": "@latticine/ui",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@latticine/core": "*",
+    "@latticine/ta": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "uplot": "file:../../vendor/uplot"
+  }
+}
