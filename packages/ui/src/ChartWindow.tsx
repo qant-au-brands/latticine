@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {computeIndicator, defaultParams, findIndicator, INDICATORS} from '@latticine/ta';
 import {api, type BarsResponse, type DatasetInfo} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
@@ -71,7 +71,13 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
 
         <div className="segmented" role="group" aria-label="Timeframe">
           {TIMEFRAMES.map(tf => (
-            <button key={tf} className={tf === doc.timeframe ? 'on' : ''} onClick={() => set({timeframe: tf as Timeframe})}>
+            <button
+              key={tf}
+              className={tf === doc.timeframe ? 'on' : ''}
+              onClick={() => set({timeframe: tf as Timeframe})}
+              disabled={dataset !== undefined && !atLeast(tf, dataset.baseTimeframe)}
+              title={dataset && !atLeast(tf, dataset.baseTimeframe) ? `This file holds ${dataset.baseTimeframe} bars` : undefined}
+            >
               {tf}
             </button>
           ))}

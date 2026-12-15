@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import type {DatasetInfo} from './api.ts';
 import type {ChartDoc} from './model.ts';
 
@@ -12,11 +12,15 @@ interface Props {
 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 
+/** H1, or the file's own timeframe when that is longer. */
+const defaultTimeframe = (info: DatasetInfo | undefined): Timeframe =>
+  info && !atLeast('H1', info.baseTimeframe) ? info.baseTimeframe : 'H1';
+
 export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [dataset, setDataset] = useState(datasets[0]?.id ?? '');
   const [calendar, setCalendar] = useState(datasets[0]?.defaultCalendar ?? calendars[0]?.id ?? '');
-  const [timeframe, setTimeframe] = useState<Timeframe>('H1');
+  const [timeframe, setTimeframe] = useState<Timeframe>(defaultTimeframe(datasets[0]));
 
   useEffect(() => {
     ref.current?.showModal();
@@ -24,10 +28,15 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
 
   const pickDataset = (id: string) => {
     setDataset(id);
-    // Each file brings its own default calendar; the user can still pick another.
+    // Each file brings its own default calendar and timeframe; the user can still pick another.
     const info = datasets.find(d => d.id === id);
-    if (info) setCalendar(info.defaultCalendar);
+    if (info) {
+      setCalendar(info.defaultCalendar);
+      setTimeframe(defaultTimeframe(info));
+    }
   };
+
+  const base = datasets.find(d => d.id === dataset)?.baseTimeframe ?? 'M1';
 
   const chosenCalendar = calendars.find(c => c.id === calendar);
 
@@ -69,7 +78,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
         <label>
           Timeframe
           <select value={timeframe} onChange={e => setTimeframe(e.target.value as Timeframe)}>
-            {TIMEFRAMES.map(tf => (
+            {TIMEFRAMES.filter(tf => atLeast(tf, base)).map(tf => (
               <option key={tf}>{tf}</option>
             ))}
           </select>

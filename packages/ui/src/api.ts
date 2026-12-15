@@ -6,6 +6,7 @@ export interface DatasetInfo {
   file: string;
   bytes: number;
   defaultCalendar: string;
+  baseTimeframe: Timeframe;
 }
 
 export interface BarsResponse {

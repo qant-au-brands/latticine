@@ -3,7 +3,7 @@ import {stat} from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {DataStore} from './data.ts';
 
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
@@ -35,8 +35,11 @@ async function api(url: URL, res: http.ServerResponse): Promise<void> {
       if (!dataset) return sendJson(res, 404, {error: `no dataset ${id}`});
       if (!calendar) return sendJson(res, 400, {error: 'unknown calendar'});
       if (!TIMEFRAMES.includes(timeframe)) return sendJson(res, 400, {error: `unknown timeframe ${timeframe}`});
+      if (!atLeast(timeframe, dataset.baseTimeframe)) {
+        return sendJson(res, 400, {error: `${dataset.file} holds ${dataset.baseTimeframe} bars, so it cannot be shown as ${timeframe}`});
+      }
       const parsed = await store.parsed(id);
-      const {bars, outsideSession} = resample(parsed.bars, calendar, timeframe);
+      const {bars, outsideSession} = resample(parsed.bars, calendar, timeframe, dataset.baseTimeframe);
       return sendJson(res, 200, {
         dataset: id,
         symbol: dataset.symbol,

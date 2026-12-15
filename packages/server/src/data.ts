@@ -1,6 +1,14 @@
 import {open, readdir, readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
-import {Calendar, type CalendarSpec, defaultCalendarFor, type ParsedFile, parseBarsCsv} from '@latticine/core';
+import {
+  Calendar,
+  type CalendarSpec,
+  defaultCalendarFor,
+  inferTimeframe,
+  type ParsedFile,
+  parseBarsCsv,
+  type Timeframe,
+} from '@latticine/core';
 
 export interface DatasetInfo {
   id: string;
@@ -8,6 +16,8 @@ export interface DatasetInfo {
   file: string;
   bytes: number;
   defaultCalendar: string;
+  /** The file's own timeframe; a chart can show this or anything longer. */
+  baseTimeframe: Timeframe;
 }
 
 /** Reads the bar files in the data folders and the calendar files, and keeps parsed files in memory. */
@@ -38,13 +48,14 @@ export class DataStore {
         const file = path.join(dir, name);
         const id = name.replace(/\.(csv|txt)$/i, '');
         if (datasets.has(id)) continue;
-        const symbol = await readSymbol(file);
+        const {symbol, baseTimeframe} = await readHead(file);
         datasets.set(id, {
           id,
           symbol: symbol || id,
           file: name,
           bytes: (await stat(file)).size,
           defaultCalendar: defaultCalendarFor(symbol || id, specs),
+          baseTimeframe,
           path: file,
         });
       }
@@ -82,17 +93,24 @@ export class DataStore {
   }
 }
 
-/** The symbol from the first data row, read without loading the whole file. */
-async function readSymbol(file: string): Promise<string> {
+/**
+ * The symbol and the timeframe of a bar file, read from its first few kilobytes without
+ * loading the whole file.
+ */
+async function readHead(file: string): Promise<{symbol: string; baseTimeframe: Timeframe}> {
   const handle = await open(file, 'r');
   try {
-    const buffer = Buffer.alloc(4096);
+    const buffer = Buffer.alloc(8192);
     const {bytesRead} = await handle.read(buffer, 0, buffer.length, 0);
     const lines = buffer.subarray(0, bytesRead).toString('utf8').split('\n');
-    const header = (lines[0] ?? '').toLowerCase();
-    if (!/ticker|symbol/.test(header)) return '';
-    const column = header.split(',').findIndex(h => /ticker|symbol/.test(h));
-    return (lines[1] ?? '').split(',')[column]?.trim() ?? '';
+    if (bytesRead === buffer.length) lines.pop(); // the last line may be cut short
+    let parsed;
+    try {
+      parsed = parseBarsCsv(lines.join('\n'));
+    } catch {
+      return {symbol: '', baseTimeframe: 'M1'};
+    }
+    return {symbol: parsed.symbol, baseTimeframe: inferTimeframe(parsed.bars.t)};
   } finally {
     await handle.close();
   }
