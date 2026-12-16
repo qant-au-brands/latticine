@@ -238,7 +238,15 @@ export function eventStudy(sources: Source[], options: EventStudyOptions, others
     const frame = buildFrame(source, {timeframe: options.timeframe});
     const instruments = new Map([...others, ...sources.map(s => [s.symbol, s] as const)].filter(([symbol]) => symbol !== source.symbol));
     const ctx: ExprContext = {frame, source, instruments};
-    const condition = conditionOn(options.condition, ctx);
+    let condition: ReturnType<typeof conditionOn>;
+    try {
+      condition = conditionOn(options.condition, ctx);
+    } catch (e) {
+      // With several instruments, say which one the condition failed on: XAUUSD.close works on
+      // every instrument but XAUUSD itself.
+      if (e instanceof ExprError && sources.length > 1) throw new ExprError(`on ${source.symbol}: ${e.message}`, e.at);
+      throw e;
+    }
     const sample = sampleOf(condition.values, longest);
     if (sample.index.length === 0) throw new Error(`the condition is never known on ${source.symbol} at ${options.timeframe}`);
     const warmup = Math.max(sample.warmup, condition.warmup);

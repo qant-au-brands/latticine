@@ -171,6 +171,12 @@ describe('the event study', () => {
     expect(() => eventStudy([test, test], {condition: THREE_UP, timeframe: 'H1'})).toThrow('once');
   });
 
+  it('names the instrument a condition fails on when there are several', () => {
+    const copy = {...test, symbol: 'COPY'};
+    // COPY.close is another instrument for TEST, and an unknown name on COPY itself.
+    expect(() => eventStudy([test, copy], {condition: 'COPY.close > COPY.close[1]', timeframe: 'H1'})).toThrow('on COPY: unknown name COPY');
+  });
+
   it('uses the shift for an outside condition and the rebuilt series for one that reads its own prices', () => {
     const outside = eventStudy([test], {condition: FLAG_ON, timeframe: 'H1', simulations: 99}, others);
     expect(outside.test).toBe('shift');
