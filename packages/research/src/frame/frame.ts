@@ -221,3 +221,18 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
 
   return {symbol: source.symbol, timeframe: spec.timeframe, calendar: source.calendar.id, bars, close, columns, joins};
 }
+
+/**
+ * The same frame with other prices on the same bars, such as a series rebuilt for a simulation.
+ * The bar times stay, so the session columns and other instruments' columns are kept; columns
+ * computed from the old prices (indicators, longer timeframes, custom) are dropped.
+ */
+export function withPrices(frame: Frame, bars: SessionBars): Frame {
+  const n = frame.bars.t.length;
+  if (bars.t.length !== n) throw new Error(`the new prices have ${bars.t.length} bars, not ${n}`);
+  for (let i = 0; i < n; i++) if (bars.t[i] !== frame.bars.t[i]) throw new Error('the new prices must be on the same bars');
+  const columns = new Map<string, Column>();
+  for (const c of priceColumns(bars)) columns.set(c.name, {...c, kind: 'price', source: `${frame.symbol} ${frame.timeframe}, rebuilt`});
+  for (const [name, column] of frame.columns) if (column.kind === 'session' || column.kind === 'reference') columns.set(name, column);
+  return {...frame, bars, columns};
+}

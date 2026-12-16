@@ -30,6 +30,12 @@ export interface ExprResult {
   outputs: SeriesOutput[];
   /** Where it belongs on a chart: over the price, or in a pane of its own. */
   pane: 'price' | 'separate';
+  /**
+   * True when it reads the frame instrument's own prices: a price, one of its own timeframes,
+   * an indicator on its own bars, or one of its price, indicator, longer-timeframe or custom
+   * columns. False when it reads only the calendar, numbers or other instruments.
+   */
+  readsOwnPrices: boolean;
 }
 
 /** Everything an expression can read. */
@@ -70,13 +76,18 @@ export function evaluate(text: string, ctx: ExprContext): ExprResult {
   const ev = new Evaluator(ctx);
   const value = ev.eval(parse(text));
   if (value.type !== 'series') throw new ExprError(value.type === 'bars' ? `${value.scope.label} is bars, not a series: pick a field such as ${value.scope.label}.close` : `${value.name} needs a field after it`, 0);
-  return {text, outputs: value.outputs, pane: value.pane};
+  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices};
 }
+
+/** Columns computed from the frame instrument's own prices. */
+const OWN_COLUMNS = new Set(['price', 'indicator', 'higher', 'custom']);
 
 class Evaluator {
   readonly #ctx: ExprContext;
   readonly #n: number;
   readonly #scopes = new Map<string, BarsScope>();
+  /** Set when anything evaluated reads the frame instrument's own prices. */
+  readsOwnPrices = false;
 
   constructor(ctx: ExprContext) {
     this.#ctx = ctx;
@@ -90,6 +101,7 @@ class Evaluator {
       case 'column': {
         const column = this.#ctx.frame.columns.get(node.name);
         if (!column) throw new ExprError(`there is no column named '${node.name}'`, node.at);
+        if (OWN_COLUMNS.has(column.kind)) this.readsOwnPrices = true;
         return this.#single(column.values, 'number', node.name);
       }
       case 'name':
@@ -132,6 +144,7 @@ class Evaluator {
     if (price) {
       const f = PRICE_NAMES[price]!;
       const b = this.#ctx.frame.bars;
+      this.readsOwnPrices = true;
       return this.#single(Float64Array.from({length: this.#n}, (_, i) => f(b, i)), 'number', name, price === 'volume' ? 'separate' : 'price');
     }
     if (lower === 'true' || lower === 'false') return this.#single(new Float64Array(this.#n).fill(lower === 'true' ? 1 : 0), 'bool', lower);
@@ -147,6 +160,7 @@ class Evaluator {
       const name = `${of.name}.${node.field}`;
       const column = this.#ctx.frame.columns.get(name);
       if (!column) throw new ExprError(`there is no column named ${name}`, node.at);
+      if (OWN_COLUMNS.has(column.kind)) this.readsOwnPrices = true;
       return this.#single(column.values, 'number', name);
     }
     if (of.type === 'bars') {
@@ -349,6 +363,7 @@ class Evaluator {
     const label = `${def.id.toUpperCase().replace(/-/g, '_')}(${[...def.params.map(p => String(params[p.key])), ...inputLabel].join(', ')})`;
     if (inputValue === undefined || inputValue.type === 'bars') {
       const scope = inputValue?.type === 'bars' ? inputValue.scope : null;
+      if (!scope) this.readsOwnPrices = true;
       const bars = scope?.bars ?? this.#ctx.frame.bars;
       const own = new Map(def.outputs.map(o => [o.key, new Float64Array(bars.t.length).fill(NaN)]));
       const step = def.create(params);
@@ -412,6 +427,7 @@ class Evaluator {
   /** This instrument at a longer timeframe, lined up by each bar's close. No age limit: its own last closed bar is the newest thing known. */
   #timeframe(tf: Timeframe, at: number): BarsScope {
     const {frame, source} = this.#ctx;
+    this.readsOwnPrices = true;
     if (tf === frame.timeframe) return {label: tf, bars: frame.bars, index: null};
     if (TIMEFRAME_MINUTES[tf] < TIMEFRAME_MINUTES[frame.timeframe]) {
       throw new ExprError(`${tf} is shorter than the chart's ${frame.timeframe}; only longer timeframes can be lined up on it`, at);

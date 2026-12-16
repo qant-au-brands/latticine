@@ -1,5 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {
+  arRebuild,
+  arResiduals,
+  autocovariance,
+  fitAR,
   benjaminiHochberg,
   binomialCdf,
   bonferroni,
@@ -229,5 +233,41 @@ describe('block bootstrap', () => {
     }
     // White noise needs no blocks.
     expect(optimalBlockLength(ar1(0, 500, 3)).stationary).toBe(1);
+  });
+});
+
+describe('autoregression', () => {
+  it('recovers the coefficient of an AR(1) series', () => {
+    const fit = fitAR(ar1(-0.3, 20000, 11));
+    expect(fit.order).toBeGreaterThanOrEqual(1);
+    expect(Math.abs(fit.coefficients[0]! + 0.3)).toBeLessThan(0.03);
+    for (const c of fit.coefficients.slice(1)) expect(Math.abs(c)).toBeLessThan(0.03);
+  });
+
+  it('solves the Yule-Walker equations: order 2 against the two-by-two system solved directly', () => {
+    const x = ar1(0.5, 3000, 5);
+    const fit = fitAR(x, 10, 2);
+    const [r0, r1, r2] = [0, 1, 2].map(k => autocovariance(x, k)) as [number, number, number];
+    const det = r0 * r0 - r1 * r1;
+    expect(fit.coefficients[0]).toBeCloseTo((r1 * r0 - r1 * r2) / det, 12);
+    expect(fit.coefficients[1]).toBeCloseTo((r0 * r2 - r1 * r1) / det, 12);
+  });
+
+  it('picks no terms, or only negligible ones, for white noise', () => {
+    for (const c of fitAR(ar1(0, 5000, 3)).coefficients) expect(Math.abs(c)).toBeLessThan(0.05);
+  });
+
+  it('rebuilds by the recursion, worked by hand', () => {
+    // x0 = 1 + 1 = 2; x1 = 1 - 2 + 0.5 (2 - 1) = -0.5; x2 = 1 + 3 + 0.5 (-0.5 - 1) - 0.2 (2 - 1) = 3.05.
+    const fit = {order: 2, mean: 1, coefficients: [0.5, -0.2], variance: 1, aic: []};
+    const out = arRebuild([1, 2, 3], fit, t => (t === 1 ? -1 : 1));
+    expect(Array.from(out).map(v => Number(v.toFixed(12)))).toEqual([2, -0.5, 3.05]);
+  });
+
+  it('gives the series back when every sign is kept', () => {
+    const x = ar1(-0.3, 2000, 8).map(v => v * 0.001 + 0.00002);
+    const fit = fitAR(x);
+    const back = arRebuild(arResiduals(x, fit), fit, () => 1);
+    for (let i = 0; i < x.length; i++) expect(back[i]).toBeCloseTo(x[i]!, 15);
   });
 });

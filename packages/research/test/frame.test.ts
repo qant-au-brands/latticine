@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar} from '@latticine/core';
-import {buildFrame, type Source} from '../src/index.ts';
+import {buildFrame, type Source, withPrices} from '../src/index.ts';
 import {calendar, sample, utc} from './fixtures.ts';
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -103,5 +103,27 @@ describe('session features', () => {
   it('uses the calendar it is given', () => {
     const utcFrame = buildFrame({...aud, calendar: calendar('utc')}, {timeframe: 'D1', session: ['session.minute']});
     expect(utcFrame.columns.get('session.minute')!.values[0]).toBe(0);
+  });
+});
+
+describe('a frame with other prices', () => {
+  const aud = sample('AUDUSD-H1-2025-11-to-2026-10');
+  const xau = sample('XAUUSD-H1-2025-11-to-2026-10');
+  const frame = buildFrame(aud, {timeframe: 'H1', indicators: [{id: 'rsi'}], higher: [{timeframe: 'H4'}], references: [{source: xau}]});
+  const doubled = {...frame.bars, o: frame.bars.o.map(x => x * 2), h: frame.bars.h.map(x => x * 2), l: frame.bars.l.map(x => x * 2), c: frame.bars.c.map(x => x * 2)};
+
+  it('takes the new prices and keeps what depends only on time or on other instruments', () => {
+    const swapped = withPrices(frame, doubled);
+    expect(swapped.bars).toBe(doubled);
+    expect(swapped.columns.get('close')!.values[100]).toBe(frame.bars.c[100]! * 2);
+    expect(swapped.columns.get('session.minute')).toBe(frame.columns.get('session.minute'));
+    expect(swapped.columns.get('XAUUSD.close')).toBe(frame.columns.get('XAUUSD.close'));
+    expect(['rsi_14', 'H4.close'].filter(name => swapped.columns.has(name))).toEqual([]);
+    expect(swapped.close).toBe(frame.close);
+  });
+
+  it('refuses prices on other bars', () => {
+    expect(() => withPrices(frame, {...doubled, t: doubled.t.map(t => t + 60)})).toThrow('the same bars');
+    expect(() => withPrices(frame, {...doubled, t: doubled.t.slice(1)})).toThrow('bars, not');
   });
 });

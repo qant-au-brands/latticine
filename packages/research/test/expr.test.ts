@@ -194,6 +194,16 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD(XAUUSD, H4)', ctx)).toThrow('must be a number written out');
   });
 
+  it("says whether it reads the instrument's own prices", () => {
+    const own = (text: string) => evaluate(text, ctx).readsOwnPrices;
+    for (const text of ['RSI(14) < 30', 'H4.close > H4.open', 'C > C[1] and C[1] > C[2]', "'close' > 1", 'HH(12) > 0', 'H1.close > 0', 'volume > 0']) {
+      expect(own(text), text).toBe(true);
+    }
+    for (const text of ['session.minute == 600', 'XAUUSD.close > XAUUSD.close[1]', 'ATR(14, XAUUSD) > SMA(20, XAUUSD.close)', "'session.weekday' == 1 and 2 > 1", 'HH(12, XAUUSD) > 0']) {
+      expect(own(text), text).toBe(false);
+    }
+  });
+
   it('lines a longer timeframe up exactly as a frame does', () => {
     expect(values('H4.close', ctx)).toEqual(column('H4.close'));
     expect(values('RSI(14, H4)', ctx)).toEqual(column('H4.rsi_14'));
