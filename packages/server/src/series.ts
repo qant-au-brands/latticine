@@ -2,6 +2,7 @@ import {atLeast, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {buildFrame, evaluate, ExprError, type ExprContext, instrumentsIn, type Source} from '@latticine/research';
 import {INDICATORS} from '@latticine/ta';
 import type {DataStore} from './data.ts';
+import {instrument, otherSymbols} from './instruments.ts';
 
 /** The indicator list for the chart's picker: everything the descriptor files declare. */
 export function indicatorList() {
@@ -53,12 +54,12 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
   }
   const ctx: ExprContext = {frame: await frame, source, instruments: new Map()};
 
-  const symbols = [...new Set(store.datasets().map(d => d.symbol))].filter(s => s !== dataset.symbol);
+  const symbols = otherSymbols(store, [dataset.symbol]);
   const items: SeriesItem[] = [];
   for (const item of request.items) {
     try {
       for (const symbol of instrumentsIn(item.expr, symbols)) {
-        if (!ctx.instruments!.has(symbol)) ctx.instruments!.set(symbol, await instrument(store, symbol, request.timeframe, parsed.bars.t));
+        if (!ctx.instruments!.has(symbol)) ctx.instruments!.set(symbol, await instrument(store, symbol, request.timeframe, parsed.bars.t[0] ?? 0, parsed.bars.t.at(-1) ?? 0));
       }
       const result = evaluate(item.expr, ctx);
       items.push({
@@ -72,18 +73,4 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
     }
   }
   return {items};
-}
-
-async function instrument(store: DataStore, symbol: string, timeframe: Timeframe, chartTimes: number[]): Promise<Source> {
-  const first = chartTimes[0] ?? 0;
-  const last = chartTimes.at(-1) ?? 0;
-  let best: {source: Source; overlap: number} | null = null;
-  for (const d of store.datasets().filter(d => d.symbol === symbol && atLeast(timeframe, d.baseTimeframe))) {
-    const bars = (await store.parsed(d.id)).bars;
-    const overlap = Math.max(0, Math.min(last, bars.t.at(-1) ?? 0) - Math.max(first, bars.t[0] ?? 0));
-    const calendar = store.calendar(d.defaultCalendar)!;
-    if (!best || overlap > best.overlap) best = {source: {symbol, bars, timeframe: d.baseTimeframe, calendar}, overlap};
-  }
-  if (!best) throw new ExprError(`no ${symbol} file can be shown at ${timeframe}`, 0);
-  return best.source;
 }
