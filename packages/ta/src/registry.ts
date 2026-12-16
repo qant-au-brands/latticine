@@ -22,14 +22,16 @@ export interface BarInput {
 
 export type ParamDef = ParamDescriptor;
 
-/** What an output holds: a number, true/false (1/0), or a reading (+1, -1, 0). */
-export type OutputKind = 'number' | 'bool' | 'reading';
+/** What an output holds: a number, true/false (1/0), a reading (+1, -1, 0), or a position (1 long, -1 short, 0 flat). */
+export type OutputKind = 'number' | 'bool' | 'reading' | 'signal';
 
 export interface OutputDef {
   key: string;
   label: string;
   style?: 'line' | 'histogram';
   kind: OutputKind;
+  /** 1 when each value arrives one input late and belongs on the bar before (see the descriptor's `lookAhead`). */
+  lookAhead?: 1;
 }
 
 /** Takes the next input, returns the indicator's outputs for it, or null while it warms up. */
@@ -71,7 +73,7 @@ function reader(d: IndicatorDescriptor, withReading: boolean) {
 
 function define(d: IndicatorDescriptor): IndicatorDef {
   const sample = instantiate(d);
-  const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number'}));
+  const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number', ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})}));
   const withReading = typeof sample.getSignal === 'function';
   if (withReading) outputs.push({key: 'reading', label: 'Reading', kind: 'reading'});
   const read = reader(d, withReading);

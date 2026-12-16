@@ -3,6 +3,7 @@ export * from './frame/lookahead.ts';
 export * from './frame/session.ts';
 export * from './frame/time.ts';
 export * from './stats/bootstrap.ts';
+export * from './stats/correlation.ts';
 export * from './stats/interval.ts';
 export * from './stats/multiple.ts';
 export * from './stats/numerics.ts';

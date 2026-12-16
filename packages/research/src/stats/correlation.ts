@@ -1,0 +1,205 @@
+/*
+ * How two series move together, each measure over one window of equal-length values with no
+ * unknowns. The expression functions (correl, spearman, kendall ...) run them over a rolling
+ * window. A measure that has nothing to measure, because a window is flat, is NaN.
+ */
+
+type Values = ArrayLike<number>;
+
+function meanOf(v: Values): number {
+  let sum = 0;
+  for (let i = 0; i < v.length; i++) sum += v[i]!;
+  return sum / v.length;
+}
+
+/** True when every value is the same. Checked directly, because a mean can miss a flat window by a rounding error. */
+function flat(v: Values): boolean {
+  for (let i = 1; i < v.length; i++) if (v[i] !== v[0]) return false;
+  return true;
+}
+
+const clamp1 = (r: number) => Math.min(1, Math.max(-1, r));
+
+/** The sum of the products of each value's distance from its mean: n - 1 times the sample covariance. */
+export function comoment(a: Values, b: Values): number {
+  const ma = meanOf(a);
+  const mb = meanOf(b);
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += (a[i]! - ma) * (b[i]! - mb);
+  return sum;
+}
+
+/** The sample covariance (divides by n - 1). */
+export function covariance(a: Values, b: Values): number {
+  return a.length < 2 ? NaN : comoment(a, b) / (a.length - 1);
+}
+
+/** Pearson's correlation: how close the pairs lie to a straight line, from -1 to 1. */
+export function pearson(a: Values, b: Values): number {
+  if (flat(a) || flat(b)) return NaN;
+  return clamp1(comoment(a, b) / Math.sqrt(comoment(a, a) * comoment(b, b)));
+}
+
+/** Each value's rank from 1, lowest first; equal values share the average of their ranks. */
+export function ranks(values: Values): Float64Array {
+  const n = values.length;
+  const order = Array.from({length: n}, (_, i) => i).sort((x, y) => values[x]! - values[y]!);
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; ) {
+    let j = i;
+    while (j + 1 < n && values[order[j + 1]!] === values[order[i]!]) j++;
+    for (let k = i; k <= j; k++) out[order[k]!] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return out;
+}
+
+/** Spearman's rank correlation: Pearson's on the ranks, so any steady rise or fall scores 1 or -1, straight or not. */
+export function spearman(a: Values, b: Values): number {
+  return pearson(ranks(a), ranks(b));
+}
+
+/** Kendall's tau-b from the pair counts: concordant minus discordant over the pairs not tied, with ties in each series taken out. */
+function tauB(score: number, tiesA: number, tiesB: number, n: number): number {
+  const pairs = (n * (n - 1)) / 2;
+  const scale = (pairs - tiesA) * (pairs - tiesB);
+  return scale > 0 ? score / Math.sqrt(scale) : NaN;
+}
+
+/** Kendall's tau-b: of every pair of bars, how many move the same way in both series, less how many move opposite ways. */
+export function kendall(a: Values, b: Values): number {
+  let score = 0;
+  let tiesA = 0;
+  let tiesB = 0;
+  for (let i = 0; i < a.length; i++) {
+    for (let j = i + 1; j < a.length; j++) {
+      const da = Math.sign(a[j]! - a[i]!);
+      const db = Math.sign(b[j]! - b[i]!);
+      score += da * db;
+      if (da === 0) tiesA++;
+      if (db === 0) tiesB++;
+    }
+  }
+  return tauB(score, tiesA, tiesB, a.length);
+}
+
+/**
+ * Kendall's tau-b over each window of `size` values, the same as {@link kendall} on each window.
+ * The pair counts are carried from one window to the next, dropping the oldest value's pairs and
+ * adding the newest's, so each step costs `size` comparisons rather than `size` squared. A window
+ * holding an unknown value is NaN.
+ */
+export function rollingKendall(a: Values, b: Values, size: number): Float64Array {
+  const n = a.length;
+  const out = new Float64Array(n).fill(NaN);
+  let score = 0;
+  let tiesA = 0;
+  let tiesB = 0;
+  let carried = false; // the counts describe the window that ended on the bar before
+  let known = 0; // the first index after the last unknown value
+  const pair = (i: number, j: number, sign: number) => {
+    const da = Math.sign(a[j]! - a[i]!);
+    const db = Math.sign(b[j]! - b[i]!);
+    score += sign * da * db;
+    if (da === 0) tiesA += sign;
+    if (db === 0) tiesB += sign;
+  };
+  for (let i = 0; i < n; i++) {
+    if (Number.isNaN(a[i]!) || Number.isNaN(b[i]!)) {
+      known = i + 1;
+      carried = false;
+      continue;
+    }
+    const start = i - size + 1;
+    if (start < known) continue;
+    if (carried) {
+      for (let j = start; j < i; j++) pair(start - 1, j, -1);
+      for (let j = start; j < i; j++) pair(j, i, 1);
+    } else {
+      score = tiesA = tiesB = 0;
+      for (let x = start; x <= i; x++) for (let y = x + 1; y <= i; y++) pair(x, y, 1);
+      carried = true;
+    }
+    out[i] = tauB(score, tiesA, tiesB, size);
+  }
+  return out;
+}
+
+/**
+ * Distance correlation (Szekely, Rizzo and Bakirov, 2007), from 0 to 1. It is 0 only when the
+ * two are independent, so it catches a link that is not a straight line, such as one series
+ * moving with the size of the other's moves, which Pearson's can score as 0.
+ *
+ * Built from the pairwise distances within each series, double-centred; the sums are gathered
+ * in one pass using dCov^2 = S/n^2 - 2 R/n^3 + A B/n^4, where S sums the products of the
+ * distances, R the products of the row sums, and A and B are the total distances.
+ */
+export function distanceCorrelation(a: Values, b: Values): number {
+  const n = a.length;
+  const rowA = new Float64Array(n);
+  const rowB = new Float64Array(n);
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const da = Math.abs(a[i]! - a[j]!);
+      const db = Math.abs(b[i]! - b[j]!);
+      rowA[i] += da;
+      rowA[j] += da;
+      rowB[i] += db;
+      rowB[j] += db;
+      ab += 2 * da * db;
+      aa += 2 * da * da;
+      bb += 2 * db * db;
+    }
+  }
+  let rowAB = 0;
+  let rowAA = 0;
+  let rowBB = 0;
+  let sumA = 0;
+  let sumB = 0;
+  for (let i = 0; i < n; i++) {
+    rowAB += rowA[i]! * rowB[i]!;
+    rowAA += rowA[i]! ** 2;
+    rowBB += rowB[i]! ** 2;
+    sumA += rowA[i]!;
+    sumB += rowB[i]!;
+  }
+  const n2 = n * n;
+  const dcov = (s: number, rows: number, x: number, y: number) => s / n2 - (2 * rows) / (n2 * n) + (x * y) / (n2 * n2);
+  const scale = dcov(aa, rowAA, sumA, sumA) * dcov(bb, rowBB, sumB, sumB);
+  if (!(scale > 0)) return NaN;
+  return Math.min(1, Math.sqrt(Math.max(0, dcov(ab, rowAB, sumA, sumB)) / Math.sqrt(scale)));
+}
+
+/** The correlation of a and b with c held fixed: what is left of their link once each one's straight-line link to c is taken out. */
+export function partialCorrelation(a: Values, b: Values, c: Values): number {
+  const ab = pearson(a, b);
+  const ac = pearson(a, c);
+  const bc = pearson(b, c);
+  const scale = (1 - ac * ac) * (1 - bc * bc);
+  return scale > 0 ? clamp1((ab - ac * bc) / Math.sqrt(scale)) : NaN;
+}
+
+/**
+ * The sample autocorrelation at a lag, as in time-series texts: the products of each value's and
+ * the value `lag` earlier's distances from the window's one mean, over the sum of squares. It is
+ * not quite Pearson's on the series and its lagged copy, which would give each part its own mean.
+ */
+export function autocorrelation(values: Values, lag: number): number {
+  if (flat(values) || lag >= values.length) return NaN;
+  const m = meanOf(values);
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < values.length; i++) {
+    den += (values[i]! - m) ** 2;
+    if (i >= lag) num += (values[i]! - m) * (values[i - lag]! - m);
+  }
+  return num / den;
+}
+
+/** Pearson's correlation of the values with a straight rising line: 1 for a steady rise, -1 for a steady fall. */
+export function trendCorrelation(values: Values): number {
+  return pearson(values, Float64Array.from({length: values.length}, (_, i) => i));
+}

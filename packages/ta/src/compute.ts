@@ -2,7 +2,10 @@ import type {SessionBars} from '@latticine/core';
 import type {ParamValue} from './descriptor.ts';
 import type {IndicatorDef} from './registry.ts';
 
-/** One array per output, the same length as the bars, null where the indicator has no value. */
+/**
+ * One array per output, the same length as the bars, null where the indicator has no value. A
+ * look-ahead output is placed on the bar before the one that gave it, so the last bar has none.
+ */
 export type IndicatorOutputs = Record<string, (number | null)[]>;
 
 export function computeIndicator(def: IndicatorDef, params: Record<string, ParamValue>, bars: SessionBars): IndicatorOutputs {
@@ -13,7 +16,8 @@ export function computeIndicator(def: IndicatorDef, params: Record<string, Param
     if (result === null) continue;
     for (const output of def.outputs) {
       const value = result[output.key];
-      if (value !== undefined && Number.isFinite(value)) outputs[output.key]![i] = value;
+      const at = output.lookAhead ? i - 1 : i;
+      if (at >= 0 && value !== undefined && Number.isFinite(value)) outputs[output.key]![at] = value;
     }
   }
   return outputs;

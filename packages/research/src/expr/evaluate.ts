@@ -2,6 +2,7 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_MIN
 import {type BarInput, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
+import {autocorrelation, comoment, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
 
 /**
@@ -274,6 +275,8 @@ class Evaluator {
     // Keeps the price's scale when every series it reads is on it and nothing changes the units.
     const onPrice = spec.keepsScale && series.every((v, i) => !v || (spec.scaleFrom && !spec.scaleFrom.includes(i)) || nodes[i]!.type === 'number' || (v.pane === 'price' && v.outputs[0]!.kind === 'number'));
     const params = Object.entries(fixed).map(([i, w]) => whole(Number(i), w.default, w.min, w.max, w.what));
+    const fault = spec.check?.(params);
+    if (fault) throw new ExprError(`${name}: ${fault}`, node.at);
     const {values, kind} = spec.run(inputs, params, this.#n);
     return this.#single(values, kind ?? 'number', label, onPrice ? 'price' : 'separate');
   }
@@ -331,8 +334,13 @@ class Evaluator {
     }
 
     const values = new Map<string, Float64Array>(def.outputs.map(o => [o.key, new Float64Array(this.#n).fill(NaN)]));
-    const store = (i: number, r: Record<string, number> | null) => {
-      if (r) for (const o of def.outputs) values.get(o.key)![i] = r[o.key] ?? NaN;
+    // A look-ahead output arrives one input late and is placed on the input before (`before`, or -1 on the first).
+    const store = (into: Map<string, Float64Array>, i: number, before: number, r: Record<string, number> | null) => {
+      if (!r) return;
+      for (const o of def.outputs) {
+        const at = o.lookAhead ? before : i;
+        if (at >= 0) into.get(o.key)![at] = r[o.key] ?? NaN;
+      }
     };
 
     let onAxis = true;
@@ -344,10 +352,7 @@ class Evaluator {
       const bars = scope?.bars ?? this.#ctx.frame.bars;
       const own = new Map(def.outputs.map(o => [o.key, new Float64Array(bars.t.length).fill(NaN)]));
       const step = def.create(params);
-      for (let i = 0; i < bars.t.length; i++) {
-        const r = step(barAt(bars, i));
-        if (r) for (const o of def.outputs) own.get(o.key)![i] = r[o.key] ?? NaN;
-      }
+      for (let i = 0; i < bars.t.length; i++) store(own, i, i - 1, step(barAt(bars, i)));
       for (const o of def.outputs) values.set(o.key, scope?.index ? gather(own.get(o.key)!, scope.index) : own.get(o.key)!);
       onAxis = !scope || this.#isAxisInstrument(scope);
     } else {
@@ -357,9 +362,12 @@ class Evaluator {
       }
       const series = inputValue.outputs[0]!;
       const step = def.createSeries(params);
+      let before = -1;
       for (let i = 0; i < this.#n; i++) {
         const v = series.values[i]!;
-        if (!Number.isNaN(v)) store(i, step(v));
+        if (Number.isNaN(v)) continue;
+        store(values, i, before, step(v));
+        before = i;
       }
       onAxis = inputValue.pane === 'price';
     }
@@ -452,6 +460,8 @@ interface FunctionSpec {
   keepsScale?: boolean;
   /** The inputs, by position, whose scale the result takes; all of them when left out. */
   scaleFrom?: number[];
+  /** A rule across the whole numbers, such as a lag shorter than the period: the fault, or undefined. */
+  check?(whole: number[]): string | undefined;
   run(inputs: SeriesOutput[], whole: number[], n: number): {values: Float64Array; kind?: SeriesKind};
 }
 
@@ -477,6 +487,32 @@ function windows(inputs: SeriesOutput[], size: number, n: number, f: (...ws: Flo
   return out;
 }
 
+/** The bars on which every input has a value, and each input's values on just those bars. */
+function pack(inputs: SeriesOutput[], n: number): {at: number[]; packed: Float64Array[]} {
+  const at: number[] = [];
+  for (let i = 0; i < n; i++) if (inputs.every(s => !Number.isNaN(s.values[i]!))) at.push(i);
+  return {at, packed: inputs.map(s => Float64Array.from(at, i => s.values[i]!))};
+}
+
+/** Puts values worked out on the packed bars back on their own bars; the rest stay unknown. */
+function unpack(values: Float64Array, at: number[], n: number): Float64Array {
+  const out = new Float64Array(n).fill(NaN);
+  at.forEach((i, k) => (out[i] = values[k]!));
+  return out;
+}
+
+/**
+ * Applies `f` to the last `size` bars on which every input has a value. A bar where one is
+ * unknown has no value of its own, and the window reaches back past it, so a gap in one series
+ * (gold's daily pause, an indicator warming up) does not empty every window that spans it.
+ */
+function matched(inputs: SeriesOutput[], size: number, n: number, f: (...ws: Float64Array[]) => number): Float64Array {
+  const {at, packed} = pack(inputs, n);
+  const values = new Float64Array(at.length).fill(NaN);
+  for (let k = size - 1; k < at.length; k++) values[k] = f(...packed.map(p => p.subarray(k - size + 1, k + 1)));
+  return unpack(values, at, n);
+}
+
 /** Rounds half away from zero, on the decimal value as written, so round(1.005, 2) is 1.01 and not 1.00. */
 function roundTo(v: number, decimals: number): number {
   if (!Number.isFinite(v)) return v;
@@ -487,12 +523,13 @@ function roundTo(v: number, decimals: number): number {
   return Math.sign(v) * (text.includes('e') ? whole / 10 ** decimals : Number(`${whole}e${-decimals}`));
 }
 
-const avg = (w: Float64Array) => w.reduce((s, v) => s + v, 0) / w.length;
-const cov = (a: Float64Array, b: Float64Array) => {
-  const ma = avg(a);
-  const mb = avg(b);
-  return a.reduce((s, v, i) => s + (v - ma) * (b[i]! - mb), 0);
-};
+/** The longest window distCorrel takes: its cost on each bar grows with the square of the window. */
+const DISTANCE_MAX = 1000;
+
+/** A measure of two series over a rolling window: name(a, b, period). */
+function correlation(usage: string, measure: (a: Float64Array, b: Float64Array) => number, max = 100000): FunctionSpec {
+  return {min: 3, max: 3, usage, whole: {2: {default: 2, min: 2, max, what: 'period'}}, run: ([a, b], [p], n) => ({values: matched([a!, b!], p!, n, measure)})};
+}
 const math1 = (f: (x: number) => number): FunctionSpec => ({min: 1, max: 1, usage: 'f(x)', run: ([x], _, n) => ({values: each([x!], n, f)})});
 const PERIOD = {default: 1, min: 1, max: 100000, what: 'period'};
 
@@ -567,23 +604,48 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
     whole: {1: PERIOD},
     run: ([x], [p], n) => ({values: Float64Array.from({length: n}, (_, i) => (i >= p! && x!.values[i - p!] !== 0 ? 100 * (x!.values[i]! / x!.values[i - p!]! - 1) : NaN))}),
   },
-  correl: {
+  // How series move together, over the last bars on which every input has a value; see stats/correlation.ts for each measure.
+  correl: correlation('correl(a, b, period): the Pearson correlation of a and b over the period', pearson),
+  spearman: correlation('spearman(a, b, period): the rank correlation of a and b over the period', spearman),
+  kendall: {
     min: 3,
     max: 3,
-    usage: 'correl(a, b, period): the Pearson correlation of a and b over the period',
+    usage: "kendall(a, b, period): Kendall's tau-b of a and b over the period",
     whole: {2: {...PERIOD, min: 2}},
-    run: ([a, b], [p], n) => ({values: windows([a!, b!], p!, n, (wa, wb) => {
-      const spread = cov(wa, wa) * cov(wb, wb);
-      return spread === 0 ? NaN : cov(wa, wb) / Math.sqrt(spread);
-    })}),
+    run: ([a, b], [p], n) => {
+      const {at, packed} = pack([a!, b!], n);
+      return {values: unpack(rollingKendall(packed[0]!, packed[1]!, p!), at, n)};
+    },
   },
-  beta: {
-    min: 3,
+  distcorrel: correlation('distCorrel(a, b, period): the distance correlation of a and b over the period, from 0 to 1', distanceCorrelation, DISTANCE_MAX),
+  partialcorrel: {
+    min: 4,
+    max: 4,
+    usage: 'partialCorrel(a, b, c, period): the correlation of a and b over the period with c held fixed',
+    whole: {3: {...PERIOD, min: 3}},
+    run: ([a, b, c], [p], n) => ({values: matched([a!, b!, c!], p!, n, partialCorrelation)}),
+  },
+  autocorrel: {
+    min: 2,
     max: 3,
-    usage: 'beta(a, b, period): the covariance of a and b over the variance of b, over the period',
-    whole: {2: {...PERIOD, min: 2}},
-    run: ([a, b], [p], n) => ({values: windows([a!, b!], p!, n, (wa, wb) => (cov(wb, wb) === 0 ? NaN : cov(wa, wb) / cov(wb, wb)))}),
+    usage: 'autoCorrel(x, period) or autoCorrel(x, period, lag): x against itself lag bars back (1 by default), over the period',
+    whole: {1: {...PERIOD, min: 2}, 2: {default: 1, min: 1, max: 100000, what: 'lag'}},
+    check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),
+    run: ([x], [p, lag], n) => ({values: matched([x!], p!, n, w => autocorrelation(w, lag!))}),
   },
+  trendcorrel: {
+    min: 2,
+    max: 2,
+    usage: 'trendCorrel(x, period): the correlation of x with a straight rising line over the period',
+    whole: {1: {...PERIOD, min: 2}},
+    run: ([x], [p], n) => ({values: matched([x!], p!, n, trendCorrelation)}),
+  },
+  rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),
+  covar: correlation('covar(a, b, period): the sample covariance of a and b over the period', covariance),
+  beta: correlation('beta(a, b, period): the covariance of a and b over the variance of b, over the period', (a, b) => {
+    const spread = comoment(b, b);
+    return spread === 0 ? NaN : comoment(a, b) / spread;
+  }),
 };
 
 function barAt(b: SessionBars, i: number): BarInput {

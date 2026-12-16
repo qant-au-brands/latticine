@@ -56,8 +56,14 @@ export interface OutputDescriptor {
   /** The field of an object result to read; left out when the result is a single number. */
   from?: string;
   style?: 'line' | 'histogram';
-  /** 'bool' for a true/false field. Numbers are the default. */
-  kind?: 'number' | 'bool';
+  /** 'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default. */
+  kind?: 'number' | 'bool' | 'signal';
+  /**
+   * 1 when the class gives this output one input late, so it is placed back on the bar before:
+   * that bar's value then reads the next bar. Only the perfect equity curve may do this, and a
+   * test fails if any other indicator does.
+   */
+  lookAhead?: 1;
 }
 
 /** Every class a descriptor can name: the library's and our own. */
@@ -135,7 +141,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
       if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
       if (out.style !== undefined && out.style !== 'line' && out.style !== 'histogram') fault(`${at}.style`, "must be 'line' or 'histogram'");
-      if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool') fault(`${at}.kind`, "must be 'number' or 'bool'");
+      if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool' && out.kind !== 'signal') fault(`${at}.kind`, "must be 'number', 'bool' or 'signal'");
+      if (out.lookAhead !== undefined && out.lookAhead !== 1) fault(`${at}.lookAhead`, 'can only be 1');
     });
   if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown>) => x.from === undefined)) {
     fault('.outputs', 'an indicator with several outputs must say which field each reads');

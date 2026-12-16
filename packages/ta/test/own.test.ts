@@ -20,6 +20,7 @@ import {
   OutsideBar,
   ParkinsonVolatility,
   PercentileRank,
+  PerfectEquity,
   Pivots,
   PreviousDay,
   ShootingStar,
@@ -241,4 +242,20 @@ describe('bar patterns', () => {
   describe('shooting star', () => testIndicatorContract({create: () => new ShootingStar(2), inputs: [c(4), c(5)], divergentInput: away}));
   describe('engulfing', () => testIndicatorContract({create: () => new Engulfing(), inputs: [c(1), c(2)], divergentInput: away}));
   describe('gap', () => testIndicatorContract({create: () => new Gap(), inputs: [c(2), c(3)], divergentInput: away}));
+});
+
+describe('perfect equity curve', () => {
+  it('books every move in full, and places the position on the bar before the move', () => {
+    // Moves of 3, 8, 1, 9, 4, 4, 7, 2: +5, -7, +8, -5, 0, +3, -5. The equity adds each one's size
+    // on the bar it happens; the position on each bar is the side of the move that follows it.
+    expectOutput('perfect-equity', {}, X, 'equity', [0, 5, 12, 20, 25, 25, 28, 33]);
+    expectOutput('perfect-equity', {}, X, 'position', [1, -1, 1, -1, 0, 1, -1, _]);
+  });
+
+  it('only reads what it has been given; the look-ahead is the placing', () => {
+    const curve = new PerfectEquity();
+    expect(curve.updates([3, 8, 1], false).map(r => r?.direction)).toEqual([NaN, 1, -1]);
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new PerfectEquity(), inputs: [3, 8, 1], divergentInput: 20}));
 });

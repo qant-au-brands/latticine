@@ -1,6 +1,7 @@
 export * from './Extreme.ts';
 export * from './HeikinAshi.ts';
 export * from './Patterns.ts';
+export * from './PerfectEquity.ts';
 export * from './Session.ts';
 export * from './SessionVWAP.ts';
 export * from './Statistics.ts';

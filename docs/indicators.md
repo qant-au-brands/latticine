@@ -5,9 +5,9 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What there is
 
-**158 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
+**159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
 file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26), volume
-(15), price action (11), statistics (6) and session (4). 131 are the vendored library's classes,
+(15), price action (11), statistics (7) and session (4). 131 are the vendored library's classes,
 every indicator it has. The one class left out is `Period`, a rolling window helper that `highest` and `lowest`
 already cover.
 
@@ -32,6 +32,12 @@ already cover.
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
 - `HeikinAshi`: Heikin-Ashi candles as outputs beside the real bars, with a reading.
+- `PerfectEquity`: the perfect equity curve, one unit long over every rise and short over every
+  fall with no costs, and the position that takes it. The position is the one output allowed to
+  look ahead, by one bar: its descriptor marks it `"lookAhead": 1`, the code that runs indicators
+  places it on the bar before the one that gave it, and a test fails if any other output carries
+  the mark. The look-ahead check passes its equity and fails its position on exactly the last
+  closed bar, and a test holds it to that. See [expressions.md](expressions.md#correlation).
 
 **Readings.** 103 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
 while warming up. A moving average, for example, reads bullish when it is higher than it was one
@@ -161,12 +167,12 @@ simulator must still fill on real prices.
 **Rolling statistics:**
 
 - Quantiles (the median and percentile rank are built).
-- Covariance as a function (correlation and beta are built); the spread's z-score as one
-  indicator; cointegration test statistics.
+- The spread's z-score as one indicator; cointegration test statistics. (Pearson, Spearman,
+  Kendall, distance, partial, auto and trend correlation, R², covariance and beta are built, as
+  expression functions.)
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
-- Hurst exponent, fractal dimension, variance ratio, autocorrelation and partial
-  autocorrelation, sample entropy.
+- Hurst exponent, fractal dimension, variance ratio, partial autocorrelation, sample entropy.
 - Linear regression slope, intercept, R² and standard error, and regression channels.
 - Kalman filter level and slope.
 
@@ -199,7 +205,7 @@ simulator must still fill on real prices.
   oscillator's signal line as an output.
 - Aroon oscillator (up minus down); the plus and minus directional indicators and directional
   movement as outputs of ADX.
-- KDJ; the correlation trend indicator; the trend intensity index; the inertia indicator.
+- KDJ; the trend intensity index; the inertia indicator.
 - Moving average ribbon and the spread across it; the guppy multiple moving average.
 - Elder impulse; the force index's smoothed form; the triple screen pieces.
 
@@ -214,7 +220,8 @@ simulator must still fill on real prices.
 
 - Relative strength against another instrument (ratio and its moving average), and its
   ranking across a set.
-- Lead and lag correlation between two instruments.
+- The lag at which two instruments line up best, found over a range of lags (one lag is
+  `correl(a, b[k], n)` today).
 - Currency strength from a set of pairs.
 
 **Risk and position sizing helpers** (measurements for research, not advice):
@@ -226,7 +233,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 55 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 56 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

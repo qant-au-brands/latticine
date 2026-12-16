@@ -93,12 +93,45 @@ Names are in any case. Each takes series unless it says a whole number, which is
 | `barsSince(condition)` | bars since the condition was last true: 0 on a bar where it is, unknown before it first is |
 | `change(x)`, `change(x, bars)` | `x` minus `x` that many bars back (1 by default) |
 | `pctChange(x)`, `pctChange(x, bars)` | the change as a percentage of the earlier value |
-| `correl(a, b, period)` | the Pearson correlation of `a` and `b` over the period: `correl(pctChange(close), pctChange(XAUUSD.close), 50)` |
-| `beta(a, b, period)` | the covariance of `a` and `b` over the variance of `b`, over the period |
 
 A rolling function is unknown while it warms up, and whenever its window holds an unknown value.
+The correlation measures below are the exception.
 A result in the same units as its inputs (`round`, `min`, `if` ...) shares the price's scale
 when its inputs do.
+
+### Correlation
+
+Each takes its series and a period, a whole number written out, and reads the last `period` bars
+on which every series has a value. A bar where one is unknown gets no value of its own, and the
+window reaches back past it: gold has no bar in its daily pause, and on an AUDUSD chart
+`correl(close, XAUUSD.close, 200)` still has a value on every other bar. A flat window, with
+nothing to measure, is unknown.
+
+| Function | Measures | Range |
+|---|---|---|
+| `correl(a, b, period)` | Pearson's correlation: how close the pairs lie to a straight line | -1 to 1 |
+| `spearman(a, b, period)` | Spearman's rank correlation: Pearson's on the ranks, so any steady rise or fall together scores 1, straight or curved, and one outlier counts for less. Equal values share their average rank. | -1 to 1 |
+| `kendall(a, b, period)` | Kendall's tau-b: of every pair of bars in the window, the share that move the same way in both, less the share that move opposite ways, with ties taken out | -1 to 1 |
+| `distCorrel(a, b, period)` | distance correlation: 0 only when the two are independent, so it sees a link that is not a straight line, such as one series moving with the size of the other's moves, which Pearson's can score as 0. Its cost grows with the square of the period, which can be at most 1000. | 0 to 1 |
+| `partialCorrel(a, b, c, period)` | the correlation of `a` and `b` with `c` held fixed: what is left of their link once each one's straight-line link to `c` is taken out | -1 to 1 |
+| `autoCorrel(x, period)`, `autoCorrel(x, period, lag)` | `x` against itself `lag` bars back (1 by default), about the window's one mean, as time-series texts define it. The lag must be shorter than the period. | -1 to 1 |
+| `trendCorrel(x, period)` | Pearson's correlation of `x` with a straight rising line: 1 for a steady rise, -1 for a steady fall (the correlation trend indicator) | -1 to 1 |
+| `rsquared(a, b, period)` | Pearson's correlation squared: the share of the variance of `a` that a straight line on `b` explains | 0 to 1 |
+| `covar(a, b, period)` | the sample covariance, which divides by `period - 1` | any |
+| `beta(a, b, period)` | the covariance of `a` and `b` over the variance of `b`: how far `a` moves for each unit `b` moves | any |
+
+Prices that both trend will correlate whether or not they are linked, so compare their changes:
+`correl(pctChange(close), pctChange(XAUUSD.close), 50)`. A lag is the bar indexer on one side:
+`correl(pctChange(close), pctChange(XAUUSD.close)[3], 50)` asks whether gold's move three bars
+earlier lines up with this one.
+
+**The perfect equity curve** (`PERFECT_EQUITY()`, in the indicator list) is a yardstick to
+correlate against. Its `equity` is one unit held long over every bar that closes higher and
+short over every bar that closes lower, with no costs or slippage, booked on the bar each move
+happens. Its `position` is 1 on a bar the next bar closes above, -1 below, 0 level, and empty on
+the last bar: it reads the next bar's close, the only value in Latticine that looks ahead, by one
+bar. `correl(RSI(14), PERFECT_EQUITY().position, 200)` measures how well an indicator lines up
+with the next bar's direction. It is for measuring only; a rule must never read it.
 
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.

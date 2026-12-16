@@ -78,7 +78,8 @@
         "label": {"type": "string", "minLength": 1},
         "from": {"description": "The field of an object result to read; left out when the result is a single number.", "type": "string"},
         "style": {"enum": ["line", "histogram"]},
-        "kind": {"enum": ["number", "bool"]}
+        "kind": {"description": "'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default.", "enum": ["number", "bool", "signal"]},
+        "lookAhead": {"description": "1 when the class gives this output one input late, so it is placed back on the bar before, where it reads the next bar. Only the perfect equity curve may do this.", "const": 1}
       }
     }
   }

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "perfect-equity",
+  "name": "Perfect equity curve",
+  "group": "statistics",
+  "class": "PerfectEquity",
+  "pane": "separate",
+  "description": "One unit long before every bar that closes higher and short before every bar that closes lower, with no costs or slippage. The position reads the next bar's close, so it looks one bar ahead: it is a yardstick for correlation and scoring, never an input to a rule. The equity is booked on the bar each move happens, so it lines up with any other equity curve.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {"key": "equity", "label": "Equity", "from": "equity"},
+    {"key": "position", "label": "Position", "from": "direction", "kind": "signal", "lookAhead": 1}
+  ]
+}

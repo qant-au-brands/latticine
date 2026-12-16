@@ -40,6 +40,7 @@ describe('indicator descriptors', () => {
         expect(values.length, `${def.id}.${o.key} never has a value`).toBeGreaterThan(0);
         if (o.kind === 'bool') expect(values.every(v => v === 0 || v === 1), `${def.id}.${o.key} is not true/false`).toBe(true);
         if (o.kind === 'reading') expect(values.every(v => v === 0 || v === 1 || v === -1), `${def.id}.${o.key} is not a reading`).toBe(true);
+        if (o.kind === 'signal') expect(values.every(v => v === 0 || v === 1 || v === -1), `${def.id}.${o.key} is not a position`).toBe(true);
       }
       // Every number or true/false field of an object result must be an output, so none is lost.
       const indicator = instantiate(def.descriptor);
@@ -78,5 +79,11 @@ describe('indicator descriptors', () => {
     expect(checkDescriptor({...good, params: [{...good.params[0], default: 5000}]})).toEqual([expect.stringContaining('between min and max')]);
     expect(checkDescriptor({...good, outputs: [{key: 'reading', label: 'R'}]})).toEqual([expect.stringContaining('added by itself')]);
     expect(checkDescriptor({...good, extra: 1})).toEqual([expect.stringContaining('not a known field')]);
+    expect(checkDescriptor({...good, outputs: [{key: 'value', label: 'V', lookAhead: 2}]})).toEqual([expect.stringContaining('can only be 1')]);
+  });
+
+  it('lets the perfect equity curve alone look ahead, by one bar, and only in its position', () => {
+    const ahead = INDICATORS.flatMap(d => d.outputs.filter(o => o.lookAhead).map(o => `${d.id}.${o.key} by ${o.lookAhead}`));
+    expect(ahead).toEqual(['perfect-equity.position by 1']);
   });
 });

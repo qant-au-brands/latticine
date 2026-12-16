@@ -21,13 +21,15 @@ The first slice is a chart workbench that runs on your own machine:
   thing in summer and winter.
 - Candles, with technical indicators drawn over the price or in panes beneath it. Scroll
   to zoom, drag to pan, double-click to return to the latest bars.
-- 158 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
+- 159 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
   indicator can read another's output, a price, another instrument or a longer timeframe:
   `SMA(14, HH(12))`, `ATR(24, XAUUSD)` on an AUDUSD chart, `RSI(14, H4)`.
 - Expressions for conditions, price action and signals: `H[1] > H[2] and L[1] < L[2]`,
   `HH(12)[1] > LL(5)[2]`, `signal(long = crossesAbove(close, SMA(50)))`, with maths (`round`, `abs`,
-  `if` ...), rolling sums and counts, and correlation and beta between series. True or false is
-  marked with ticks and crosses on the bars, and signals with arrows. See
+  `if` ...), rolling sums and counts, and ten measures of how series move together (Pearson,
+  Spearman, Kendall, distance and partial correlation, among others), with a perfect equity
+  curve to correlate against. True or false is marked with ticks and crosses on the bars, and
+  signals with arrows. See
   [docs/expressions.md](docs/expressions.md).
 - Our own indicators sit beside the vendored library's, on its base classes. See
   [docs/indicators.md](docs/indicators.md) for what is there, how to declare one, the planned
