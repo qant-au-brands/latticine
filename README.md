@@ -24,6 +24,34 @@ The first slice is a chart workbench that runs on your own machine:
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
+## Research columns
+
+The research engine (`packages/research`) works on a frame: one instrument's bars at one
+timeframe with every input as a named column. A value in a row is known when that bar closes,
+and not before.
+
+- Prices: `open`, `high`, `low`, `close`, `volume`.
+- Indicators, named by their parameters: `rsi_14`, `bbands_20_2.upper`.
+- Session and seasonal features from the calendar: `session.minute`, `session.weekday`,
+  `session.month`, `session.dayOfMonth`, `session.tradingDayOfMonth`, `session.barOfDay`
+  and `session.minutesToEnd` (to the next pause, early close or end of the trading day).
+- A longer timeframe of the same instrument, prefixed by it: `H1.close`, `D1.rsi_14`. A value
+  reaches a shorter bar only once its own bar has closed, so the 10:00 hour shows on the
+  five-minute bars from the one that closes at 11:00.
+- Another instrument, prefixed by its symbol: `XAUUSD.close`, built on its own calendar.
+
+**Bars one instrument has and the other does not.** The traded instrument's bars are the axis,
+and none are added or dropped. Each one takes the other instrument's newest bar that had closed
+by the time it closed. That value may be at most one of the other instrument's bars old
+(`maxAgeMinutes` changes this); an older value is missing, not carried. So while gold is in its
+17:00 to 18:00 New York pause, or before it reopens on Sunday, a currency bar has no gold value.
+A bar of the other instrument that falls between axis bars is not lost: the next axis bar sees
+it. Each frame reports how many axis bars had a fresh value, a carried one, or none.
+
+`checkLookAhead` rebuilds a frame from the data as it stood at chosen moments and reports any
+value of an already closed bar that changes. The tests run it on both sample instruments from
+five minutes to a day.
+
 ## Running it
 
 Node 22 or later.
@@ -54,6 +82,7 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry, and our own indicators (`src/own/`) |
+| `packages/research` | The research engine: frames of named columns, and the look-ahead check |
 | `packages/server` | The local HTTP server: data files, calendars and bars |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
