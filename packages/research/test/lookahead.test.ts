@@ -86,7 +86,8 @@ describe('no column uses anything not yet known', () => {
           expect(cutPoints.length).toBeGreaterThanOrEqual(8);
           expect(full.columns.size).toBeGreaterThan(25);
           expect(checkLookAhead(source, frameSpec, cutPoints, full)).toEqual([]);
-        });
+          // Each case rebuilds the whole frame at every cut, which on five-minute bars takes some seconds.
+        }, 30000);
       }
     }
   }
