@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "vwap",
+  "name": "Volume-weighted average price",
+  "group": "trend",
+  "class": "VWAP",
+  "pane": "price",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "VWAP"
+    }
+  ]
+}

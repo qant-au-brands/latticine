@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "vhf",
+  "name": "Vertical horizontal filter",
+  "group": "trend",
+  "class": "VHF",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 28,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "VHF"
+    }
+  ]
+}

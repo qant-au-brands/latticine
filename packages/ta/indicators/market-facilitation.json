@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "market-facilitation",
+  "name": "Market facilitation index",
+  "group": "volume",
+  "class": "MarketFacilitationIndex",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "MFI"
+    }
+  ]
+}

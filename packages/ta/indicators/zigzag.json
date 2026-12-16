@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "zigzag",
+  "name": "Zigzag",
+  "group": "trend",
+  "class": "ZigZag",
+  "pane": "price",
+  "params": [
+    {
+      "key": "deviation",
+      "label": "Deviation %",
+      "type": "number",
+      "default": 5,
+      "min": 0.1,
+      "max": 100,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    {
+      "deviation": "$deviation"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Zigzag"
+    }
+  ]
+}

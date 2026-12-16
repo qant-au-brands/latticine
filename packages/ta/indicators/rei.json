@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "rei",
+  "name": "Range expansion index",
+  "group": "momentum",
+  "class": "REI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 8,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 60,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -60,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    "$period",
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "REI"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "aroon",
+  "name": "Aroon",
+  "group": "trend",
+  "class": "Aroon",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 25,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "aroonUp",
+      "label": "Up",
+      "from": "aroonUp"
+    },
+    {
+      "key": "aroonDown",
+      "label": "Down",
+      "from": "aroonDown"
+    }
+  ]
+}

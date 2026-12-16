@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "pgo",
+  "name": "Pretty good oscillator",
+  "group": "momentum",
+  "class": "PGO",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 3,
+      "min": -10,
+      "max": 10,
+      "step": 0.1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -3,
+      "min": -10,
+      "max": 10,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    {
+      "interval": "$period",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "PGO"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "bop",
+  "name": "Balance of power",
+  "group": "momentum",
+  "class": "BOP",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "BOP"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "alma",
+  "name": "Arnaud Legoux moving average",
+  "group": "trend",
+  "class": "ALMA",
+  "pane": "price",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 9,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "offset",
+      "label": "Offset",
+      "type": "number",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "sigma",
+      "label": "Sigma",
+      "type": "number",
+      "default": 6,
+      "min": 0.1,
+      "max": 50,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    "$period",
+    "$offset",
+    "$sigma"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "ALMA"
+    }
+  ]
+}

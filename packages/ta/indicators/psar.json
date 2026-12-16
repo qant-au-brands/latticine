@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "psar",
+  "name": "Parabolic SAR",
+  "group": "trend",
+  "class": "PSAR",
+  "pane": "price",
+  "params": [
+    {
+      "key": "step",
+      "label": "Step",
+      "type": "number",
+      "default": 0.02,
+      "min": 0.001,
+      "max": 1,
+      "step": 0.001
+    },
+    {
+      "key": "max",
+      "label": "Maximum",
+      "type": "number",
+      "default": 0.2,
+      "min": 0.01,
+      "max": 1,
+      "step": 0.01
+    }
+  ],
+  "construct": [
+    {
+      "accelerationStep": "$step",
+      "accelerationMax": "$max"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "SAR"
+    }
+  ]
+}

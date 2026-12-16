@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "smi",
+  "name": "Stochastic momentum index",
+  "group": "momentum",
+  "class": "SMI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smooth1",
+      "label": "First smoothing",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smooth2",
+      "label": "Second smoothing",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 40,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -40,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "interval": "$period",
+      "smooth1": "$smooth1",
+      "smooth2": "$smooth2"
+    },
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "SMI"
+    }
+  ]
+}

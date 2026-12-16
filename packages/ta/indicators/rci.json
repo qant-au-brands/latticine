@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "rci",
+  "name": "Rank correlation index",
+  "group": "momentum",
+  "class": "RCI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 9,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 80,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -80,
+      "min": -100,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    "$period",
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "RCI"
+    }
+  ]
+}

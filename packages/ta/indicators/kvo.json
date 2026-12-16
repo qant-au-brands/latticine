@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "kvo",
+  "name": "Klinger volume oscillator",
+  "group": "volume",
+  "class": "KVO",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "short",
+      "label": "Short",
+      "type": "integer",
+      "default": 34,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "long",
+      "label": "Long",
+      "type": "integer",
+      "default": 55,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$short",
+    "$long"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "KVO"
+    }
+  ]
+}

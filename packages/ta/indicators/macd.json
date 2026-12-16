@@ -1,0 +1,72 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "macd",
+  "name": "MACD",
+  "group": "momentum",
+  "class": "MACD",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "fast",
+      "label": "Fast",
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "slow",
+      "label": "Slow",
+      "type": "integer",
+      "default": 26,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "type": "integer",
+      "default": 9,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "$new": "EMA",
+      "args": [
+        "$fast"
+      ]
+    },
+    {
+      "$new": "EMA",
+      "args": [
+        "$slow"
+      ]
+    },
+    {
+      "$new": "EMA",
+      "args": [
+        "$signal"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "key": "macd",
+      "label": "MACD",
+      "from": "macd"
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "from": "signal"
+    },
+    {
+      "key": "histogram",
+      "label": "Histogram",
+      "from": "histogram",
+      "style": "histogram"
+    }
+  ]
+}

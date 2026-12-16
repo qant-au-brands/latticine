@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "rvgi",
+  "name": "Relative vigor index",
+  "group": "momentum",
+  "class": "RelativeVigorIndex",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "rvgi",
+      "label": "RVGI",
+      "from": "rvgi"
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "from": "signal"
+    }
+  ]
+}

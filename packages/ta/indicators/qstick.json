@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "qstick",
+  "name": "Qstick",
+  "group": "momentum",
+  "class": "Qstick",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 8,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Qstick"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "ichimoku",
+  "name": "Ichimoku cloud",
+  "group": "trend",
+  "class": "IchimokuCloud",
+  "pane": "price",
+  "params": [
+    {
+      "key": "conversion",
+      "label": "Conversion",
+      "type": "integer",
+      "default": 9,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "base",
+      "label": "Base",
+      "type": "integer",
+      "default": 26,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "spanB",
+      "label": "Span B",
+      "type": "integer",
+      "default": 52,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "baseInterval": "$base",
+      "conversionInterval": "$conversion",
+      "spanBInterval": "$spanB"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "conversion",
+      "label": "Conversion",
+      "from": "conversion"
+    },
+    {
+      "key": "base",
+      "label": "Base",
+      "from": "base"
+    },
+    {
+      "key": "spanA",
+      "label": "Span A",
+      "from": "spanA"
+    },
+    {
+      "key": "spanB",
+      "label": "Span B",
+      "from": "spanB"
+    }
+  ]
+}

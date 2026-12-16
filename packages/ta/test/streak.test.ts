@@ -57,9 +57,11 @@ describe('stacking and readings', () => {
     // SMA(3) of 1..5 then back down is 2, 3, 4, 4.33, 4, 3, 2 from the third bar. The streak
     // starts on the second average and counts its rises and falls; with 2 bars it reads
     // bullish from +2 and bearish from -2.
-    const out = computeIndicator(findIndicator('ma-streak'), {period: 3, bars: 2}, closes([1, 2, 3, 4, 5, 4, 3, 2, 1]));
-    expect(out.streak).toEqual([null, null, null, 1, 2, 3, -1, -2, -3]);
-    expect(out.reading).toEqual([null, null, null, 0, 1, 1, 0, -1, -1]);
+    const sma = computeIndicator(findIndicator('sma'), {period: 3}, closes([1, 2, 3, 4, 5, 4, 3, 2, 1])).value!;
+    const step = findIndicator('streak').createSeries({bars: 2});
+    const out = sma.map(v => (v === null ? null : step(v)));
+    expect(out.map(r => r?.value ?? null)).toEqual([null, null, null, 1, 2, 3, -1, -2, -3]);
+    expect(out.map(r => r?.reading ?? null)).toEqual([null, null, null, 0, 1, 1, 0, -1, -1]);
   });
 
   it('reads one of our indicators and one of the library\'s the same way', () => {

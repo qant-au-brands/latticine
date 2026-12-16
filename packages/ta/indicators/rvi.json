@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "rvi",
+  "name": "Relative volatility index",
+  "group": "volatility",
+  "class": "RelativeVolatilityIndex",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "stddev",
+      "label": "Deviation period",
+      "type": "integer",
+      "default": 10,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 60,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 40,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "interval": "$period",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      },
+      "stddevInterval": "$stddev"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "RVI"
+    }
+  ]
+}

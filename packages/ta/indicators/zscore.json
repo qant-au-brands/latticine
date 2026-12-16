@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "zscore",
+  "name": "Z-score",
+  "group": "volatility",
+  "class": "ZScore",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 20,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 2,
+      "min": -10,
+      "max": 10,
+      "step": 0.1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -2,
+      "min": -10,
+      "max": 10,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    "$period",
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Z"
+    }
+  ]
+}

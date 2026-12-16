@@ -5,6 +5,8 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@latticine/core": "*"
+    "@latticine/core": "*",
+    "@latticine/research": "*",
+    "@latticine/ta": "*"
   }
 }

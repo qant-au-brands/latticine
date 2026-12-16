@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "higher-low-trail",
+  "name": "Higher low trail",
+  "group": "trend",
+  "class": "HigherLowTrail",
+  "pane": "price",
+  "params": [
+    {
+      "key": "lookback",
+      "label": "Lookback",
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "lookback": "$lookback"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Trail"
+    }
+  ]
+}

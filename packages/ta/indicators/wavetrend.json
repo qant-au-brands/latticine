@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "wavetrend",
+  "name": "WaveTrend",
+  "group": "momentum",
+  "class": "WaveTrend",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "channel",
+      "label": "Channel",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "average",
+      "label": "Average",
+      "type": "integer",
+      "default": 21,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smoothing",
+      "label": "Signal",
+      "type": "integer",
+      "default": 4,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "averageInterval": "$average",
+      "channelInterval": "$channel",
+      "smoothingInterval": "$smoothing"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "wt1",
+      "label": "WT1",
+      "from": "wt1"
+    },
+    {
+      "key": "wt2",
+      "label": "WT2",
+      "from": "wt2"
+    }
+  ]
+}

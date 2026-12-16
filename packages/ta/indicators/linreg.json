@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "linreg",
+  "name": "Linear regression",
+  "group": "trend",
+  "class": "LinearRegression",
+  "pane": "price",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 2,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "prediction",
+      "label": "Forecast",
+      "from": "prediction"
+    },
+    {
+      "key": "slope",
+      "label": "Slope",
+      "from": "slope"
+    },
+    {
+      "key": "intercept",
+      "label": "Intercept",
+      "from": "intercept"
+    }
+  ]
+}

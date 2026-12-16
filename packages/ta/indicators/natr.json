@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "natr",
+  "name": "Normalized average true range",
+  "group": "volatility",
+  "class": "NATR",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smoothing",
+      "label": "Smoothing",
+      "type": "choice",
+      "default": "WSMA",
+      "options": [
+        "ALMA",
+        "EMA",
+        "FRAMA",
+        "HMA",
+        "McGinleyDynamic",
+        "RMA",
+        "SMA",
+        "SuperSmoother",
+        "T3",
+        "TRIMA",
+        "VIDYA",
+        "WMA",
+        "WSMA",
+        "ZLEMA"
+      ]
+    }
+  ],
+  "construct": [
+    "$period",
+    {
+      "$class": "$smoothing"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "NATR"
+    }
+  ]
+}

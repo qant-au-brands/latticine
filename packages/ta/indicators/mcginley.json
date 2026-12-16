@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "mcginley",
+  "name": "McGinley dynamic",
+  "group": "trend",
+  "class": "McGinleyDynamic",
+  "pane": "price",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "McGinley"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "session-vwap",
+  "name": "Session VWAP",
+  "group": "session",
+  "class": "SessionVWAP",
+  "pane": "price",
+  "description": "Volume-weighted average of the typical price, restarted at the start of each trading day in the chart's calendar.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Session VWAP"
+    }
+  ]
+}

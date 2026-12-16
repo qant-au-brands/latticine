@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "squeeze",
+  "name": "Squeeze",
+  "group": "volatility",
+  "class": "TTMSqueeze",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "bb",
+      "label": "Bands period",
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "bbMultiplier",
+      "label": "Bands deviations",
+      "type": "number",
+      "default": 2,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1
+    },
+    {
+      "key": "kc",
+      "label": "Channel period",
+      "type": "integer",
+      "default": 20,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "kcMultiplier",
+      "label": "Channel multiplier",
+      "type": "number",
+      "default": 1.5,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    {
+      "bbInterval": "$bb",
+      "bbMultiplier": "$bbMultiplier",
+      "kcInterval": "$kc",
+      "kcMultiplier": "$kcMultiplier"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "momentum",
+      "label": "Momentum",
+      "from": "momentum",
+      "style": "histogram"
+    },
+    {
+      "key": "isSqueezed",
+      "label": "Squeezed",
+      "from": "isSqueezed",
+      "kind": "bool"
+    }
+  ]
+}

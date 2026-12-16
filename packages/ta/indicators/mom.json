@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "mom",
+  "name": "Momentum",
+  "group": "momentum",
+  "class": "MOM",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "MOM"
+    }
+  ]
+}

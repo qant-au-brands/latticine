@@ -1,15 +1,24 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import uPlot from 'uplot';
 import {type CalendarSpec, ymdToMs} from '@latticine/core';
-import type {IndicatorDef, IndicatorOutputs} from '@latticine/ta';
-import type {BarsResponse} from './api.ts';
-import {candlesPlugin, navigationPlugin, sessionLinesPlugin} from './plugins.ts';
-import {cssVar, type IndicatorInstance, SERIES_COLOURS} from './model.ts';
+import type {BarsResponse, SeriesOutput} from './api.ts';
+import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, sessionLinesPlugin} from './plugins.ts';
+import {cssVar, SERIES_COLOURS} from './model.ts';
 
 export interface PlottedIndicator {
-  instance: IndicatorInstance;
-  def: IndicatorDef;
-  outputs: IndicatorOutputs;
+  uid: string;
+  title: string;
+  pane: 'price' | 'separate';
+  outputs: SeriesOutput[];
+}
+
+const isMarker = (o: SeriesOutput) => o.kind !== 'number';
+
+/** A marker output's value in words, for the legend. */
+function markerText(o: SeriesOutput, v: number): string {
+  if (o.kind === 'bool') return v ? '✓ true' : '✗ false';
+  if (o.kind === 'reading') return v > 0 ? '↑ bullish' : v < 0 ? '↓ bearish' : '↔ sideways';
+  return v === 1 ? '↑ long' : v === -1 ? '↓ short' : v === 2 ? '↔ hold' : '○ flat';
 }
 
 interface Props {
@@ -47,8 +56,10 @@ export function Chart({data, calendar, indicators}: Props) {
     const root = host.current;
     if (!root) return;
     const xs = Array.from({length: n}, (_, i) => i);
-    const separate = indicators.filter(p => p.def.pane === 'separate');
-    const overlays = indicators.filter(p => p.def.pane === 'price');
+    // Lines go where the item belongs; true/false, readings and signals are marked on the bars.
+    const separate = indicators.filter(p => p.pane === 'separate' && p.outputs.some(o => !isMarker(o)));
+    const overlays = indicators.filter(p => p.pane === 'price' || !p.outputs.some(o => !isMarker(o)));
+    const markers: MarkerSeries[] = indicators.flatMap(p => p.outputs.filter(isMarker).map(o => ({kind: o.kind as MarkerSeries['kind'], values: o.values})));
     const colour = (k: number) => cssVar(SERIES_COLOURS[k % SERIES_COLOURS.length]!);
     const axisStroke = cssVar('--axis');
     const gridStroke = cssVar('--grid');
@@ -127,9 +138,9 @@ export function Chart({data, calendar, indicators}: Props) {
     const overlaySeries: uPlot.Series[] = [];
     const overlayData: (number | null)[][] = [];
     for (const p of overlays) {
-      for (const output of p.def.outputs) {
+      for (const output of p.outputs.filter(o => !isMarker(o))) {
         overlaySeries.push({label: output.label, stroke: colour(k), width: 1.25, points: {show: false}});
-        overlayData.push(p.outputs[output.key]!);
+        overlayData.push(output.values);
       }
       k++;
     }
@@ -143,20 +154,21 @@ export function Chart({data, calendar, indicators}: Props) {
         separate.length === 0
       ),
     } as uPlot.Options;
-    priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down'))];
+    priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down')), markersPlugin(bars, markers, {up: cssVar('--up'), down: cssVar('--down'), neutral: cssVar('--axis')})];
     plots.push(new uPlot({...priceOpts, width: 100, height: 100}, [xs, bars.h, bars.l, ...overlayData] as uPlot.AlignedData, addPane()));
 
     separate.forEach((p, index) => {
-      const series: uPlot.Series[] = p.def.outputs.map(output => {
+      const lines = p.outputs.filter(o => !isMarker(o));
+      const series: uPlot.Series[] = lines.map(output => {
         const stroke = colour(k++);
         return output.style === 'histogram'
           ? {label: output.label, stroke, fill: stroke + '66', width: 0, paths: uPlot.paths.bars!({size: [0.6, 100]}), points: {show: false}}
           : {label: output.label, stroke, width: 1.25, points: {show: false}};
       });
       const last = index === separate.length - 1;
-      const title = `${p.def.name}${p.def.params.length ? ` (${p.def.params.map(q => p.instance.params[q.key]).join(', ')})` : ''}`;
+      const title = p.title;
       const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
-      plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...p.def.outputs.map(o => p.outputs[o.key]!)] as uPlot.AlignedData, addPane(title)));
+      plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...lines.map(o => o.values)] as uPlot.AlignedData, addPane(title)));
     });
 
     const layout = () => {
@@ -194,11 +206,12 @@ export function Chart({data, calendar, indicators}: Props) {
         <span>C {fmt(bars.c[i])}</span>
         <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
         {indicators.map(p =>
-          p.def.outputs.map(o => {
-            const v = p.outputs[o.key]![i];
+          p.outputs.map(o => {
+            const v = o.values[i];
+            const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 4);
             return (
-              <span key={`${p.instance.uid}-${o.key}`} className="legend-indicator">
-                {o.label} {v == null ? '–' : p.def.pane === 'price' ? fmt(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 4)}
+              <span key={`${p.uid}-${o.key}`} className="legend-indicator">
+                {o.label} {text}
               </span>
             );
           })

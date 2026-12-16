@@ -127,3 +127,58 @@ export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: n
     },
   };
 }
+
+/** A true/false, reading or signal series, drawn as marks on the bars where its value changes. */
+export interface MarkerSeries {
+  kind: 'bool' | 'reading' | 'signal';
+  values: (number | null)[];
+}
+
+/** The mark for a value: its glyph, whether it sits above the bar or below it, and its colour. */
+function mark(kind: MarkerSeries['kind'], v: number): {glyph: string; above: boolean; tone: 'up' | 'down' | 'neutral'} {
+  if (kind === 'bool') return v ? {glyph: '✓', above: false, tone: 'up'} : {glyph: '✗', above: true, tone: 'down'};
+  if (v === 1) return {glyph: '↑', above: false, tone: 'up'};
+  if (v === -1) return {glyph: '↓', above: true, tone: 'down'};
+  if (kind === 'signal' && v === 0) return {glyph: '○', above: false, tone: 'neutral'};
+  return {glyph: '↔', above: true, tone: 'neutral'};
+}
+
+/**
+ * Marks each series on the price pane where its value changes: a tick or a cross for true and
+ * false, up and down arrows for long or bullish and short or bearish, a two-headed arrow for
+ * hold or sideways, and a ring for flat. Marks above the bar sit over its high, marks below
+ * under its low, and each series has its own row so they do not overlap.
+ */
+export function markersPlugin(bars: Bars, series: MarkerSeries[], colours: {up: string; down: string; neutral: string}): uPlot.Plugin {
+  return {
+    hooks: {
+      draw: u => {
+        if (series.length === 0) return;
+        const n = bars.t.length;
+        const [i0, i1] = visible(u, n);
+        const {ctx, bbox} = u;
+        const size = 12 * devicePixelRatio;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
+        ctx.clip();
+        ctx.font = `${size}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        series.forEach((s, row) => {
+          const offset = (6 + row * 14) * devicePixelRatio;
+          for (let i = i0; i <= i1; i++) {
+            const v = s.values[i];
+            if (v == null || (i > 0 && s.values[i - 1] === v)) continue;
+            const m = mark(s.kind, v);
+            const x = u.valToPos(i, 'x', true);
+            ctx.fillStyle = colours[m.tone];
+            ctx.textBaseline = m.above ? 'bottom' : 'top';
+            const y = m.above ? u.valToPos(bars.h[i]!, 'y', true) - offset : u.valToPos(bars.l[i]!, 'y', true) + offset;
+            ctx.fillText(m.glyph, x, y);
+          }
+        });
+        ctx.restore();
+      },
+    },
+  };
+}

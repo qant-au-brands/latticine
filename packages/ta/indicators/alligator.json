@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "alligator",
+  "name": "Alligator",
+  "group": "trend",
+  "class": "Alligator",
+  "pane": "price",
+  "params": [
+    {
+      "key": "jaw",
+      "label": "Jaw period",
+      "type": "integer",
+      "default": 13,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "jawShift",
+      "label": "Jaw shift",
+      "type": "integer",
+      "default": 8,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "key": "teeth",
+      "label": "Teeth period",
+      "type": "integer",
+      "default": 8,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "teethShift",
+      "label": "Teeth shift",
+      "type": "integer",
+      "default": 5,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "key": "lips",
+      "label": "Lips period",
+      "type": "integer",
+      "default": 5,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "lipsShift",
+      "label": "Lips shift",
+      "type": "integer",
+      "default": 3,
+      "min": 0,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "jawInterval": "$jaw",
+      "jawShift": "$jawShift",
+      "lipsInterval": "$lips",
+      "lipsShift": "$lipsShift",
+      "teethInterval": "$teeth",
+      "teethShift": "$teethShift"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "jaw",
+      "label": "Jaw",
+      "from": "jaw"
+    },
+    {
+      "key": "teeth",
+      "label": "Teeth",
+      "from": "teeth"
+    },
+    {
+      "key": "lips",
+      "label": "Lips",
+      "from": "lips"
+    }
+  ]
+}

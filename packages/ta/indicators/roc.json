@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "roc",
+  "name": "Rate of change",
+  "group": "momentum",
+  "class": "ROC",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "ROC"
+    }
+  ]
+}

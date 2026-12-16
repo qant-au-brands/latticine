@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "ultimate-oscillator",
+  "name": "Ultimate oscillator",
+  "group": "momentum",
+  "class": "UltimateOscillator",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "short",
+      "label": "Short",
+      "type": "integer",
+      "default": 7,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "medium",
+      "label": "Medium",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "long",
+      "label": "Long",
+      "type": "integer",
+      "default": 28,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 70,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 30,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "longPeriod": "$long",
+      "mediumPeriod": "$medium",
+      "shortPeriod": "$short"
+    },
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "UO"
+    }
+  ]
+}

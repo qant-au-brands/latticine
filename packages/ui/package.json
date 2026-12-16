@@ -6,7 +6,6 @@
   "type": "module",
   "dependencies": {
     "@latticine/core": "*",
-    "@latticine/ta": "*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }

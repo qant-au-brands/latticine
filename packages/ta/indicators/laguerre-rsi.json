@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "laguerre-rsi",
+  "name": "Laguerre RSI",
+  "group": "momentum",
+  "class": "LaguerreRSI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "gamma",
+      "label": "Gamma",
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 0.95,
+      "step": 0.05
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 0.8,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 0.2,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    }
+  ],
+  "construct": [
+    {
+      "gamma": "$gamma",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "LRSI"
+    }
+  ]
+}

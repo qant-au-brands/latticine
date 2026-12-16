@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "connors-rsi",
+  "name": "Connors RSI",
+  "group": "momentum",
+  "class": "ConnorsRSI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "rsi",
+      "label": "RSI period",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "streak",
+      "label": "Streak RSI period",
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "rank",
+      "label": "Percent rank period",
+      "type": "integer",
+      "default": 100,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 90,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "percentRankInterval": "$rank",
+      "rsiInterval": "$rsi",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      },
+      "streakRsiInterval": "$streak"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "CRSI"
+    }
+  ]
+}

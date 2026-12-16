@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "cg",
+  "name": "Center of gravity",
+  "group": "momentum",
+  "class": "CG",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period",
+    "$signal"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "CG"
+    }
+  ]
+}

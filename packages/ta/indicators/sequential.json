@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "sequential",
+  "name": "Sequential count",
+  "group": "momentum",
+  "class": "TDS",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Setup"
+    }
+  ]
+}

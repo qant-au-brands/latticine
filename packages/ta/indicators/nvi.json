@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "nvi",
+  "name": "Negative volume index",
+  "group": "volume",
+  "class": "NVI",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "NVI"
+    }
+  ]
+}

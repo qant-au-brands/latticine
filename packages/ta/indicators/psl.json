@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "psl",
+  "name": "Psychological line",
+  "group": "momentum",
+  "class": "PSL",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 75,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "interval": "$period",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "PSL"
+    }
+  ]
+}

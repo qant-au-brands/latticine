@@ -1,0 +1,192 @@
+import {readdirSync, readFileSync} from 'node:fs';
+import * as library from 'trading-signals';
+import * as own from './own/index.ts';
+
+/**
+ * An indicator as data: one JSON file in `packages/ta/indicators/`, checked against
+ * `schemas/indicator.schema.json`. The file names a class from the vendored library or from
+ * `src/own/`, says how to build it from its parameters, and which outputs to read. Adding a
+ * library indicator, or a parameter to one, is a new or changed file, not a code change.
+ */
+export interface IndicatorDescriptor {
+  /** Lower case words joined by hyphens. In an expression it is written with underscores, in any case: `session_vwap`, `RSI`. */
+  id: string;
+  name: string;
+  group: IndicatorGroup;
+  /** The class to build, from the vendored library or our own indicators. */
+  class: string;
+  /** 'price' draws over the bars; 'separate' gets a pane of its own under them. */
+  pane: 'price' | 'separate';
+  description?: string;
+  params: ParamDescriptor[];
+  /** The constructor's arguments, in order (see {@link ConstructValue}). */
+  construct: ConstructValue[];
+  outputs: OutputDescriptor[];
+}
+
+export const INDICATOR_GROUPS = ['trend', 'momentum', 'volatility', 'volume', 'price-action', 'statistics', 'session'] as const;
+export type IndicatorGroup = (typeof INDICATOR_GROUPS)[number];
+
+export type ParamDescriptor =
+  | {key: string; label: string; type: 'integer' | 'number'; default: number; min: number; max: number; step?: number}
+  | {key: string; label: string; type: 'choice'; default: string; options: string[]};
+
+export type ParamValue = number | string;
+
+/**
+ * One constructor argument:
+ * - `"$key"`: the value of parameter `key`;
+ * - a number, a plain string, true or false: itself;
+ * - `{"$class": value}`: the class of that name (for arguments such as the smoothing average);
+ * - `{"$new": "EMA", "args": [...]}`: a new instance of that class, built from the arguments;
+ * - an array or any other object: built item by item, key by key.
+ */
+export type ConstructValue =
+  | string
+  | number
+  | boolean
+  | ConstructValue[]
+  | {$class: ConstructValue}
+  | {$new: string; args: ConstructValue[]}
+  | {[key: string]: ConstructValue};
+
+export interface OutputDescriptor {
+  key: string;
+  label: string;
+  /** The field of an object result to read; left out when the result is a single number. */
+  from?: string;
+  style?: 'line' | 'histogram';
+  /** 'bool' for a true/false field. Numbers are the default. */
+  kind?: 'number' | 'bool';
+}
+
+/** Every class a descriptor can name: the library's and our own. */
+export const CLASSES: Record<string, new (...args: never[]) => unknown> = Object.fromEntries(
+  Object.entries({...library, ...own}).filter(([, v]) => typeof v === 'function' && /^class\b/.test(Function.prototype.toString.call(v))),
+) as Record<string, new (...args: never[]) => unknown>;
+
+const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
+
+/** The schema's rules, checked by hand so no validator library is needed. Returns the faults found. */
+export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
+  const faults: string[] = [];
+  const fault = (path: string, message: string) => faults.push(`${where}${path}: ${message}`);
+  if (typeof d !== 'object' || d === null || Array.isArray(d)) return [`${where}: not an object`];
+  const o = d as Record<string, unknown>;
+  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'construct', 'outputs']);
+  for (const k of Object.keys(o)) if (!allowed.has(k)) fault(`.${k}`, 'is not a known field');
+  if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
+  if (typeof o.name !== 'string' || !o.name) fault('.name', 'must be a name');
+  if (!INDICATOR_GROUPS.includes(o.group as IndicatorGroup)) fault('.group', `must be one of ${INDICATOR_GROUPS.join(', ')}`);
+  if (typeof o.class !== 'string' || !(o.class in CLASSES)) fault('.class', `${String(o.class)} is not a class in the library or our own indicators`);
+  if (o.pane !== 'price' && o.pane !== 'separate') fault('.pane', "must be 'price' or 'separate'");
+  if (o.description !== undefined && typeof o.description !== 'string') fault('.description', 'must be text');
+
+  const keys = new Set<string>();
+  if (!Array.isArray(o.params)) fault('.params', 'must be a list');
+  else
+    o.params.forEach((p: Record<string, unknown>, i) => {
+      const at = `.params[${i}]`;
+      if (typeof p.key !== 'string' || !KEY.test(p.key)) fault(`${at}.key`, 'must be a word of letters and digits');
+      else if (keys.has(p.key)) fault(`${at}.key`, `${p.key} is used twice`);
+      else keys.add(p.key);
+      if (typeof p.label !== 'string' || !p.label) fault(`${at}.label`, 'must be a label');
+      if (p.type === 'integer' || p.type === 'number') {
+        const nums = [p.default, p.min, p.max];
+        if (!nums.every(n => typeof n === 'number' && Number.isFinite(n))) fault(at, 'needs numeric default, min and max');
+        else if (!((p.min as number) <= (p.default as number) && (p.default as number) <= (p.max as number))) fault(`${at}.default`, 'must be between min and max');
+        if (p.type === 'integer' && !nums.every(n => Number.isInteger(n))) fault(at, 'an integer parameter needs whole numbers');
+        if (p.step !== undefined && !(typeof p.step === 'number' && p.step > 0)) fault(`${at}.step`, 'must be above 0');
+      } else if (p.type === 'choice') {
+        if (!Array.isArray(p.options) || p.options.length === 0 || !p.options.every(x => typeof x === 'string')) fault(`${at}.options`, 'must be a list of names');
+        else if (!p.options.includes(p.default as string)) fault(`${at}.default`, 'must be one of the options');
+      } else fault(`${at}.type`, "must be 'integer', 'number' or 'choice'");
+    });
+
+  const checkValue = (v: unknown, at: string): void => {
+    if (typeof v === 'string') {
+      if (v.startsWith('$') && !keys.has(v.slice(1))) fault(at, `${v} names no parameter`);
+    } else if (typeof v === 'number' || typeof v === 'boolean') {
+      // a literal
+    } else if (Array.isArray(v)) v.forEach((x, i) => checkValue(x, `${at}[${i}]`));
+    else if (v && typeof v === 'object') {
+      const obj = v as Record<string, unknown>;
+      if ('$class' in obj) checkValue(obj.$class, `${at}.$class`);
+      else if ('$new' in obj) {
+        if (typeof obj.$new !== 'string' || !(obj.$new in CLASSES)) fault(`${at}.$new`, `${String(obj.$new)} is not a known class`);
+        if (!Array.isArray(obj.args)) fault(`${at}.args`, 'must be a list');
+        else obj.args.forEach((x, i) => checkValue(x, `${at}.args[${i}]`));
+      } else for (const [k, x] of Object.entries(obj)) checkValue(x, `${at}.${k}`);
+    } else fault(at, 'is not a value a constructor can take');
+  };
+  if (!Array.isArray(o.construct)) fault('.construct', 'must be a list');
+  else o.construct.forEach((v, i) => checkValue(v, `.construct[${i}]`));
+
+  const outKeys = new Set<string>();
+  if (!Array.isArray(o.outputs) || o.outputs.length === 0) fault('.outputs', 'must list at least one output');
+  else
+    o.outputs.forEach((out: Record<string, unknown>, i) => {
+      const at = `.outputs[${i}]`;
+      if (typeof out.key !== 'string' || !KEY.test(out.key)) fault(`${at}.key`, 'must be a word of letters and digits');
+      else if (out.key === 'reading') fault(`${at}.key`, "'reading' is added by itself for indicators that give one");
+      else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
+      else outKeys.add(out.key);
+      if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
+      if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
+      if (out.style !== undefined && out.style !== 'line' && out.style !== 'histogram') fault(`${at}.style`, "must be 'line' or 'histogram'");
+      if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool') fault(`${at}.kind`, "must be 'number' or 'bool'");
+    });
+  if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown>) => x.from === undefined)) {
+    fault('.outputs', 'an indicator with several outputs must say which field each reads');
+  }
+  return faults;
+}
+
+function build(value: ConstructValue, params: Record<string, ParamValue>): unknown {
+  if (typeof value === 'string') return value.startsWith('$') ? params[value.slice(1)] : value;
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) return value.map(v => build(v, params));
+  if ('$class' in value) {
+    const name = build(value.$class as ConstructValue, params) as string;
+    const cls = CLASSES[name];
+    if (!cls) throw new Error(`${name} is not a known class`);
+    return cls;
+  }
+  if ('$new' in value && Array.isArray(value.args)) {
+    const cls = CLASSES[value.$new as string]!;
+    return new cls(...((value.args as ConstructValue[]).map(v => build(v, params)) as never[]));
+  }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, build(v, params)]));
+}
+
+/** The library's interface, as far as we use it. */
+export interface IndicatorInstance {
+  readonly inputShape: string;
+  add(input: unknown): unknown;
+  getSignal?(): {state: string; hasChanged: boolean};
+}
+
+/** A new instance of the descriptor's class, built from the parameters (defaults filled in). */
+export function instantiate(d: IndicatorDescriptor, params: Record<string, ParamValue> = {}): IndicatorInstance {
+  const full = {...Object.fromEntries(d.params.map(p => [p.key, p.default])), ...params};
+  const cls = CLASSES[d.class];
+  if (!cls) throw new Error(`${d.class} is not a known class`);
+  return new cls(...(d.construct.map(v => build(v, full)) as never[])) as IndicatorInstance;
+}
+
+/** Reads every descriptor file in a folder, failing on the first that breaks the schema's rules. */
+export function loadDescriptors(dir: string): IndicatorDescriptor[] {
+  const out: IndicatorDescriptor[] = [];
+  const ids = new Set<string>();
+  for (const name of readdirSync(dir).filter(n => n.endsWith('.json')).sort()) {
+    const d = JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')) as IndicatorDescriptor;
+    const faults = checkDescriptor(d, name);
+    if (name !== `${d.id}.json`) faults.push(`${name}: the file must be named after its id, ${d.id}.json`);
+    if (ids.has(d.id)) faults.push(`${name}: the id ${d.id} is used twice`);
+    if (faults.length) throw new Error(faults.join('\n'));
+    ids.add(d.id);
+    out.push(d);
+  }
+  return out;
+}

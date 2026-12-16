@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "tsi",
+  "name": "True strength index",
+  "group": "momentum",
+  "class": "TSI",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "long",
+      "label": "Long",
+      "type": "integer",
+      "default": 25,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "short",
+      "label": "Short",
+      "type": "integer",
+      "default": 13,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "longPeriod": "$long",
+      "shortPeriod": "$short"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "TSI"
+    }
+  ]
+}

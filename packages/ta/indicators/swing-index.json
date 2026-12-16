@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "swing-index",
+  "name": "Swing index",
+  "group": "momentum",
+  "class": "SwingIndex",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "limitMove",
+      "label": "Limit move",
+      "type": "number",
+      "default": 300,
+      "min": 0.01,
+      "max": 1000000,
+      "step": 0.01
+    }
+  ],
+  "construct": [
+    "$limitMove"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "SI"
+    }
+  ]
+}

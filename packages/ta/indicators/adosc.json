@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "adosc",
+  "name": "Chaikin oscillator",
+  "group": "volume",
+  "class": "ADOSC",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "fast",
+      "label": "Fast",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "slow",
+      "label": "Slow",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "fastPeriod": "$fast",
+      "slowPeriod": "$slow"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "ADOSC"
+    }
+  ]
+}

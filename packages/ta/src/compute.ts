@@ -1,10 +1,11 @@
 import type {SessionBars} from '@latticine/core';
+import type {ParamValue} from './descriptor.ts';
 import type {IndicatorDef} from './registry.ts';
 
 /** One array per output, the same length as the bars, null where the indicator has no value. */
 export type IndicatorOutputs = Record<string, (number | null)[]>;
 
-export function computeIndicator(def: IndicatorDef, params: Record<string, number>, bars: SessionBars): IndicatorOutputs {
+export function computeIndicator(def: IndicatorDef, params: Record<string, ParamValue>, bars: SessionBars): IndicatorOutputs {
   const step = def.create(params);
   const outputs: IndicatorOutputs = Object.fromEntries(def.outputs.map(o => [o.key, new Array(bars.t.length).fill(null)]));
   for (let i = 0; i < bars.t.length; i++) {

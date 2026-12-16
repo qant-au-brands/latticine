@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "projection-oscillator",
+  "name": "Projection oscillator",
+  "group": "volatility",
+  "class": "ProjectionOscillator",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "interval": "$period",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "PO"
+    }
+  ]
+}

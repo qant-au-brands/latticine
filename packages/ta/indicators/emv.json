@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "emv",
+  "name": "Ease of movement",
+  "group": "volume",
+  "class": "EMV",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "scale",
+      "label": "Volume scale",
+      "type": "number",
+      "default": 100000000,
+      "min": 1,
+      "max": 1000000000000,
+      "step": 1
+    }
+  ],
+  "construct": [
+    "$period",
+    "$scale"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "EMV"
+    }
+  ]
+}

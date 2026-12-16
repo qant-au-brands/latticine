@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "pvt",
+  "name": "Price volume trend",
+  "group": "volume",
+  "class": "PVT",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "PVT"
+    }
+  ]
+}

@@ -9,3 +9,5 @@ export * from './stats/numerics.ts';
 export * from './stats/pvalue.ts';
 export * from './stats/rng.ts';
 export * from './signal/signal.ts';
+export * from './expr/evaluate.ts';
+export * from './expr/parse.ts';

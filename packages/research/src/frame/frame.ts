@@ -92,7 +92,7 @@ export function indicatorName(ref: IndicatorRef, output?: string): string {
   const def = findIndicator(ref.id);
   const params = {...defaultParams(def), ...ref.params};
   const base = [ref.id, ...def.params.map(p => String(params[p.key]))].join('_');
-  return def.outputs.length > 1 && output ? `${base}.${output}` : base;
+  return output && output !== 'value' ? `${base}.${output}` : base;
 }
 
 function toFloat(values: ArrayLike<number | null>): Float64Array {
@@ -131,7 +131,7 @@ function priceColumns(bars: SessionBars): {name: string; values: Float64Array}[]
  * Lines another series up on the frame: for each frame bar, the newest bar of the other
  * series that had closed by the time the frame bar closed. Nothing that closes later is used.
  */
-function asOf(
+export function asOf(
   frameClose: Float64Array,
   frameSpanSec: number,
   otherClose: Float64Array,
@@ -155,7 +155,7 @@ function asOf(
   return {index, report};
 }
 
-function gather(values: Float64Array, index: Int32Array): Float64Array {
+export function gather(values: Float64Array, index: Int32Array): Float64Array {
   const out = new Float64Array(index.length);
   for (let i = 0; i < index.length; i++) out[i] = index[i]! < 0 ? NaN : values[index[i]!]!;
   return out;

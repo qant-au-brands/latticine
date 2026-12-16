@@ -1,0 +1,452 @@
+import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, TIMEFRAMES, atLeast} from '@latticine/core';
+import {type BarInput, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
+import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
+import {barCloses} from '../frame/time.ts';
+import {type Arg, ExprError, type Node, parse} from './parse.ts';
+
+/**
+ * What a series holds. Numbers are plain values; `bool` is 1 (true) or 0 (false); `reading` is
+ * an indicator's +1 / -1 / 0; `signal` is a vote: 1 long, -1 short, 0 flat, 2 hold. NaN is
+ * "not known" in every kind: still warming up, or no data on that bar.
+ */
+export type SeriesKind = OutputKind | 'signal';
+
+/** The signal codes. Hold is a value of its own so it can be drawn and counted. */
+export const SIGNAL = {long: 1, short: -1, flat: 0, hold: 2} as const;
+
+export interface SeriesOutput {
+  key: string;
+  label: string;
+  kind: SeriesKind;
+  style?: 'line' | 'histogram';
+  values: Float64Array;
+}
+
+export interface ExprResult {
+  /** The expression as written. */
+  text: string;
+  /** All outputs; the first is the one used when the result feeds something else. */
+  outputs: SeriesOutput[];
+  /** Where it belongs on a chart: over the price, or in a pane of its own. */
+  pane: 'price' | 'separate';
+}
+
+/** Everything an expression can read. */
+export interface ExprContext {
+  /** The bars every result is lined up on, with its columns (prices, session features and any others). */
+  frame: Frame;
+  /** The frame's instrument as it arrived, for building its longer timeframes. */
+  source: Source;
+  /** Other instruments, by symbol, for `XAUUSD.close` and `ATR(24, XAUUSD)`. */
+  instruments?: Map<string, Source>;
+}
+
+/** Bars of an instrument and timeframe, with how they line up on the frame. */
+interface BarsScope {
+  label: string;
+  bars: SessionBars;
+  /** For each frame bar, the index of the scope bar to use, or -1. Null when the scope is the frame itself. */
+  index: Int32Array | null;
+}
+
+type Value = {type: 'series'; outputs: SeriesOutput[]; pane: 'price' | 'separate'} | {type: 'bars'; scope: BarsScope} | {type: 'namespace'; name: string};
+
+const PRICE_NAMES: Record<string, (b: SessionBars, i: number) => number> = {
+  open: (b, i) => b.o[i]!,
+  high: (b, i) => b.h[i]!,
+  low: (b, i) => b.l[i]!,
+  close: (b, i) => b.c[i]!,
+  volume: (b, i) => b.v[i]!,
+  hl2: (b, i) => (b.h[i]! + b.l[i]!) / 2,
+  hlc3: (b, i) => (b.h[i]! + b.l[i]! + b.c[i]!) / 3,
+  typical: (b, i) => (b.h[i]! + b.l[i]! + b.c[i]!) / 3,
+  ohlc4: (b, i) => (b.o[i]! + b.h[i]! + b.l[i]! + b.c[i]!) / 4,
+};
+const SHORT: Record<string, string> = {O: 'open', H: 'high', L: 'low', C: 'close', V: 'volume'};
+
+/** Parses and evaluates an expression on the context's frame. */
+export function evaluate(text: string, ctx: ExprContext): ExprResult {
+  const ev = new Evaluator(ctx);
+  const value = ev.eval(parse(text));
+  if (value.type !== 'series') throw new ExprError(value.type === 'bars' ? `${value.scope.label} is bars, not a series: pick a field such as ${value.scope.label}.close` : `${value.name} needs a field after it`, 0);
+  return {text, outputs: value.outputs, pane: value.pane};
+}
+
+class Evaluator {
+  readonly #ctx: ExprContext;
+  readonly #n: number;
+  readonly #scopes = new Map<string, BarsScope>();
+
+  constructor(ctx: ExprContext) {
+    this.#ctx = ctx;
+    this.#n = ctx.frame.bars.t.length;
+  }
+
+  eval(node: Node): Value {
+    switch (node.type) {
+      case 'number':
+        return this.#single(new Float64Array(this.#n).fill(node.value), 'number', String(node.value));
+      case 'column': {
+        const column = this.#ctx.frame.columns.get(node.name);
+        if (!column) throw new ExprError(`there is no column named '${node.name}'`, node.at);
+        return this.#single(column.values, 'number', node.name);
+      }
+      case 'name':
+        return this.#name(node.name, node.at);
+      case 'field':
+        return this.#field(node);
+      case 'shift': {
+        const v = this.#series(this.eval(node.of), node.at);
+        return {...v, outputs: v.outputs.map(o => ({...o, label: `${o.label}[${node.bars}]`, values: shift(o.values, node.bars)}))};
+      }
+      case 'unary': {
+        const v = this.#first(this.eval(node.of), node.at);
+        if (node.op === '-') return this.#single(map1(v.values, x => -x), 'number', `-${v.label}`);
+        return this.#single(map1(v.values, x => (Number.isNaN(x) ? NaN : x ? 0 : 1)), 'bool', `not ${v.label}`);
+      }
+      case 'binary':
+        return this.#binary(node);
+      case 'call':
+        return this.#call(node);
+    }
+  }
+
+  #single(values: Float64Array, kind: SeriesKind, label: string, pane: 'price' | 'separate' = 'separate'): Value {
+    return {type: 'series', outputs: [{key: 'value', label, kind, values}], pane};
+  }
+
+  #series(v: Value, at: number): Extract<Value, {type: 'series'}> {
+    if (v.type === 'series') return v;
+    if (v.type === 'bars') throw new ExprError(`${v.scope.label} is bars, not a series: pick a field such as ${v.scope.label}.close`, at);
+    throw new ExprError(`${v.name} needs a field after it, such as ${v.name}.minute`, at);
+  }
+
+  #first(v: Value, at: number): SeriesOutput {
+    return this.#series(v, at).outputs[0]!;
+  }
+
+  #name(name: string, at: number): Value {
+    const lower = name.toLowerCase();
+    const price = SHORT[name] ?? (lower in PRICE_NAMES ? lower : undefined);
+    if (price) {
+      const f = PRICE_NAMES[price]!;
+      const b = this.#ctx.frame.bars;
+      return this.#single(Float64Array.from({length: this.#n}, (_, i) => f(b, i)), 'number', name, price === 'volume' ? 'separate' : 'price');
+    }
+    if (lower === 'true' || lower === 'false') return this.#single(new Float64Array(this.#n).fill(lower === 'true' ? 1 : 0), 'bool', lower);
+    if (lower === 'session') return {type: 'namespace', name: 'session'};
+    if ((TIMEFRAMES as readonly string[]).includes(name)) return {type: 'bars', scope: this.#timeframe(name as Timeframe, at)};
+    if (this.#ctx.instruments?.has(name)) return {type: 'bars', scope: this.#instrument(name)};
+    throw new ExprError(`unknown name ${name}`, at);
+  }
+
+  #field(node: Extract<Node, {type: 'field'}>): Value {
+    const of = this.eval(node.of);
+    if (of.type === 'namespace') {
+      const name = `${of.name}.${node.field}`;
+      const column = this.#ctx.frame.columns.get(name);
+      if (!column) throw new ExprError(`there is no column named ${name}`, node.at);
+      return this.#single(column.values, 'number', name);
+    }
+    if (of.type === 'bars') {
+      const f = PRICE_NAMES[SHORT[node.field] ?? node.field.toLowerCase()];
+      if (!f) throw new ExprError(`${node.field} is not a bar field; use open, high, low, close, volume, hl2, hlc3 or ohlc4`, node.at);
+      const own = Float64Array.from({length: of.scope.bars.t.length}, (_, i) => f(of.scope.bars, i));
+      return this.#single(of.scope.index ? gather(own, of.scope.index) : own, 'number', `${of.scope.label}.${node.field}`, of.scope.index && !this.#isAxisInstrument(of.scope) ? 'separate' : 'price');
+    }
+    const out = of.outputs.find(o => o.key === node.field);
+    if (!out) throw new ExprError(`no output named ${node.field}; this has ${of.outputs.map(o => o.key).join(', ')}`, node.at);
+    return {type: 'series', outputs: [out], pane: out.kind === 'reading' ? 'separate' : of.pane};
+  }
+
+  #isAxisInstrument(scope: BarsScope): boolean {
+    return scope.label.split('.')[0] === this.#ctx.frame.symbol || (TIMEFRAMES as readonly string[]).includes(scope.label);
+  }
+
+  #binary(node: Extract<Node, {type: 'binary'}>): Value {
+    const a = this.#first(this.eval(node.left), node.left.at);
+    const b = this.#first(this.eval(node.right), node.right.at);
+    const label = `${a.label} ${node.op} ${b.label}`;
+    const x = a.values;
+    const y = b.values;
+    const out = new Float64Array(this.#n);
+    const bool = (f: (p: number, q: number) => boolean) => {
+      for (let i = 0; i < out.length; i++) out[i] = Number.isNaN(x[i]!) || Number.isNaN(y[i]!) ? NaN : f(x[i]!, y[i]!) ? 1 : 0;
+      return this.#single(out, 'bool', label);
+    };
+    switch (node.op) {
+      case '+':
+      case '-':
+      case '*':
+      case '/': {
+        const op = node.op;
+        for (let i = 0; i < out.length; i++) {
+          const p = x[i]!;
+          const q = y[i]!;
+          out[i] = op === '+' ? p + q : op === '-' ? p - q : op === '*' ? p * q : q === 0 ? NaN : p / q;
+        }
+        const pane = op === '+' || op === '-' ? (this.#onPrice(a) && b.kind === 'number' && b.label === String(Number(b.label)) ? 'price' : 'separate') : 'separate';
+        return this.#single(out, 'number', label, pane);
+      }
+      case '>':
+        return bool((p, q) => p > q);
+      case '>=':
+        return bool((p, q) => p >= q);
+      case '<':
+        return bool((p, q) => p < q);
+      case '<=':
+        return bool((p, q) => p <= q);
+      case '==':
+        return bool((p, q) => p === q);
+      case '!=':
+        return bool((p, q) => p !== q);
+      case 'and':
+        // Unknown and false is false; unknown and true is unknown.
+        for (let i = 0; i < out.length; i++) out[i] = x[i] === 0 || y[i] === 0 ? 0 : Number.isNaN(x[i]!) || Number.isNaN(y[i]!) ? NaN : 1;
+        return this.#single(out, 'bool', label);
+      case 'or':
+        for (let i = 0; i < out.length; i++) out[i] = (x[i]! !== 0 && !Number.isNaN(x[i]!)) || (y[i]! !== 0 && !Number.isNaN(y[i]!)) ? 1 : Number.isNaN(x[i]!) || Number.isNaN(y[i]!) ? NaN : 0;
+        return this.#single(out, 'bool', label);
+    }
+  }
+
+  #onPrice(o: SeriesOutput): boolean {
+    return o.kind === 'number' && /^(open|high|low|close|hl2|hlc3|typical|ohlc4|[OHLC])(\[\d+\])?$/i.test(o.label);
+  }
+
+  #call(node: Extract<Node, {type: 'call'}>): Value {
+    const name = node.name;
+    const lower = name.toLowerCase();
+    if (lower === 'hh' || lower === 'll') {
+      // Highest high and lowest low: highest/lowest on the high or low of the bars given.
+      const [periodArg, inputArg, ...rest] = node.args;
+      if (!periodArg || rest.length) throw new ExprError(`${name} takes a period, and optionally an instrument or timeframe: ${name}(12) or ${name}(12, H4)`, node.at);
+      const field = lower === 'hh' ? 'high' : 'low';
+      const input: Node = inputArg ? {type: 'field', of: inputArg.value, field, at: inputArg.value.at} : {type: 'name', name: field, at: node.at};
+      const v = this.#indicator(findIndicator(lower === 'hh' ? 'highest' : 'lowest'), [periodArg, {value: input}], node);
+      return {...v, outputs: v.outputs.map(o => ({...o, label: o.label.replace(/^(HIGHEST|LOWEST)/, name.toUpperCase())}))};
+    }
+    if (lower === 'crossesabove' || lower === 'crossesbelow') {
+      const [a, b] = this.#positional(node, 2).map(arg => this.#first(this.eval(arg.value), arg.value.at));
+      const above = lower === 'crossesabove';
+      const out = new Float64Array(this.#n).fill(NaN);
+      for (let i = 1; i < out.length; i++) {
+        const now = a!.values[i]! - b!.values[i]!;
+        const before = a!.values[i - 1]! - b!.values[i - 1]!;
+        if (Number.isNaN(now) || Number.isNaN(before)) continue;
+        out[i] = above ? (now > 0 && before <= 0 ? 1 : 0) : now < 0 && before >= 0 ? 1 : 0;
+      }
+      return this.#single(out, 'bool', `${name}(${a!.label}, ${b!.label})`);
+    }
+    if (lower === 'abs' || lower === 'min' || lower === 'max') {
+      const args = this.#positional(node, lower === 'abs' ? 1 : 2).map(arg => this.#first(this.eval(arg.value), arg.value.at));
+      const f = lower === 'abs' ? (i: number) => Math.abs(args[0]!.values[i]!) : (i: number) => Math[lower as 'min' | 'max'](args[0]!.values[i]!, args[1]!.values[i]!);
+      return this.#single(Float64Array.from({length: this.#n}, (_, i) => f(i)), 'number', `${lower}(${args.map(a => a.label).join(', ')})`);
+    }
+    if (lower === 'signal') return this.#signal(node);
+    if (hasIndicator(name)) return this.#indicator(findIndicator(name), node.args, node);
+    throw new ExprError(`unknown function ${name}`, node.at);
+  }
+
+  #positional(node: Extract<Node, {type: 'call'}>, count: number): Arg[] {
+    if (node.args.length !== count || node.args.some(a => a.name)) {
+      throw new ExprError(`${node.name} takes ${count} input${count === 1 ? '' : 's'}`, node.at);
+    }
+    return node.args;
+  }
+
+  /** signal(long = ..., short = ..., flat = ...): the first condition that holds sets the vote; none holding is hold. */
+  #signal(node: Extract<Node, {type: 'call'}>): Value {
+    const order = ['long', 'short', 'flat'] as const;
+    const conditions = new Map<string, SeriesOutput>();
+    node.args.forEach((arg, i) => {
+      const key = arg.name?.toLowerCase() ?? order[i];
+      if (!key || !(order as readonly string[]).includes(key)) throw new ExprError('signal takes long, short and flat conditions: signal(long = ..., short = ...)', arg.value.at);
+      if (conditions.has(key)) throw new ExprError(`signal has two ${key} conditions`, arg.value.at);
+      conditions.set(key, this.#first(this.eval(arg.value), arg.value.at));
+    });
+    if (conditions.size === 0) throw new ExprError('signal needs at least one condition', node.at);
+    const out = new Float64Array(this.#n);
+    for (let i = 0; i < out.length; i++) {
+      let value: number = SIGNAL.hold;
+      for (const key of order) {
+        const c = conditions.get(key)?.values[i];
+        if (c === undefined) continue;
+        if (Number.isNaN(c)) {
+          value = NaN;
+          break;
+        }
+        if (c !== 0) {
+          value = SIGNAL[key];
+          break;
+        }
+      }
+      out[i] = value;
+    }
+    return this.#single(out, 'signal', `signal(${[...conditions.entries()].map(([k, c]) => `${k}: ${c.label}`).join('; ')})`, 'price');
+  }
+
+  #indicator(def: IndicatorDef, args: Arg[], node: Extract<Node, {type: 'call'}>): Extract<Value, {type: 'series'}> {
+    const params: Record<string, ParamValue> = Object.fromEntries(def.params.map(p => [p.key, p.default]));
+    let input: Arg | undefined;
+    let position = 0;
+    for (const arg of args) {
+      const key = arg.name;
+      // Leaving the parameters at their defaults and naming only the input is fine: MACD(XAUUSD).
+      const notANumber = !key && arg.value.type !== 'number' && !(arg.value.type === 'unary' && arg.value.op === '-') && def.params[position]?.type !== 'choice';
+      if (key === 'input' || (!key && position >= def.params.length) || (notANumber && !input)) {
+        if (input) throw new ExprError(`${def.name} takes one input`, arg.value.at);
+        input = arg;
+        continue;
+      }
+      const param = key ? def.params.find(p => p.key.toLowerCase() === key.toLowerCase()) : def.params[position++];
+      if (!param) throw new ExprError(`${def.name} has no parameter ${key}; it takes ${def.params.map(p => p.key).join(', ') || 'none'}`, arg.value.at);
+      params[param.key] = this.#constant(arg.value, param, def);
+    }
+
+    const values = new Map<string, Float64Array>(def.outputs.map(o => [o.key, new Float64Array(this.#n).fill(NaN)]));
+    const store = (i: number, r: Record<string, number> | null) => {
+      if (r) for (const o of def.outputs) values.get(o.key)![i] = r[o.key] ?? NaN;
+    };
+
+    let onAxis = true;
+    const inputValue = input ? this.eval(input.value) : undefined;
+    const inputLabel = !input ? [] : inputValue!.type === 'series' && !['number', 'column', 'name', 'field', 'shift'].includes(input.value.type) ? [inputValue!.outputs[0]!.label] : [this.#describe(input.value)];
+    const label = `${def.id.toUpperCase().replace(/-/g, '_')}(${[...def.params.map(p => String(params[p.key])), ...inputLabel].join(', ')})`;
+    if (inputValue === undefined || inputValue.type === 'bars') {
+      const scope = inputValue?.type === 'bars' ? inputValue.scope : null;
+      const bars = scope?.bars ?? this.#ctx.frame.bars;
+      const own = new Map(def.outputs.map(o => [o.key, new Float64Array(bars.t.length).fill(NaN)]));
+      const step = def.create(params);
+      for (let i = 0; i < bars.t.length; i++) {
+        const r = step(barAt(bars, i));
+        if (r) for (const o of def.outputs) own.get(o.key)![i] = r[o.key] ?? NaN;
+      }
+      for (const o of def.outputs) values.set(o.key, scope?.index ? gather(own.get(o.key)!, scope.index) : own.get(o.key)!);
+      onAxis = !scope || this.#isAxisInstrument(scope);
+    } else {
+      if (inputValue.type === 'namespace') throw new ExprError(`${inputValue.name} needs a field after it`, input!.value.at);
+      if (def.input !== 'price' && def.input !== 'volume') {
+        throw new ExprError(`${def.name} reads ${def.input.replace(/-/g, ', ')}, so its input must be bars (an instrument or a timeframe), not a single series`, input!.value.at);
+      }
+      const series = inputValue.outputs[0]!;
+      const step = def.createSeries(params);
+      for (let i = 0; i < this.#n; i++) {
+        const v = series.values[i]!;
+        if (!Number.isNaN(v)) store(i, step(v));
+      }
+      onAxis = inputValue.pane === 'price';
+    }
+    return {
+      type: 'series',
+      outputs: def.outputs.map(o => ({key: o.key, label: o.key === 'value' ? label : `${label}.${o.key}`, kind: o.kind, style: o.style, values: values.get(o.key)!})),
+      pane: def.pane === 'price' && onAxis ? 'price' : 'separate',
+    };
+  }
+
+  #constant(node: Node, param: IndicatorDef['params'][number], def: IndicatorDef): ParamValue {
+    if (param.type === 'choice') {
+      const name = node.type === 'name' ? node.name : node.type === 'column' ? node.name : null;
+      const match = name && param.options.find(o => o.toLowerCase() === name.toLowerCase());
+      if (!match) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be one of ${param.options.join(', ')}`, node.at);
+      return match;
+    }
+    const value = node.type === 'number' ? node.value : node.type === 'unary' && node.op === '-' && node.of.type === 'number' ? -node.of.value : NaN;
+    if (Number.isNaN(value)) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be a number written out, such as ${param.default}`, node.at);
+    if (value < param.min || value > param.max) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be from ${param.min} to ${param.max}`, node.at);
+    if (param.type === 'integer' && !Number.isInteger(value)) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be a whole number`, node.at);
+    return value;
+  }
+
+  #describe(node: Node): string {
+    switch (node.type) {
+      case 'number':
+        return String(node.value);
+      case 'column':
+        return `'${node.name}'`;
+      case 'name':
+        return node.name;
+      case 'field':
+        return `${this.#describe(node.of)}.${node.field}`;
+      case 'shift':
+        return `${this.#describe(node.of)}[${node.bars}]`;
+      default:
+        return '…';
+    }
+  }
+
+  /** This instrument at a longer timeframe, lined up by each bar's close. No age limit: its own last closed bar is the newest thing known. */
+  #timeframe(tf: Timeframe, at: number): BarsScope {
+    const {frame, source} = this.#ctx;
+    if (tf === frame.timeframe) return {label: tf, bars: frame.bars, index: null};
+    if (TIMEFRAME_MINUTES[tf] < TIMEFRAME_MINUTES[frame.timeframe]) {
+      throw new ExprError(`${tf} is shorter than the chart's ${frame.timeframe}; only longer timeframes can be lined up on it`, at);
+    }
+    return this.#scope(tf, () => {
+      const bars = resample(source.bars, source.calendar, tf, source.timeframe).bars;
+      return {label: tf, bars, index: this.#lineUp(bars, source.calendar, tf, Infinity)};
+    });
+  }
+
+  /** Another instrument at the frame's timeframe, on its own calendar; a value may be at most one of its bars old. */
+  #instrument(symbol: string): BarsScope {
+    return this.#scope(symbol, () => {
+      const other = this.#ctx.instruments!.get(symbol)!;
+      const tf = this.#ctx.frame.timeframe;
+      if (!atLeast(tf, other.timeframe)) throw new ExprError(`${symbol}'s file holds ${other.timeframe} bars, so it cannot be lined up at ${tf}`, 0);
+      const bars = resample(other.bars, other.calendar, tf, other.timeframe).bars;
+      return {label: symbol, bars, index: this.#lineUp(bars, other.calendar, tf, TIMEFRAME_MINUTES[tf] * 60)};
+    });
+  }
+
+  #lineUp(bars: SessionBars, calendar: Calendar, tf: Timeframe, maxAgeSec: number): Int32Array {
+    const {frame} = this.#ctx;
+    return asOf(frame.close, TIMEFRAME_MINUTES[frame.timeframe] * 60, barCloses(bars, calendar, tf), maxAgeSec, tf).index;
+  }
+
+  #scope(key: string, make: () => BarsScope): BarsScope {
+    let scope = this.#scopes.get(key);
+    if (!scope) this.#scopes.set(key, (scope = make()));
+    return scope;
+  }
+}
+
+function barAt(b: SessionBars, i: number): BarInput {
+  return {open: b.o[i]!, high: b.h[i]!, low: b.l[i]!, close: b.c[i]!, volume: b.v[i]!, day: b.d[i]!};
+}
+
+function shift(values: Float64Array, bars: number): Float64Array {
+  const out = new Float64Array(values.length).fill(NaN);
+  for (let i = bars; i < values.length; i++) out[i] = values[i - bars]!;
+  return out;
+}
+
+function map1(values: Float64Array, f: (x: number) => number): Float64Array {
+  return Float64Array.from(values, f);
+}
+
+/** Every instrument symbol an expression names, so a caller can load just those. */
+export function instrumentsIn(text: string, known: Iterable<string>): string[] {
+  const names = new Set<string>();
+  const walk = (n: Node): void => {
+    switch (n.type) {
+      case 'name':
+        names.add(n.name);
+        break;
+      case 'call':
+        n.args.forEach(a => walk(a.value));
+        break;
+      case 'shift':
+      case 'field':
+      case 'unary':
+        walk(n.of);
+        break;
+      case 'binary':
+        walk(n.left);
+        walk(n.right);
+        break;
+    }
+  };
+  walk(parse(text));
+  return [...known].filter(s => names.has(s));
+}

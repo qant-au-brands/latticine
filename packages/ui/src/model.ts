@@ -1,10 +1,18 @@
 import type {Timeframe} from '@latticine/core';
 
+/** One item on a chart: an indicator from the picker, or an expression typed in (id 'expr'). */
 export interface IndicatorInstance {
   uid: string;
   id: string;
-  params: Record<string, number>;
+  params: Record<string, number | string>;
+  /** What the indicator reads, as an expression: close by default, or high, hlc3, H4, XAUUSD, SMA(20) ... */
+  input?: string;
+  /** The expression, for an expression item. */
+  expr?: string;
 }
+
+/** The id of an item that is a typed expression rather than a picked indicator. */
+export const EXPR = 'expr';
 
 /** One open chart window. */
 export interface ChartDoc {

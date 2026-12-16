@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "pmo",
+  "name": "Price momentum oscillator",
+  "group": "momentum",
+  "class": "PMO",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "smoothing1",
+      "label": "First smoothing",
+      "type": "integer",
+      "default": 35,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smoothing2",
+      "label": "Second smoothing",
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "signalInterval": "$signal",
+      "smoothing1": "$smoothing1",
+      "smoothing2": "$smoothing2"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "pmo",
+      "label": "PMO",
+      "from": "pmo"
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "from": "signal"
+    }
+  ]
+}

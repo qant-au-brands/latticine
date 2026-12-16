@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "spencer-15",
+  "name": "Spencer 15-point moving average",
+  "group": "trend",
+  "class": "SMA15",
+  "pane": "price",
+  "params": [],
+  "construct": [
+    15
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "SMA15"
+    }
+  ]
+}

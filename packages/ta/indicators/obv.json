@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "obv",
+  "name": "On-balance volume",
+  "group": "momentum",
+  "class": "OBV",
+  "pane": "separate",
+  "params": [],
+  "construct": [
+    2
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "OBV"
+    }
+  ]
+}

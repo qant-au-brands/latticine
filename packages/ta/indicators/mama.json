@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "mama",
+  "name": "MAMA adaptive moving average",
+  "group": "trend",
+  "class": "MAMA",
+  "pane": "price",
+  "params": [
+    {
+      "key": "fastLimit",
+      "label": "Fast limit",
+      "type": "number",
+      "default": 0.5,
+      "min": 0.01,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "slowLimit",
+      "label": "Slow limit",
+      "type": "number",
+      "default": 0.05,
+      "min": 0.01,
+      "max": 1,
+      "step": 0.01
+    }
+  ],
+  "construct": [
+    {
+      "fastLimit": "$fastLimit",
+      "slowLimit": "$slowLimit"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "mama",
+      "label": "MAMA",
+      "from": "mama"
+    },
+    {
+      "key": "fama",
+      "label": "FAMA",
+      "from": "fama"
+    }
+  ]
+}

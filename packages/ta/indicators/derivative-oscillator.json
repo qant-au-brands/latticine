@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "derivative-oscillator",
+  "name": "Derivative oscillator",
+  "group": "momentum",
+  "class": "DerivativeOscillator",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "rsi",
+      "label": "RSI period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "ema1",
+      "label": "First EMA",
+      "type": "integer",
+      "default": 5,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "ema2",
+      "label": "Second EMA",
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "sma",
+      "label": "Signal SMA",
+      "type": "integer",
+      "default": 9,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "ema1Interval": "$ema1",
+      "ema2Interval": "$ema2",
+      "rsiInterval": "$rsi",
+      "smaInterval": "$sma"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "DOSC"
+    }
+  ]
+}

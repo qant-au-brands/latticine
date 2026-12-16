@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "tr",
+  "name": "True range",
+  "group": "volatility",
+  "class": "TR",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "TR"
+    }
+  ]
+}

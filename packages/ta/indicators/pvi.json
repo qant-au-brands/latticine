@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "pvi",
+  "name": "Positive volume index",
+  "group": "volume",
+  "class": "PVI",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "PVI"
+    }
+  ]
+}

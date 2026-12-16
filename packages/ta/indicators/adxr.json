@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "adxr",
+  "name": "Average directional movement index rating",
+  "group": "trend",
+  "class": "ADXR",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smoothing",
+      "label": "Smoothing",
+      "type": "choice",
+      "default": "WSMA",
+      "options": [
+        "ALMA",
+        "EMA",
+        "FRAMA",
+        "HMA",
+        "McGinleyDynamic",
+        "RMA",
+        "SMA",
+        "SuperSmoother",
+        "T3",
+        "TRIMA",
+        "VIDYA",
+        "WMA",
+        "WSMA",
+        "ZLEMA"
+      ]
+    }
+  ],
+  "construct": [
+    "$period",
+    {
+      "$class": "$smoothing"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "ADXR"
+    }
+  ]
+}

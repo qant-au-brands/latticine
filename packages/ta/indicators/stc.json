@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "stc",
+  "name": "Schaff trend cycle",
+  "group": "momentum",
+  "class": "STC",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "cycle",
+      "label": "Cycle",
+      "type": "integer",
+      "default": 10,
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "key": "fast",
+      "label": "Fast",
+      "type": "integer",
+      "default": 23,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "slow",
+      "label": "Slow",
+      "type": "integer",
+      "default": 50,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 75,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "construct": [
+    {
+      "cycleInterval": "$cycle",
+      "fastInterval": "$fast",
+      "signalThresholds": {
+        "overbought": "$overbought",
+        "oversold": "$oversold"
+      },
+      "slowInterval": "$slow"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "STC"
+    }
+  ]
+}

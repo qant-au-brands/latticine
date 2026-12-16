@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Latticine indicator",
+  "description": "One indicator, described as data: the class it builds, its parameters, how its constructor takes them, and the outputs it gives. One file per indicator in packages/ta/indicators, named after its id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "group", "class", "pane", "params", "construct", "outputs"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {
+      "description": "Lower case words joined by hyphens. In an expression it is written with underscores, in any case.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "name": {"type": "string", "minLength": 1},
+    "group": {"enum": ["trend", "momentum", "volatility", "volume", "price-action", "statistics", "session"]},
+    "class": {"description": "A class exported by the vendored library or by packages/ta/src/own.", "type": "string", "minLength": 1},
+    "pane": {"description": "'price' draws over the bars; 'separate' gets a pane of its own.", "enum": ["price", "separate"]},
+    "description": {"type": "string"},
+    "params": {"type": "array", "items": {"$ref": "#/$defs/param"}},
+    "construct": {"description": "The constructor's arguments, in order.", "type": "array", "items": {"$ref": "#/$defs/value"}},
+    "outputs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/output"}}
+  },
+  "$defs": {
+    "param": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "label", "type", "default", "min", "max"],
+          "properties": {
+            "key": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"},
+            "label": {"type": "string", "minLength": 1},
+            "type": {"enum": ["integer", "number"]},
+            "default": {"type": "number"},
+            "min": {"type": "number"},
+            "max": {"type": "number"},
+            "step": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "label", "type", "default", "options"],
+          "properties": {
+            "key": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"},
+            "label": {"type": "string", "minLength": 1},
+            "type": {"const": "choice"},
+            "default": {"type": "string"},
+            "options": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+          }
+        }
+      ]
+    },
+    "value": {
+      "description": "\"$key\" is a parameter's value; {\"$class\": value} is the class of that name; {\"$new\": name, \"args\": [...]} a new instance; other arrays and objects are built item by item.",
+      "oneOf": [
+        {"type": "string"},
+        {"type": "number"},
+        {"type": "boolean"},
+        {"type": "array", "items": {"$ref": "#/$defs/value"}},
+        {"type": "object", "required": ["$class"], "additionalProperties": false, "properties": {"$class": {"$ref": "#/$defs/value"}}},
+        {
+          "type": "object",
+          "required": ["$new", "args"],
+          "additionalProperties": false,
+          "properties": {"$new": {"type": "string"}, "args": {"type": "array", "items": {"$ref": "#/$defs/value"}}}
+        },
+        {"type": "object", "not": {"anyOf": [{"required": ["$class"]}, {"required": ["$new"]}]}, "additionalProperties": {"$ref": "#/$defs/value"}}
+      ]
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$", "not": {"const": "reading"}},
+        "label": {"type": "string", "minLength": 1},
+        "from": {"description": "The field of an object result to read; left out when the result is a single number.", "type": "string"},
+        "style": {"enum": ["line", "histogram"]},
+        "kind": {"enum": ["number", "bool"]}
+      }
+    }
+  }
+}

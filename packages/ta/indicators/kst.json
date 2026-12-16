@@ -1,0 +1,92 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "kst",
+  "name": "Know sure thing",
+  "group": "momentum",
+  "class": "KST",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "roc1",
+      "label": "ROC 1",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "roc2",
+      "label": "ROC 2",
+      "type": "integer",
+      "default": 15,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "roc3",
+      "label": "ROC 3",
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "roc4",
+      "label": "ROC 4",
+      "type": "integer",
+      "default": 30,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "sma1",
+      "label": "SMA 1",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "sma2",
+      "label": "SMA 2",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "sma3",
+      "label": "SMA 3",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "sma4",
+      "label": "SMA 4",
+      "type": "integer",
+      "default": 15,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "roc1": "$roc1",
+      "roc2": "$roc2",
+      "roc3": "$roc3",
+      "roc4": "$roc4",
+      "sma1": "$sma1",
+      "sma2": "$sma2",
+      "sma3": "$sma3",
+      "sma4": "$sma4"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "KST"
+    }
+  ]
+}

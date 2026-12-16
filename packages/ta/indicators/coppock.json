@@ -1,0 +1,47 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "coppock",
+  "name": "Coppock curve",
+  "group": "momentum",
+  "class": "CoppockCurve",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "longRoc",
+      "label": "Long ROC",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "shortRoc",
+      "label": "Short ROC",
+      "type": "integer",
+      "default": 11,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "wma",
+      "label": "WMA period",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "longRocInterval": "$longRoc",
+      "shortRocInterval": "$shortRoc",
+      "wmaInterval": "$wma"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Coppock"
+    }
+  ]
+}

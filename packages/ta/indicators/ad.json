@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "ad",
+  "name": "Accumulation/distribution line",
+  "group": "volume",
+  "class": "AD",
+  "pane": "separate",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "A/D"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "ac",
+  "name": "Accelerator oscillator",
+  "group": "momentum",
+  "class": "AC",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "short",
+      "label": "Short",
+      "type": "integer",
+      "default": 5,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "long",
+      "label": "Long",
+      "type": "integer",
+      "default": 34,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "type": "integer",
+      "default": 5,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$short",
+    "$long",
+    "$signal"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "AC"
+    }
+  ]
+}

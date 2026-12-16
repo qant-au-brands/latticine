@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "gator",
+  "name": "Gator oscillator",
+  "group": "trend",
+  "class": "GatorOscillator",
+  "pane": "separate",
+  "params": [
+    {
+      "key": "jaw",
+      "label": "Jaw period",
+      "type": "integer",
+      "default": 13,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "jawShift",
+      "label": "Jaw shift",
+      "type": "integer",
+      "default": 8,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "key": "teeth",
+      "label": "Teeth period",
+      "type": "integer",
+      "default": 8,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "teethShift",
+      "label": "Teeth shift",
+      "type": "integer",
+      "default": 5,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "key": "lips",
+      "label": "Lips period",
+      "type": "integer",
+      "default": 5,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "lipsShift",
+      "label": "Lips shift",
+      "type": "integer",
+      "default": 3,
+      "min": 0,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    {
+      "jawInterval": "$jaw",
+      "jawShift": "$jawShift",
+      "lipsInterval": "$lips",
+      "lipsShift": "$lipsShift",
+      "teethInterval": "$teeth",
+      "teethShift": "$teethShift"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "upper",
+      "label": "Upper",
+      "from": "upper",
+      "style": "histogram"
+    },
+    {
+      "key": "lower",
+      "label": "Lower",
+      "from": "lower",
+      "style": "histogram"
+    }
+  ]
+}

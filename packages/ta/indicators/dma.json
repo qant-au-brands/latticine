@@ -1,0 +1,67 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "dma",
+  "name": "Dual moving average",
+  "group": "trend",
+  "class": "DMA",
+  "pane": "price",
+  "params": [
+    {
+      "key": "short",
+      "label": "Short",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "long",
+      "label": "Long",
+      "type": "integer",
+      "default": 20,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "smoothing",
+      "label": "Smoothing",
+      "type": "choice",
+      "default": "SMA",
+      "options": [
+        "ALMA",
+        "EMA",
+        "FRAMA",
+        "HMA",
+        "McGinleyDynamic",
+        "RMA",
+        "SMA",
+        "SuperSmoother",
+        "T3",
+        "TRIMA",
+        "VIDYA",
+        "WMA",
+        "WSMA",
+        "ZLEMA"
+      ]
+    }
+  ],
+  "construct": [
+    "$short",
+    "$long",
+    {
+      "$class": "$smoothing"
+    }
+  ],
+  "outputs": [
+    {
+      "key": "short",
+      "label": "Short",
+      "from": "short"
+    },
+    {
+      "key": "long",
+      "label": "Long",
+      "from": "long"
+    }
+  ]
+}

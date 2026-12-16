@@ -92,7 +92,7 @@ describe('session features', () => {
 
   it('names indicator columns by their parameters', () => {
     const frame = buildFrame(aud, {timeframe: 'H4', indicators: [{id: 'rsi'}, {id: 'bbands', params: {period: 10}}], session: []});
-    expect([...frame.columns.keys()]).toEqual(['open', 'high', 'low', 'close', 'volume', 'rsi_14', 'bbands_10_2.upper', 'bbands_10_2.middle', 'bbands_10_2.lower']);
+    expect([...frame.columns.keys()]).toEqual(['open', 'high', 'low', 'close', 'volume', 'rsi_14', 'rsi_14.reading', 'bbands_10_2.upper', 'bbands_10_2.middle', 'bbands_10_2.lower', 'bbands_10_2.reading']);
   });
 
   it('refuses a timeframe shorter than the file holds', () => {
