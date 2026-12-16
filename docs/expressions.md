@@ -55,21 +55,50 @@ From loosest to tightest:
 | `or` `\|\|` | true if either is |
 | `and` `&&` | true if both are |
 | `not` `!` | the opposite |
-| `>` `>=` `<` `<=` `==` `!=` | true or false |
+| `=` (or `==`) `<>` (or `!=`) `>` `>=` `<` `<=` | true or false |
 | `+` `-` | a number |
-| `*` `/` | a number |
+| `*` `/` `%` | a number; `%` is the remainder, `H % 4` |
 | `-x` | a number |
+| `^` | a power, grouping to the right: `2 ^ 3 ^ 2` is 512, and `-2 ^ 2` is -4 |
 
 Brackets group as usual. True is 1 and false is 0, so a condition can be summed or multiplied.
 An unknown value (an indicator still warming up, a missing bar of another instrument) makes a
 comparison unknown, except that `unknown and false` is false and `unknown or true` is true.
+Dividing by zero, or a remainder of zero, is unknown.
+
+Inside a call, `name = value` names an argument when the call has one of that name
+(`MACD(slow = 30)`, `signal(long = ...)`), and is otherwise a comparison: `SMA(14, close = open)`
+averages the bars where the close equals the open.
+
+### Functions
+
+Names are in any case. Each takes series unless it says a whole number, which is written out.
 
 | Function | Gives |
 |---|---|
 | `crossesAbove(a, b)` | true on the bar where `a` goes from at or below `b` to above it |
 | `crossesBelow(a, b)` | true on the bar where `a` goes from at or above `b` to below it |
-| `abs(x)` `min(a, b)` `max(a, b)` | numbers |
 | `signal(long = c1, short = c2, flat = c3)` | a signal: the first condition that is true sets the vote, and when none is, the vote is hold. Any of the three may be left out. |
+| `if(condition, then, else)` | `then` where the condition is true, `else` where it is false, unknown where it is unknown |
+| `nz(x)`, `nz(x, value)` | `x`, or the value (0 by default) where `x` is unknown |
+| `round(x)`, `round(x, decimals)` | rounded half away from zero, on the value as written: `round(1.005, 2)` is 1.01. Negative decimals round to tens, hundreds ... |
+| `floor(x)` `ceil(x)` | down and up to a whole number |
+| `abs(x)` `sign(x)` | the size of `x`, and 1, 0 or -1 |
+| `sqrt(x)` `exp(x)` `log(x)` `log10(x)` | the square root, e to the power, the natural and the base-10 logarithm; unknown where not defined |
+| `pow(x, y)` `mod(x, y)` | the same as `x ^ y` and `x % y` |
+| `min(a, b, ...)` `max(a, b, ...)` `avg(a, b, ...)` | the least, greatest and mean of its inputs on each bar |
+| `clamp(x, low, high)` | `x`, kept between the two |
+| `sum(x, period)` | the sum of the last `period` values (a whole number) |
+| `count(condition, period)` | on how many of the last `period` bars the condition was true |
+| `barsSince(condition)` | bars since the condition was last true: 0 on a bar where it is, unknown before it first is |
+| `change(x)`, `change(x, bars)` | `x` minus `x` that many bars back (1 by default) |
+| `pctChange(x)`, `pctChange(x, bars)` | the change as a percentage of the earlier value |
+| `correl(a, b, period)` | the Pearson correlation of `a` and `b` over the period: `correl(pctChange(close), pctChange(XAUUSD.close), 50)` |
+| `beta(a, b, period)` | the covariance of `a` and `b` over the variance of `b`, over the period |
+
+A rolling function is unknown while it warms up, and whenever its window holds an unknown value.
+A result in the same units as its inputs (`round`, `min`, `if` ...) shares the price's scale
+when its inputs do.
 
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.

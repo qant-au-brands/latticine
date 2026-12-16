@@ -28,7 +28,7 @@ export type Node =
   | {type: 'unary'; op: '-' | 'not'; of: Node; at: number}
   | {type: 'binary'; op: BinaryOp; left: Node; right: Node; at: number};
 
-export type BinaryOp = '+' | '-' | '*' | '/' | '>' | '>=' | '<' | '<=' | '==' | '!=' | 'and' | 'or';
+export type BinaryOp = '+' | '-' | '*' | '/' | '%' | '^' | '>' | '>=' | '<' | '<=' | '==' | '!=' | 'and' | 'or';
 
 export interface Arg {
   name?: string;
@@ -50,7 +50,10 @@ interface Token {
   at: number;
 }
 
-const OPS = ['>=', '<=', '==', '!=', '&&', '||', '>', '<', '+', '-', '*', '/', '(', ')', '[', ']', ',', '.', '=', '!'];
+const OPS = ['>=', '<=', '==', '!=', '<>', '&&', '||', '>', '<', '+', '-', '*', '/', '%', '^', '(', ')', '[', ']', ',', '.', '=', '!'];
+
+/** Comparisons as written, and the operator each means: `=` is `==` and `<>` is `!=`. */
+const COMPARISONS: Record<string, BinaryOp> = {'>': '>', '>=': '>=', '<': '<', '<=': '<=', '==': '==', '=': '==', '!=': '!=', '<>': '!='};
 
 function tokenize(src: string): Token[] {
   const tokens: Token[] = [];
@@ -125,9 +128,9 @@ export function parse(src: string): Node {
   const compare = (): Node => {
     const left = sum();
     const t = peek();
-    if (t.kind === 'op' && ['>', '>=', '<', '<=', '==', '!='].includes(t.text)) {
+    if (t.kind === 'op' && t.text in COMPARISONS) {
       next();
-      return {type: 'binary', op: t.text as BinaryOp, left, right: sum(), at: t.at};
+      return {type: 'binary', op: COMPARISONS[t.text]!, left, right: sum(), at: t.at};
     }
     return left;
   };
@@ -141,7 +144,7 @@ export function parse(src: string): Node {
   };
   const product = (): Node => {
     let left = unary();
-    while (isOp('*') || isOp('/')) {
+    while (isOp('*') || isOp('/') || isOp('%')) {
       const t = next();
       left = {type: 'binary', op: t.text as BinaryOp, left, right: unary(), at: t.at};
     }
@@ -152,7 +155,14 @@ export function parse(src: string): Node {
       const at = next().at;
       return {type: 'unary', op: '-', of: unary(), at};
     }
-    return postfix();
+    return power();
+  };
+  // Binds tighter than a leading minus and groups to the right: -2 ^ 2 is -4, 2 ^ 3 ^ 2 is 2 ^ 9.
+  const power = (): Node => {
+    const base = postfix();
+    if (!isOp('^')) return base;
+    const at = next().at;
+    return {type: 'binary', op: '^', left: base, right: unary(), at};
   };
   const postfix = (): Node => {
     let node = primary();

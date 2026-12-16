@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar, type Timeframe} from '@latticine/core';
-import {buildFrame, evaluate, type ExprContext, instrumentsIn, parse, SIGNAL, type Source, sourceAt} from '../src/index.ts';
+import {INDICATORS} from '@latticine/ta';
+import {buildFrame, evaluate, type ExprContext, FUNCTIONS, instrumentsIn, parse, SIGNAL, type Source, sourceAt} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -59,6 +60,96 @@ describe('expressions on hand-built bars', () => {
     expect(evaluate('signal(long = H > 8)', ctx).outputs[0]!.kind).toBe('signal');
   });
 
+  /** Values to 12 places, with null for unknown. */
+  const near = (text: string, expected: (number | null)[]) => {
+    const got = values(text, ctx);
+    expect(got.length, text).toBe(expected.length);
+    got.forEach((v, i) => (expected[i] === null ? expect(v, `${text} [${i}]`).toBeNull() : expect(v, `${text} [${i}]`).toBeCloseTo(expected[i]!, 12)));
+  };
+
+  it('compares with = and <> as well as == and !=', () => {
+    // The closes are 3, 5, 4, 6.5, 6.5, 8.
+    expect(values('close = 6.5', ctx)).toEqual([0, 0, 0, 1, 1, 0]);
+    expect(values('close == 6.5', ctx)).toEqual(values('close = 6.5', ctx));
+    expect(values('close <> 6.5', ctx)).toEqual([1, 1, 1, 0, 0, 1]);
+    expect(values('close != 6.5', ctx)).toEqual(values('close <> 6.5', ctx));
+    expect(values('C >= 6.5', ctx)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(values('C <= 4', ctx)).toEqual([1, 0, 1, 0, 0, 0]);
+  });
+
+  it('reads name = value inside a call as a comparison when the name is not an argument', () => {
+    expect(values('SMA(2, close = 6.5)', ctx)).toEqual([null, 0, 0, 0.5, 1, 0.5]);
+    expect(values('signal(close = 6.5)', ctx)).toEqual([SIGNAL.hold, SIGNAL.hold, SIGNAL.hold, SIGNAL.long, SIGNAL.long, SIGNAL.hold]);
+    expect(values('max(H, close = 8)', ctx)).toEqual([5, 7, 6, 9, 8, 10]);
+  });
+
+  it('takes the remainder with % and powers with ^', () => {
+    expect(values('H % 4', ctx)).toEqual([1, 3, 2, 1, 0, 2]);
+    expect(values('2 ^ 3 ^ 2', ctx)[0]).toBe(512);
+    expect(values('-2 ^ 2', ctx)[0]).toBe(-4);
+    expect(values('(H - L) ^ 2 * 2', ctx)).toEqual([32, 32, 32, 50, 18, 32]);
+    expect(values('H % 0', ctx)[0]).toBeNull();
+  });
+
+  it('rounds half away from zero, on the decimal value as written', () => {
+    near('round(close / 3, 2)', [1, 1.67, 1.33, 2.17, 2.17, 2.67]);
+    expect(values('round(1.005, 2)', ctx)[0]).toBe(1.01);
+    expect(values('round(-2.5)', ctx)[0]).toBe(-3);
+    expect(values('round(2.5)', ctx)[0]).toBe(3);
+    expect(values('round(1234.5678, -2)', ctx)[0]).toBe(1200);
+    expect(values('round(0.0000001234, 9)', ctx)[0]).toBeCloseTo(1.23e-7, 20);
+    expect(() => evaluate('round(close, 1.5)', ctx)).toThrow('number of decimals must be a whole number');
+  });
+
+  it('has the basic maths', () => {
+    expect(values('floor(close / 2)', ctx)).toEqual([1, 2, 2, 3, 3, 4]);
+    expect(values('ceil(close / 2)', ctx)).toEqual([2, 3, 2, 4, 4, 4]);
+    expect(values('abs(L - 4)', ctx)).toEqual([3, 1, 2, 0, 1, 2]);
+    expect(values('sign(L - 4)', ctx)).toEqual([-1, -1, -1, 0, 1, 1]);
+    near('sqrt(H - 6)', [null, 1, 0, Math.sqrt(3), Math.sqrt(2), 2]);
+    near('log(exp(H))', [5, 7, 6, 9, 8, 10]);
+    near('log10(H * 10)', [5, 7, 6, 9, 8, 10].map(h => Math.log10(h * 10)));
+    expect(values('log(L - 2)', ctx)).toEqual([null, 0, null, Math.log(2), Math.log(3), Math.log(4)]);
+    expect(values('pow(2, 10)', ctx)[0]).toBe(1024);
+    expect(values('mod(H, 4)', ctx)).toEqual(values('H % 4', ctx));
+    expect(values('min(H, L, 3)', ctx)).toEqual([1, 3, 2, 3, 3, 3]);
+    expect(values('max(H, 8)', ctx)).toEqual([8, 8, 8, 9, 8, 10]);
+    expect(values('avg(H, L)', ctx)).toEqual(values('close', ctx));
+    expect(values('clamp(H, 6, 8)', ctx)).toEqual([6, 7, 6, 8, 8, 8]);
+    expect(values('if(H > 6, H, L)', ctx)).toEqual([1, 7, 2, 9, 8, 10]);
+    expect(values('nz(SMA(3))', ctx)).toEqual([0, 0, 4, 5.166666666666667, 5.666666666666667, 7]);
+    expect(values('nz(SMA(3), -1)', ctx).slice(0, 2)).toEqual([-1, -1]);
+  });
+
+  it('keeps the price scale only when the result is in price units', () => {
+    expect(evaluate('if(H > 6, H, L)', ctx).pane).toBe('price');
+    expect(evaluate('min(H, L, 3)', ctx).pane).toBe('price');
+    expect(evaluate('round(close, 1)', ctx).pane).toBe('price');
+    expect(evaluate('abs(L - 4)', ctx).pane).toBe('separate');
+    expect(evaluate('sum(H, 3)', ctx).pane).toBe('separate');
+    expect(evaluate('if(H > 6, 1, 0)', ctx).outputs[0]!.kind).toBe('number');
+    expect(evaluate('if(H > 6, L > 2, H < 9)', ctx).outputs[0]!.kind).toBe('bool');
+  });
+
+  it('sums, counts and measures change over a window', () => {
+    expect(values('sum(H, 3)', ctx)).toEqual([null, null, 18, 22, 23, 27]);
+    // H > 6 is false, true, false, true, true, true.
+    expect(values('count(H > 6, 3)', ctx)).toEqual([null, null, 1, 2, 2, 3]);
+    expect(values('barsSince(H > 8)', ctx)).toEqual([null, null, null, 0, 1, 0]);
+    expect(values('change(H)', ctx)).toEqual([null, 2, -1, 3, -1, 2]);
+    expect(values('change(H, 2)', ctx)).toEqual([null, null, 1, 2, 2, 1]);
+    near('pctChange(H)', [null, 40, -100 / 7, 50, -100 / 9, 25]);
+    expect(() => evaluate('sum(close)', ctx)).toThrow('sum takes 2 inputs');
+  });
+
+  it('measures correlation and beta between two series', () => {
+    // Expected values from numpy's corrcoef, and its covariance over the sample variance.
+    near('correl(H, L, 3)', [null, null, 1, 0.9819805060619659, 0.7857142857142859, 0.5]);
+    near('beta(L, H, 3)', [null, null, 1, 0.6428571428571429, 0.7857142857142859, 0.5]);
+    expect(values('correl(H, 5, 3)', ctx)[2]).toBeNull();
+    expect(() => evaluate('correl(H, L, 1)', ctx)).toThrow('period must be a whole number from 2');
+  });
+
   it('says what is wrong, and where', () => {
     expect(() => evaluate('RSI(14', ctx)).toThrow('expected ")"');
     expect(() => evaluate('ATR(14, close)', ctx)).toThrow('its input must be bars');
@@ -72,6 +163,11 @@ describe('expressions on hand-built bars', () => {
       expect((e as {at: number}).at).toBe(7);
     }
   });
+});
+
+it('has no function named like an indicator, which the function would hide', () => {
+  const ids = new Set(INDICATORS.map(d => d.id.replace(/-/g, '')));
+  expect(Object.keys(FUNCTIONS).filter(f => ids.has(f))).toEqual([]);
 });
 
 describe('expressions on the sample data', () => {

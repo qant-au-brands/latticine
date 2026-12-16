@@ -178,12 +178,14 @@ class Evaluator {
       case '+':
       case '-':
       case '*':
-      case '/': {
+      case '/':
+      case '%':
+      case '^': {
         const op = node.op;
         for (let i = 0; i < out.length; i++) {
           const p = x[i]!;
           const q = y[i]!;
-          out[i] = op === '+' ? p + q : op === '-' ? p - q : op === '*' ? p * q : q === 0 ? NaN : p / q;
+          out[i] = op === '+' ? p + q : op === '-' ? p - q : op === '*' ? p * q : op === '^' ? p ** q : q === 0 ? NaN : op === '/' ? p / q : p % q;
         }
         const pane = op === '+' || op === '-' ? (this.#onPrice(a) && b.kind === 'number' && b.label === String(Number(b.label)) ? 'price' : 'separate') : 'separate';
         return this.#single(out, 'number', label, pane);
@@ -238,28 +240,50 @@ class Evaluator {
       }
       return this.#single(out, 'bool', `${name}(${a!.label}, ${b!.label})`);
     }
-    if (lower === 'abs' || lower === 'min' || lower === 'max') {
-      const args = this.#positional(node, lower === 'abs' ? 1 : 2).map(arg => this.#first(this.eval(arg.value), arg.value.at));
-      const f = lower === 'abs' ? (i: number) => Math.abs(args[0]!.values[i]!) : (i: number) => Math[lower as 'min' | 'max'](args[0]!.values[i]!, args[1]!.values[i]!);
-      return this.#single(Float64Array.from({length: this.#n}, (_, i) => f(i)), 'number', `${lower}(${args.map(a => a.label).join(', ')})`);
-    }
     if (lower === 'signal') return this.#signal(node);
+    if (lower in FUNCTIONS) return this.#function(lower, node);
     if (hasIndicator(name)) return this.#indicator(findIndicator(name), node.args, node);
     throw new ExprError(`unknown function ${name}`, node.at);
   }
 
   #positional(node: Extract<Node, {type: 'call'}>, count: number): Arg[] {
-    if (node.args.length !== count || node.args.some(a => a.name)) {
-      throw new ExprError(`${node.name} takes ${count} input${count === 1 ? '' : 's'}`, node.at);
+    if (node.args.length !== count) throw new ExprError(`${node.name} takes ${count} input${count === 1 ? '' : 's'}`, node.at);
+    return node.args.map(a => ({value: compared(a)}));
+  }
+
+  /** One of the built-in functions in FUNCTIONS. */
+  #function(name: string, node: Extract<Node, {type: 'call'}>): Value {
+    const spec = FUNCTIONS[name]!;
+    const nodes = node.args.map(compared);
+    if (nodes.length < spec.min || nodes.length > spec.max) {
+      const count = spec.min === spec.max ? `${spec.min}` : spec.max === Infinity ? `${spec.min} or more` : `${spec.min} to ${spec.max}`;
+      throw new ExprError(`${name} takes ${count} input${spec.max === 1 ? '' : 's'}: ${spec.usage}`, node.at);
     }
-    return node.args;
+    // Inputs that must be a whole number written out: a window length or a number of decimals.
+    const whole = (i: number, fallback: number, min: number, max: number, what: string) => {
+      const n = nodes[i];
+      if (!n) return fallback;
+      const v = n.type === 'number' ? n.value : n.type === 'unary' && n.op === '-' && n.of.type === 'number' ? -n.of.value : NaN;
+      if (!Number.isInteger(v) || v < min || v > max) throw new ExprError(`${name}'s ${what} must be a whole number from ${min} to ${max}, written out`, n.at);
+      return v;
+    };
+    const fixed = spec.whole ?? {};
+    const series = nodes.map((n, i) => (i in fixed ? null : this.#series(this.eval(n), n.at)));
+    const inputs = series.flatMap(v => (v ? [v.outputs[0]!] : []));
+    const label = `${name}(${nodes.map((n, i) => (series[i] ? series[i]!.outputs[0]!.label : this.#describe(n))).join(', ')})`;
+    // Keeps the price's scale when every series it reads is on it and nothing changes the units.
+    const onPrice = spec.keepsScale && series.every((v, i) => !v || (spec.scaleFrom && !spec.scaleFrom.includes(i)) || nodes[i]!.type === 'number' || (v.pane === 'price' && v.outputs[0]!.kind === 'number'));
+    const params = Object.entries(fixed).map(([i, w]) => whole(Number(i), w.default, w.min, w.max, w.what));
+    const {values, kind} = spec.run(inputs, params, this.#n);
+    return this.#single(values, kind ?? 'number', label, onPrice ? 'price' : 'separate');
   }
 
   /** signal(long = ..., short = ..., flat = ...): the first condition that holds sets the vote; none holding is hold. */
   #signal(node: Extract<Node, {type: 'call'}>): Value {
     const order = ['long', 'short', 'flat'] as const;
     const conditions = new Map<string, SeriesOutput>();
-    node.args.forEach((arg, i) => {
+    node.args.forEach((given, i) => {
+      const arg: Arg = given.name && !(order as readonly string[]).includes(given.name.toLowerCase()) ? {value: compared(given)} : given;
       const key = arg.name?.toLowerCase() ?? order[i];
       if (!key || !(order as readonly string[]).includes(key)) throw new ExprError('signal takes long, short and flat conditions: signal(long = ..., short = ...)', arg.value.at);
       if (conditions.has(key)) throw new ExprError(`signal has two ${key} conditions`, arg.value.at);
@@ -290,7 +314,9 @@ class Evaluator {
     const params: Record<string, ParamValue> = Object.fromEntries(def.params.map(p => [p.key, p.default]));
     let input: Arg | undefined;
     let position = 0;
-    for (const arg of args) {
+    for (const given of args) {
+      const known = given.name && (given.name === 'input' || def.params.some(p => p.key.toLowerCase() === given.name!.toLowerCase()));
+      const arg: Arg = !given.name || known ? given : {value: compared(given)};
       const key = arg.name;
       // Leaving the parameters at their defaults and naming only the input is fine: MACD(XAUUSD).
       const notANumber = !key && arg.value.type !== 'number' && !(arg.value.type === 'unary' && arg.value.op === '-') && def.params[position]?.type !== 'choice';
@@ -410,6 +436,155 @@ class Evaluator {
     return scope;
   }
 }
+
+/** An argument written `name = value` where no such name is taken reads as the comparison `name == value`. */
+function compared(arg: Arg): Node {
+  return arg.name ? {type: 'binary', op: '==', left: {type: 'name', name: arg.name, at: arg.value.at}, right: arg.value, at: arg.value.at} : arg.value;
+}
+
+interface FunctionSpec {
+  min: number;
+  max: number;
+  usage: string;
+  /** Arguments, by position, that are whole numbers written out rather than series. */
+  whole?: Record<number, {default: number; min: number; max: number; what: string}>;
+  /** True when the result is in the same units as its inputs, so it can share the price's scale. */
+  keepsScale?: boolean;
+  /** The inputs, by position, whose scale the result takes; all of them when left out. */
+  scaleFrom?: number[];
+  run(inputs: SeriesOutput[], whole: number[], n: number): {values: Float64Array; kind?: SeriesKind};
+}
+
+/** Applies `f` to the inputs bar by bar. NaN in, NaN out, unless `f` says otherwise. */
+function each(inputs: SeriesOutput[], n: number, f: (...xs: number[]) => number): Float64Array {
+  const out = new Float64Array(n);
+  const xs = new Array<number>(inputs.length);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < inputs.length; j++) xs[j] = inputs[j]!.values[i]!;
+    out[i] = f(...xs);
+  }
+  return out;
+}
+
+/** Applies `f` to each window of the last `size` values of every input; empty while warming up or if any value in the window is unknown. */
+function windows(inputs: SeriesOutput[], size: number, n: number, f: (...ws: Float64Array[]) => number): Float64Array {
+  const out = new Float64Array(n).fill(NaN);
+  for (let i = size - 1; i < n; i++) {
+    const ws = inputs.map(input => input.values.subarray(i - size + 1, i + 1));
+    if (ws.some(w => w.some(Number.isNaN))) continue;
+    out[i] = f(...ws);
+  }
+  return out;
+}
+
+/** Rounds half away from zero, on the decimal value as written, so round(1.005, 2) is 1.01 and not 1.00. */
+function roundTo(v: number, decimals: number): number {
+  if (!Number.isFinite(v)) return v;
+  const text = String(Math.abs(v));
+  // Shifting the decimal point in the text avoids binary error; a number already in exponent form is shifted arithmetically.
+  const shifted = text.includes('e') ? Math.abs(v) * 10 ** decimals : Number(`${text}e${decimals}`);
+  const whole = Math.round(shifted);
+  return Math.sign(v) * (text.includes('e') ? whole / 10 ** decimals : Number(`${whole}e${-decimals}`));
+}
+
+const avg = (w: Float64Array) => w.reduce((s, v) => s + v, 0) / w.length;
+const cov = (a: Float64Array, b: Float64Array) => {
+  const ma = avg(a);
+  const mb = avg(b);
+  return a.reduce((s, v, i) => s + (v - ma) * (b[i]! - mb), 0);
+};
+const math1 = (f: (x: number) => number): FunctionSpec => ({min: 1, max: 1, usage: 'f(x)', run: ([x], _, n) => ({values: each([x!], n, f)})});
+const PERIOD = {default: 1, min: 1, max: 100000, what: 'period'};
+
+/** The built-in functions, by lower-case name. */
+export const FUNCTIONS: Record<string, FunctionSpec> = {
+  abs: {...math1(Math.abs), usage: 'abs(x)', keepsScale: false},
+  sign: {...math1(Math.sign), usage: 'sign(x): 1, 0 or -1'},
+  sqrt: {...math1(x => (x < 0 ? NaN : Math.sqrt(x))), usage: 'sqrt(x)'},
+  exp: {...math1(Math.exp), usage: 'exp(x)'},
+  log: {...math1(x => (x > 0 ? Math.log(x) : NaN)), usage: 'log(x), the natural logarithm'},
+  log10: {...math1(x => (x > 0 ? Math.log10(x) : NaN)), usage: 'log10(x)'},
+  floor: {...math1(Math.floor), usage: 'floor(x)', keepsScale: true},
+  ceil: {...math1(Math.ceil), usage: 'ceil(x)', keepsScale: true},
+  round: {
+    min: 1,
+    max: 2,
+    usage: 'round(x) or round(x, decimals)',
+    whole: {1: {default: 0, min: -10, max: 15, what: 'number of decimals'}},
+    keepsScale: true,
+    // Halves round away from zero, on the decimal value as written: round(1.005, 2) is 1.01.
+    run: ([x], [d], n) => ({values: each([x!], n, v => roundTo(v, d!))}),
+  },
+  pow: {min: 2, max: 2, usage: 'pow(x, y), the same as x ^ y', run: ([x, y], _, n) => ({values: each([x!, y!], n, (a, b) => a ** b)})},
+  mod: {min: 2, max: 2, usage: 'mod(x, y), the remainder of x / y, the same as x % y', run: ([x, y], _, n) => ({values: each([x!, y!], n, (a, b) => (b === 0 ? NaN : a % b))})},
+  min: {min: 2, max: Infinity, usage: 'min(a, b, ...)', keepsScale: true, run: (xs, _, n) => ({values: each(xs, n, Math.min)})},
+  max: {min: 2, max: Infinity, usage: 'max(a, b, ...)', keepsScale: true, run: (xs, _, n) => ({values: each(xs, n, Math.max)})},
+  avg: {min: 1, max: Infinity, usage: 'avg(a, b, ...), the mean of its inputs on each bar', keepsScale: true, run: (xs, _, n) => ({values: each(xs, n, (...v) => v.reduce((s, x) => s + x, 0) / v.length)})},
+  clamp: {min: 3, max: 3, usage: 'clamp(x, low, high)', keepsScale: true, run: ([x, lo, hi], _, n) => ({values: each([x!, lo!, hi!], n, (v, a, b) => Math.min(Math.max(v, a), b))})},
+  if: {
+    min: 3,
+    max: 3,
+    usage: 'if(condition, then, else)',
+    keepsScale: true,
+    scaleFrom: [1, 2],
+    run: ([c, a, b], _, n) => ({values: each([c!, a!, b!], n, (k, x, y) => (Number.isNaN(k) ? NaN : k !== 0 ? x : y)), kind: a!.kind === b!.kind ? a!.kind : 'number'}),
+  },
+  nz: {
+    min: 1,
+    max: 2,
+    usage: 'nz(x) or nz(x, value): x, or the value (0 by default) where x is unknown',
+    keepsScale: true,
+    run: ([x, v], _, n) => ({values: each(v ? [x!, v] : [x!], n, (a, b = 0) => (Number.isNaN(a) ? b : a)), kind: x!.kind}),
+  },
+  sum: {min: 2, max: 2, usage: 'sum(x, period)', whole: {1: PERIOD}, run: ([x], [p], n) => ({values: windows([x!], p!, n, w => w.reduce((s, v) => s + v, 0))})},
+  count: {min: 2, max: 2, usage: 'count(condition, period): on how many of the last bars it was true', whole: {1: PERIOD}, run: ([x], [p], n) => ({values: windows([x!], p!, n, w => w.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0))})},
+  barssince: {
+    min: 1,
+    max: 1,
+    usage: 'barsSince(condition): 0 on a bar where it is true, empty before it first is',
+    run: ([x], _, n) => {
+      const out = new Float64Array(n).fill(NaN);
+      let last = -1;
+      for (let i = 0; i < n; i++) {
+        const v = x!.values[i]!;
+        if (!Number.isNaN(v) && v !== 0) last = i;
+        if (last >= 0) out[i] = i - last;
+      }
+      return {values: out};
+    },
+  },
+  change: {
+    min: 1,
+    max: 2,
+    usage: 'change(x) or change(x, bars): x minus x that many bars back (1 by default)',
+    whole: {1: PERIOD},
+    run: ([x], [p], n) => ({values: Float64Array.from({length: n}, (_, i) => (i >= p! ? x!.values[i]! - x!.values[i - p!]! : NaN))}),
+  },
+  pctchange: {
+    min: 1,
+    max: 2,
+    usage: 'pctChange(x) or pctChange(x, bars): the percentage change from that many bars back (1 by default)',
+    whole: {1: PERIOD},
+    run: ([x], [p], n) => ({values: Float64Array.from({length: n}, (_, i) => (i >= p! && x!.values[i - p!] !== 0 ? 100 * (x!.values[i]! / x!.values[i - p!]! - 1) : NaN))}),
+  },
+  correl: {
+    min: 3,
+    max: 3,
+    usage: 'correl(a, b, period): the Pearson correlation of a and b over the period',
+    whole: {2: {...PERIOD, min: 2}},
+    run: ([a, b], [p], n) => ({values: windows([a!, b!], p!, n, (wa, wb) => {
+      const spread = cov(wa, wa) * cov(wb, wb);
+      return spread === 0 ? NaN : cov(wa, wb) / Math.sqrt(spread);
+    })}),
+  },
+  beta: {
+    min: 3,
+    max: 3,
+    usage: 'beta(a, b, period): the covariance of a and b over the variance of b, over the period',
+    whole: {2: {...PERIOD, min: 2}},
+    run: ([a, b], [p], n) => ({values: windows([a!, b!], p!, n, (wa, wb) => (cov(wb, wb) === 0 ? NaN : cov(wa, wb) / cov(wb, wb)))}),
+  },
+};
 
 function barAt(b: SessionBars, i: number): BarInput {
   return {open: b.o[i]!, high: b.h[i]!, low: b.l[i]!, close: b.c[i]!, volume: b.v[i]!, day: b.d[i]!};
