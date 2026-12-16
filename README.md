@@ -9,10 +9,11 @@ broker, supply market data or recommend what to trade.
 
 ## What works today
 
-The first slice is a chart workbench that runs on your own machine:
+It runs on your own machine. Today it has a chart workbench and the first analysis, the event
+study:
 
-- Pick a bar file, a trading calendar and a timeframe, and open it as a chart. Each chart has
-  its own tab, closed on its own, and the open charts come back when you reload.
+- Pick a bar file, a trading calendar and a timeframe, and open it as a chart. Each chart and
+  study has its own tab, closed on its own, and the open tabs come back when you reload.
 - Calendars are data (`calendars/*.json`): a time zone, the time the trading day starts,
   trading weekdays, daily pauses, holidays and early closes. A file gets the calendar that
   matches its symbol unless you pick another.
@@ -34,6 +35,13 @@ The first slice is a chart workbench that runs on your own machine:
 - Our own indicators sit beside the vendored library's, on its base classes. See
   [docs/indicators.md](docs/indicators.md) for what is there, how to declare one, the planned
   signals and what is still missing.
+- An event study: when a true-or-false condition holds, what happens over the next bars? Open
+  one from **New** on one or more files. For each instrument, then pooled, it compares the
+  forward returns after the events with those of every bar (a random filter on for the same
+  share of bars) at a few horizons, with p-values from simulation, Bonferroni and
+  Benjamini-Hochberg corrections, the distributions, and the events marked on the chart. A
+  condition on the instrument's own prices, such as three up bars, is tested against series
+  rebuilt from the instrument's own autocorrelation. See [docs/event-study.md](docs/event-study.md).
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
@@ -73,9 +81,12 @@ worked example or reference output, named in its test:
   (`packages/research/test/reference/`).
 - Stationary and circular block bootstraps for series whose neighbouring values depend on each
   other, with the automatic block length of Politis and White.
-- Permutation p-values of (b + 1) / (m + 1), never zero, and the exact value of Phipson and Smyth.
+- Permutation p-values of (b + 1) / (m + 1), never zero, and the exact value of Phipson and Smyth;
+  two-sided by equal tails, for simulated values that need not centre on zero.
 - Bonferroni and Benjamini-Hochberg corrections.
 - Exact (Clopper-Pearson) confidence intervals for a proportion.
+- An autoregression fit (Yule-Walker by the Levinson-Durbin recursion, the order by AIC), checked
+  against the directly solved equations, which the event study rebuilds series from.
 
 `checkLookAhead` rebuilds a frame from the data as it stood at chosen moments and reports any
 value of an already closed bar that changes. The tests run it on both sample instruments from
@@ -111,11 +122,11 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
-| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), and the signal types (rules not yet evaluated) |
-| `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list and expression series |
+| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), and the signal types (rules not yet evaluated) |
+| `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list, expression series and event studies |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
-| `docs` | The expression language, the indicators and the planned signals |
+| `docs` | The expression language, the indicators and the planned signals, and the event study |
 | `schemas` | JSON Schema for the indicator descriptor files |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |

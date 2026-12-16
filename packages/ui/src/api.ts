@@ -40,8 +40,12 @@ export interface IndicatorInfo {
   outputs: {key: string; label: string; kind: string; style?: string}[];
 }
 
-/** What a series holds: numbers, true/false (1/0), a reading (+1/-1/0) or a signal (1 long, -1 short, 0 flat, 2 hold). */
-export type SeriesKind = 'number' | 'bool' | 'reading' | 'signal';
+/**
+ * What a series holds: numbers, true/false (1/0), a reading (+1/-1/0) or a signal (1 long,
+ * -1 short, 0 flat, 2 hold). An event study's events (1 on each event bar) are marked on
+ * every bar, not just where the value changes.
+ */
+export type SeriesKind = 'number' | 'bool' | 'reading' | 'signal' | 'event';
 
 export interface SeriesOutput {
   key: string;
@@ -53,10 +57,70 @@ export interface SeriesOutput {
 
 export type SeriesItem = {uid: string; text: string; pane: 'price' | 'separate'; outputs: SeriesOutput[]} | {uid: string; error: string; at?: number};
 
+/** Forward returns, in basis points of log return. */
+export interface Summary {
+  count: number;
+  mean: number;
+  median: number;
+  /** The share above zero. */
+  up: number;
+}
+
+export interface EventRow {
+  /** A symbol, or `pooled`. */
+  instrument: string;
+  horizon: number;
+  events: Summary;
+  all: Summary;
+  difference: number;
+  band: [number, number];
+  pShift: number;
+  pRebuilt?: number;
+  p: number;
+  bonferroni: number;
+  bh: number;
+}
+
+export interface EventInstrument {
+  symbol: string;
+  bars: number;
+  sample: number;
+  events: number;
+  share: number;
+  warmup: number;
+  minimumOffset: number;
+  ar?: {order: number; coefficients: number[]};
+  eventBars: number[];
+  histograms: {horizon: number; edges: number[]; events: number[]; all: number[]}[];
+}
+
+export interface EventStudyResult {
+  condition: string;
+  timeframe: Timeframe;
+  horizons: number[];
+  simulations: number;
+  seed: number;
+  test: 'shift' | 'rebuilt';
+  instruments: EventInstrument[];
+  rows: EventRow[];
+  /** Milliseconds the server took. */
+  ms: number;
+}
+
+/** A failed request, with the character of the condition it failed at when there is one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly at?: number,
+  ) {
+    super(message);
+  }
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
   const json = await res.json();
-  if (!res.ok) throw new Error(json?.error ?? `${res.status} ${res.statusText}`);
+  if (!res.ok) throw new ApiError(json?.error ?? `${res.status} ${res.statusText}`, typeof json?.at === 'number' ? json.at : undefined);
   return json as T;
 }
 
@@ -77,4 +141,6 @@ export const api = {
     post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items}),
   bars: (dataset: string, calendar: string, timeframe: Timeframe) =>
     get<BarsResponse>(`/api/bars?${new URLSearchParams({dataset, calendar, timeframe})}`),
+  eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number}) =>
+    post<EventStudyResult>('/api/event-study', request),
 };

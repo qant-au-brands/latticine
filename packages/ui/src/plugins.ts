@@ -128,14 +128,18 @@ export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: n
   };
 }
 
-/** A true/false, reading or signal series, drawn as marks on the bars where its value changes. */
+/**
+ * A true/false, reading or signal series, drawn as marks on the bars where its value changes;
+ * or an event study's events, a dot under every event bar.
+ */
 export interface MarkerSeries {
-  kind: 'bool' | 'reading' | 'signal';
+  kind: 'bool' | 'reading' | 'signal' | 'event';
   values: (number | null)[];
 }
 
 /** The mark for a value: its glyph, whether it sits above the bar or below it, and its colour. */
-function mark(kind: MarkerSeries['kind'], v: number): {glyph: string; above: boolean; tone: 'up' | 'down' | 'neutral'} {
+function mark(kind: MarkerSeries['kind'], v: number): {glyph: string; above: boolean; tone: 'up' | 'down' | 'neutral' | 'event'} {
+  if (kind === 'event') return {glyph: '●', above: false, tone: 'event'};
   if (kind === 'bool') return v ? {glyph: '✓', above: false, tone: 'up'} : {glyph: '✗', above: true, tone: 'down'};
   if (v === 1) return {glyph: '↑', above: false, tone: 'up'};
   if (v === -1) return {glyph: '↓', above: true, tone: 'down'};
@@ -147,9 +151,10 @@ function mark(kind: MarkerSeries['kind'], v: number): {glyph: string; above: boo
  * Marks each series on the price pane where its value changes: a tick or a cross for true and
  * false, up and down arrows for long or bullish and short or bearish, a two-headed arrow for
  * hold or sideways, and a ring for flat. Marks above the bar sit over its high, marks below
- * under its low, and each series has its own row so they do not overlap.
+ * under its low, and each series has its own row so they do not overlap. Events are marked on
+ * every event bar, since a run of events is a run of separate events.
  */
-export function markersPlugin(bars: Bars, series: MarkerSeries[], colours: {up: string; down: string; neutral: string}): uPlot.Plugin {
+export function markersPlugin(bars: Bars, series: MarkerSeries[], colours: {up: string; down: string; neutral: string; event?: string}): uPlot.Plugin {
   return {
     hooks: {
       draw: u => {
@@ -168,10 +173,11 @@ export function markersPlugin(bars: Bars, series: MarkerSeries[], colours: {up: 
           const offset = (6 + row * 14) * devicePixelRatio;
           for (let i = i0; i <= i1; i++) {
             const v = s.values[i];
-            if (v == null || (i > 0 && s.values[i - 1] === v)) continue;
+            if (v == null) continue;
+            if (s.kind === 'event' ? v !== 1 : i > 0 && s.values[i - 1] === v) continue;
             const m = mark(s.kind, v);
             const x = u.valToPos(i, 'x', true);
-            ctx.fillStyle = colours[m.tone];
+            ctx.fillStyle = m.tone === 'event' ? (colours.event ?? colours.neutral) : colours[m.tone];
             ctx.textBaseline = m.above ? 'bottom' : 'top';
             const y = m.above ? u.valToPos(bars.h[i]!, 'y', true) - offset : u.valToPos(bars.l[i]!, 'y', true) + offset;
             ctx.fillText(m.glyph, x, y);

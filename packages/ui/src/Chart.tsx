@@ -16,6 +16,7 @@ const isMarker = (o: SeriesOutput) => o.kind !== 'number';
 
 /** A marker output's value in words, for the legend. */
 function markerText(o: SeriesOutput, v: number): string {
+  if (o.kind === 'event') return v === 1 ? '● yes' : 'no';
   if (o.kind === 'bool') return v ? '✓ true' : '✗ false';
   if (o.kind === 'reading') return v > 0 ? '↑ bullish' : v < 0 ? '↓ bearish' : '↔ sideways';
   return v === 1 ? '↑ long' : v === -1 ? '↓ short' : v === 2 ? '↔ hold' : '○ flat';
@@ -156,7 +157,7 @@ export function Chart({data, calendar, indicators}: Props) {
         separate.length === 0
       ),
     } as uPlot.Options;
-    priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down')), markersPlugin(bars, markers, {up: cssVar('--up'), down: cssVar('--down'), neutral: cssVar('--axis')})];
+    priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down')), markersPlugin(bars, markers, {up: cssVar('--up'), down: cssVar('--down'), neutral: cssVar('--axis'), event: cssVar('--accent')})];
     plots.push(new uPlot({...priceOpts, width: 100, height: 100}, [xs, bars.h, bars.l, ...overlayData] as uPlot.AlignedData, addPane()));
 
     separate.forEach((p, index) => {

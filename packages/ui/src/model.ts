@@ -16,6 +16,7 @@ export const EXPR = 'expr';
 
 /** One open chart window. */
 export interface ChartDoc {
+  kind: 'chart';
   uid: string;
   dataset: string;
   calendar: string;
@@ -23,25 +24,48 @@ export interface ChartDoc {
   indicators: IndicatorInstance[];
 }
 
+/** One open event study: what to run it on and with what settings. Its results are not stored. */
+export interface EventDoc {
+  kind: 'event';
+  uid: string;
+  /** One data file per instrument, each on its own default calendar. */
+  datasets: string[];
+  timeframe: Timeframe;
+  condition: string;
+  horizons: number[];
+  simulations: number;
+  seed: number;
+}
+
+/** A tab: a chart or an event study. */
+export type Doc = ChartDoc | EventDoc;
+
+/** A tab as the New dialog makes it, before it has an id. */
+export type NewDoc = Omit<ChartDoc, 'uid'> | Omit<EventDoc, 'uid'>;
+
 export const newUid = () => Math.random().toString(36).slice(2, 10);
 
-const STORAGE_KEY = 'latticine.charts.v1';
+const STORAGE_KEY = 'latticine.docs.v2';
+/** Before event studies, the tabs were all charts and were saved here without a kind. */
+const CHARTS_V1_KEY = 'latticine.charts.v1';
 
-export function loadDocs(): {docs: ChartDoc[]; active: string | null} {
+export function loadDocs(): {docs: Doc[]; active: string | null} {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (saved && Array.isArray(saved.docs)) return saved;
+    const v1 = JSON.parse(localStorage.getItem(CHARTS_V1_KEY) ?? 'null');
+    if (v1 && Array.isArray(v1.docs)) return {docs: v1.docs.map((d: Omit<ChartDoc, 'kind'>) => ({...d, kind: 'chart'})), active: v1.active ?? null};
   } catch {
-    // Storage can be missing or blocked; start with no charts.
+    // Storage can be missing or blocked; start with no tabs.
   }
   return {docs: [], active: null};
 }
 
-export function saveDocs(docs: ChartDoc[], active: string | null): void {
+export function saveDocs(docs: Doc[], active: string | null): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({docs, active}));
   } catch {
-    // Not saved; the charts still work for this visit.
+    // Not saved; the tabs still work for this visit.
   }
 }
 

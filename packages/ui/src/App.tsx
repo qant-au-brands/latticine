@@ -2,7 +2,8 @@ import {useEffect, useState} from 'react';
 import type {CalendarSpec} from '@latticine/core';
 import {api, type DatasetInfo} from './api.ts';
 import {ChartWindow} from './ChartWindow.tsx';
-import {type ChartDoc, loadDocs, newUid, saveDocs} from './model.ts';
+import {EventWindow} from './EventWindow.tsx';
+import {type Doc, loadDocs, type NewDoc, newUid, saveDocs} from './model.ts';
 import {NewChartDialog} from './NewChartDialog.tsx';
 
 export function App() {
@@ -23,8 +24,8 @@ export function App() {
 
   useEffect(() => saveDocs(docs, active), [docs, active]);
 
-  const open = (doc: Omit<ChartDoc, 'uid' | 'indicators'>) => {
-    const created: ChartDoc = {...doc, uid: newUid(), indicators: []};
+  const open = (doc: NewDoc) => {
+    const created = {...doc, uid: newUid()} as Doc;
     setState(s => ({docs: [...s.docs, created], active: created.uid}));
     setDialogOpen(false);
   };
@@ -37,20 +38,19 @@ export function App() {
       return {docs, active: next};
     });
 
-  const update = (doc: ChartDoc) => setState(s => ({...s, docs: s.docs.map(d => (d.uid === doc.uid ? doc : d))}));
+  const update = (doc: Doc) => setState(s => ({...s, docs: s.docs.map(d => (d.uid === doc.uid ? doc : d))}));
 
   const current = docs.find(d => d.uid === active) ?? null;
-  const title = (doc: ChartDoc) => {
-    const symbol = datasets.find(d => d.id === doc.dataset)?.symbol ?? doc.dataset;
-    return `${symbol} ${doc.timeframe}`;
-  };
+  const symbolOf = (id: string) => datasets.find(d => d.id === id)?.symbol ?? id;
+  const title = (doc: Doc) =>
+    doc.kind === 'chart' ? `${symbolOf(doc.dataset)} ${doc.timeframe}` : `Events: ${doc.condition.trim() || `${doc.datasets.map(symbolOf).join(', ')} ${doc.timeframe}`}`;
 
   return (
     <div className="app">
       <header className="topbar">
         <span className="brand">Latticine</span>
         <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
-          New chart
+          New
         </button>
       </header>
 
@@ -64,7 +64,7 @@ export function App() {
               className={`tab${doc.uid === active ? ' active' : ''}`}
               onClick={() => setState(s => ({...s, active: doc.uid}))}
               onAuxClick={e => e.button === 1 && close(doc.uid)}
-              title={doc.dataset}
+              title={doc.kind === 'chart' ? doc.dataset : `${title(doc)} on ${doc.datasets.join(', ')}`}
             >
               <span className="tab-title">{title(doc)}</span>
               <button
@@ -85,13 +85,17 @@ export function App() {
       <main className="workspace">
         {error && <p className="error">Could not reach the Latticine server: {error}</p>}
         {current ? (
-          <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+          current.kind === 'chart' ? (
+            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+          ) : (
+            <EventWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+          )
         ) : (
           !error && (
             <div className="empty">
-              <p>No charts open.</p>
+              <p>Nothing open. Open a chart, or an event study over one or more files.</p>
               <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
-                New chart
+                New
               </button>
               {datasets.length > 0 && (
                 <p className="muted">
