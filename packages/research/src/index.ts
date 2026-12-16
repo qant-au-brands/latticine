@@ -8,3 +8,4 @@ export * from './stats/multiple.ts';
 export * from './stats/numerics.ts';
 export * from './stats/pvalue.ts';
 export * from './stats/rng.ts';
+export * from './signal/signal.ts';

@@ -21,6 +21,9 @@ The first slice is a chart workbench that runs on your own machine:
   thing in summer and winter.
 - Candles, with technical indicators drawn over the price or in panes beneath it. Scroll
   to zoom, drag to pan, double-click to return to the latest bars.
+- Our own indicators sit beside the vendored library's, on its base classes. See
+  [docs/indicators.md](docs/indicators.md) for what is there, how to add one, the planned
+  signals and what is still missing.
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
@@ -32,6 +35,8 @@ and not before.
 
 - Prices: `open`, `high`, `low`, `close`, `volume`.
 - Indicators, named by their parameters: `rsi_14`, `bbands_20_2.upper`.
+- Readings, where an indicator gives one: +1 bullish, -1 bearish, 0 sideways, empty while it
+  warms up, as in `ma-streak_20_14.reading`. A reading describes the series, not a trade.
 - Session and seasonal features from the calendar: `session.minute`, `session.weekday`,
   `session.month`, `session.dayOfMonth`, `session.tradingDayOfMonth`, `session.barOfDay`
   and `session.minutesToEnd` (to the next pause, early close or end of the trading day).
@@ -96,10 +101,11 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry, and our own indicators (`src/own/`) |
-| `packages/research` | The research engine: frames of named columns, the look-ahead check and the statistics |
+| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, and the signal types (not yet evaluated) |
 | `packages/server` | The local HTTP server: data files, calendars and bars |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
+| `docs` | Notes on the indicators and the planned signals |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
 | `vendor` | Third-party libraries kept in the repo unchanged (see below) |

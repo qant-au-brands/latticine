@@ -13,6 +13,8 @@ import {
   WMA,
 } from 'trading-signals';
 import {SessionVWAP} from './own/SessionVWAP.ts';
+import {Streak} from './own/Streak.ts';
+import {readingValue} from './reading.ts';
 
 /** One bar as an indicator sees it. `day` is the trading day from the chart's calendar. */
 export interface BarInput {
@@ -139,6 +141,27 @@ export const INDICATORS: IndicatorDef[] = [
       return bar => {
         const value = indicator.add(bar);
         return value === null ? null : {value};
+      };
+    },
+  },
+  {
+    id: 'ma-streak',
+    name: 'Moving average streak',
+    pane: 'separate',
+    params: [period('MA period', 20), {...period('Streak bars', 14), key: 'bars'}],
+    outputs: [
+      {key: 'streak', label: 'Streak', style: 'histogram'},
+      {key: 'reading', label: 'Reading'},
+    ],
+    // Our streak stacked on the library's moving average: the average's output is the streak's input.
+    create: p => {
+      const average = new SMA(p.period!);
+      const streak = new Streak(p.bars!);
+      return bar => {
+        const value = average.add(bar.close);
+        if (value === null) return null;
+        const count = streak.add(value);
+        return count === null ? null : {streak: count, reading: readingValue(streak.getSignal().state)};
       };
     },
   },
