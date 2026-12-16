@@ -36,6 +36,16 @@ describe('expressions on hand-built bars', () => {
     expect(() => parse('close[-1]')).toThrow('a value from a later bar is not known yet');
   });
 
+  it('reports the longest warm-up of any part, even where the whole is known sooner as false', () => {
+    const result = evaluate('H > 6 and H[2] > H[1]', ctx);
+    // H > 6 is 0, 1, 0, 1, 1, 1 and H[2] > H[1] is -, -, 0, 1, 0, 1: known on the first bar
+    // because H > 6 is false there, while a true value needs two bars back.
+    expect(Array.from(result.outputs[0]!.values, v => (Number.isNaN(v) ? null : v))).toEqual([0, null, 0, 1, 0, 1]);
+    expect(result.warmup).toBe(2);
+    expect(evaluate('HH(3) > 0', ctx).warmup).toBe(2);
+    expect(evaluate('H > 6', ctx).warmup).toBe(0);
+  });
+
   it('gives the highest high and lowest low over a period', () => {
     expect(values('HH(3)', ctx)).toEqual([null, null, 7, 9, 9, 10]);
     expect(values('LL(3)', ctx)).toEqual([null, null, 1, 2, 2, 4]);

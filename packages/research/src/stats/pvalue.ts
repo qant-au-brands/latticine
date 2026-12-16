@@ -24,6 +24,22 @@ export function permutationPFrom(observed: number, nulls: ArrayLike<number>, sid
 }
 
 /**
+ * The two-sided permutation p-value by equal tails: twice the smaller of the two one-sided
+ * values (each counted as `permutationP` counts it), capped at 1. Unlike comparing sizes, it
+ * needs no assumption that the simulated statistics centre on zero, so it suits a null that
+ * expects an effect of its own. Its smallest value is 2 / (m + 1).
+ */
+export function twoSidedP(observed: number, nulls: ArrayLike<number>): number {
+  let above = 0;
+  let below = 0;
+  for (let i = 0; i < nulls.length; i++) {
+    if (nulls[i]! >= observed) above++;
+    if (nulls[i]! <= observed) below++;
+  }
+  return Math.min(1, 2 * Math.min(permutationP(above, nulls.length), permutationP(below, nulls.length)));
+}
+
+/**
  * The exact p-value when the `m` rearrangements are drawn with replacement from `mt + 1`
  * equally likely ones (Phipson and Smyth, 2010, equation 1):
  * pe = 1/(mt + 1) * sum over bt = 0..mt of F(b; m, (bt + 1)/(mt + 1)), F the binomial CDF.

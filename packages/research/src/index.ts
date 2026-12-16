@@ -1,3 +1,5 @@
+export * from './event/nulls.ts';
+export * from './event/study.ts';
 export * from './frame/frame.ts';
 export * from './frame/lookahead.ts';
 export * from './frame/session.ts';

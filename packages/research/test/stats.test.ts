@@ -21,6 +21,7 @@ import {
   stationaryIndices,
   stationaryMeanVariance,
   take,
+  twoSidedP,
 } from '../src/index.ts';
 
 function ar1(phi: number, n: number, seed: number): number[] {
@@ -233,6 +234,20 @@ describe('block bootstrap', () => {
     }
     // White noise needs no blocks.
     expect(optimalBlockLength(ar1(0, 500, 3)).stationary).toBe(1);
+  });
+});
+
+describe('the two-sided p-value by equal tails', () => {
+  const nulls = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  it('doubles the smaller tail, counting the observed value as one arrangement', () => {
+    // 8.5: one of nine at or above, (1 + 1) / 10 = 0.2, doubled.
+    expect(twoSidedP(8.5, nulls)).toBeCloseTo(0.4, 12);
+    // 0: none at or below, 1 / 10, doubled.
+    expect(twoSidedP(0, nulls)).toBeCloseTo(0.2, 12);
+    expect(twoSidedP(5, nulls)).toBe(1);
+  });
+  it('does not assume the simulated values centre on zero', () => {
+    expect(twoSidedP(105, [101, 102, 103, 104, 106, 107, 108, 109, 110])).toBe(1);
   });
 });
 

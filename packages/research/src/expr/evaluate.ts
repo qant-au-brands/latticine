@@ -36,6 +36,11 @@ export interface ExprResult {
    * columns. False when it reads only the calendar, numbers or other instruments.
    */
   readsOwnPrices: boolean;
+  /**
+   * The most bars any part of the expression needs before it has a value. A condition can be
+   * known sooner, as false, when one side of an `and` already is; its true values wait this long.
+   */
+  warmup: number;
 }
 
 /** Everything an expression can read. */
@@ -76,7 +81,7 @@ export function evaluate(text: string, ctx: ExprContext): ExprResult {
   const ev = new Evaluator(ctx);
   const value = ev.eval(parse(text));
   if (value.type !== 'series') throw new ExprError(value.type === 'bars' ? `${value.scope.label} is bars, not a series: pick a field such as ${value.scope.label}.close` : `${value.name} needs a field after it`, 0);
-  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices};
+  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices, warmup: ev.warmup};
 }
 
 /** Columns computed from the frame instrument's own prices. */
@@ -88,6 +93,8 @@ class Evaluator {
   readonly #scopes = new Map<string, BarsScope>();
   /** Set when anything evaluated reads the frame instrument's own prices. */
   readsOwnPrices = false;
+  /** The latest first value of any series evaluated (one with no values at all aside). */
+  warmup = 0;
 
   constructor(ctx: ExprContext) {
     this.#ctx = ctx;
@@ -95,6 +102,15 @@ class Evaluator {
   }
 
   eval(node: Node): Value {
+    const value = this.#evalNode(node);
+    if (value.type === 'series') {
+      const first = value.outputs[0]!.values.findIndex(v => !Number.isNaN(v));
+      if (first > this.warmup) this.warmup = first;
+    }
+    return value;
+  }
+
+  #evalNode(node: Node): Value {
     switch (node.type) {
       case 'number':
         return this.#single(new Float64Array(this.#n).fill(node.value), 'number', String(node.value));
