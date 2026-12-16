@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "pivots",
+  "name": "Pivot points",
+  "group": "session",
+  "class": "Pivots",
+  "pane": "price",
+  "description": "Pivot levels from the previous trading day's high, low and close, with the central pivot range.",
+  "params": [
+    {
+      "key": "method",
+      "label": "Method",
+      "type": "choice",
+      "default": "classic",
+      "options": [
+        "classic",
+        "fibonacci",
+        "camarilla",
+        "woodie"
+      ]
+    }
+  ],
+  "construct": [
+    "$method"
+  ],
+  "outputs": [
+    {
+      "key": "pivot",
+      "label": "Pivot",
+      "from": "pivot"
+    },
+    {
+      "key": "r1",
+      "label": "R1",
+      "from": "r1"
+    },
+    {
+      "key": "r2",
+      "label": "R2",
+      "from": "r2"
+    },
+    {
+      "key": "r3",
+      "label": "R3",
+      "from": "r3"
+    },
+    {
+      "key": "s1",
+      "label": "S1",
+      "from": "s1"
+    },
+    {
+      "key": "s2",
+      "label": "S2",
+      "from": "s2"
+    },
+    {
+      "key": "s3",
+      "label": "S3",
+      "from": "s3"
+    },
+    {
+      "key": "cprTop",
+      "label": "CPR top",
+      "from": "cprTop"
+    },
+    {
+      "key": "cprBottom",
+      "label": "CPR bottom",
+      "from": "cprBottom"
+    }
+  ]
+}

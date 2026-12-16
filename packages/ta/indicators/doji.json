@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "doji",
+  "name": "Doji",
+  "group": "price-action",
+  "class": "Doji",
+  "pane": "price",
+  "description": "True when the body is at most the given share of the range.",
+  "params": [
+    {
+      "key": "ratio",
+      "label": "Body ratio",
+      "type": "number",
+      "default": 0.1,
+      "min": 0.01,
+      "max": 20,
+      "step": 0.01
+    }
+  ],
+  "construct": [
+    "$ratio"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Doji",
+      "kind": "bool"
+    }
+  ]
+}

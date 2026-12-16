@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "yang-zhang",
+  "name": "Yang-Zhang volatility",
+  "group": "volatility",
+  "class": "YangZhangVolatility",
+  "pane": "separate",
+  "description": "Volatility per bar combining the opening jumps, open to close and the Rogers-Satchell term over the period.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 20,
+      "min": 2,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Yang-Zhang"
+    }
+  ]
+}

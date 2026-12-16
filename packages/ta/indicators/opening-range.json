@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "opening-range",
+  "name": "Opening range",
+  "group": "session",
+  "class": "OpeningRange",
+  "pane": "price",
+  "description": "The high and low of the first bars of each trading day, from the bar they complete on.",
+  "params": [
+    {
+      "key": "bars",
+      "label": "Bars",
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$bars"
+  ],
+  "outputs": [
+    {
+      "key": "high",
+      "label": "High",
+      "from": "high"
+    },
+    {
+      "key": "low",
+      "label": "Low",
+      "from": "low"
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+import {describe, expect, it} from 'vitest';
+import type {SessionBars} from '@latticine/core';
+import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
+import {
+  AverageRange,
+  computeIndicator,
+  Doji,
+  Engulfing,
+  findIndicator,
+  GarmanKlassVolatility,
+  Gap,
+  Hammer,
+  HeikinAshi,
+  HistoricalVolatility,
+  InsideBar,
+  Kurtosis,
+  Median,
+  NarrowRange,
+  OpeningRange,
+  OutsideBar,
+  ParkinsonVolatility,
+  PercentileRank,
+  Pivots,
+  PreviousDay,
+  ShootingStar,
+  Skewness,
+  StandardDeviation,
+  Variance,
+  YangZhangVolatility,
+} from '../src/index.ts';
+
+/*
+ * Known values. The statistics and volatility figures were computed separately with numpy and
+ * scipy (std and var with ddof, scipy.stats.skew and kurtosis unbiased, median, and the estimator
+ * formulas written out); the session and pattern cases are worked by hand in the comments.
+ */
+
+type Row = [open: number, high: number, low: number, close: number, day?: number];
+
+function bars(rows: Row[]): SessionBars {
+  return {
+    t: rows.map((_, i) => i * 3600),
+    o: rows.map(r => r[0]),
+    h: rows.map(r => r[1]),
+    l: rows.map(r => r[2]),
+    c: rows.map(r => r[3]),
+    v: rows.map(() => 1),
+    d: rows.map(r => r[4] ?? 20260302),
+  };
+}
+
+function closes(values: number[]): SessionBars {
+  return bars(values.map(v => [v, v, v, v]));
+}
+
+/** One output of a descriptor indicator, to 12 places, null where it has no value. */
+function expectOutput(id: string, params: Record<string, number | string>, data: SessionBars, key: string, expected: (number | null)[]) {
+  const got = computeIndicator(findIndicator(id), params, data)[key]!;
+  expect(got.length).toBe(expected.length);
+  got.forEach((v, i) => (expected[i] === null ? expect(v, `${id}.${key} [${i}]`).toBeNull() : expect(v, `${id}.${key} [${i}]`).toBeCloseTo(expected[i]!, 12)));
+}
+
+const X = closes([3, 8, 1, 9, 4, 4, 7, 2]);
+const _ = null;
+
+describe('rolling statistics', () => {
+  it('give the sample and population standard deviation and variance', () => {
+    expectOutput('stdev', {period: 5, basis: 'sample'}, X, 'value', [_, _, _, _, 3.391164991562634, 3.271085446759225, 3.082207001484488, 2.7748873851023217]);
+    expectOutput('stdev', {period: 5, basis: 'population'}, X, 'value', [_, _, _, _, 3.03315017762062, 2.9257477676655586, 2.756809750418044, 2.4819347291981715]);
+    expectOutput('variance', {period: 5, basis: 'sample'}, X, 'value', [_, _, _, _, 11.5, 10.7, 9.5, 7.7]);
+  });
+
+  it('give the adjusted skewness and excess kurtosis', () => {
+    expectOutput('skewness', {period: 5}, X, 'value', [_, _, _, _, 0.19231559498464845, -0.008571278138071386, 0.08537969533198028, 0.4773798503633608]);
+    expectOutput('kurtosis', {period: 5}, X, 'value', [_, _, _, _, -2.2344045368620025, -1.609747576207527, -0.6592797783933513, -1.0844999156687447]);
+    // A window of equal values has no shape to measure.
+    expect(new Skewness(3).updates([2, 2, 2], false).at(-1)).toBeNaN();
+    expect(new Kurtosis(4).updates([2, 2, 2, 2], false).at(-1)).toBeNaN();
+  });
+
+  it('give the median of odd and even windows', () => {
+    expectOutput('median', {period: 5}, X, 'value', [_, _, _, _, 4, 4, 4, 4]);
+    expectOutput('median', {period: 4}, X, 'value', [_, _, _, 5.5, 6, 4, 5.5, 4]);
+  });
+
+  it('rank a value among the ones before it, ties counting half', () => {
+    // 4 against 3, 8, 1, 9: two below -> 50. 4 against 8, 1, 9, 4: one below, one equal -> 37.5.
+    expectOutput('percentile-rank', {period: 4}, X, 'value', [_, _, _, _, 50, 37.5, 75, 0]);
+  });
+
+  it('refuse a period too short to mean anything', () => {
+    expect(() => new StandardDeviation(1)).toThrow('at least 2');
+    expect(() => new StandardDeviation(1, 'population')).not.toThrow();
+    expect(() => new Skewness(2)).toThrow('at least 3');
+    expect(() => new Kurtosis(3)).toThrow('at least 4');
+    expect(() => new Variance(5, 'both')).toThrow('sample or population');
+  });
+
+  describe('standard deviation', () => testIndicatorContract({create: () => new StandardDeviation(3), inputs: [1, 4, 2, 8], divergentInput: 20}));
+  describe('kurtosis', () => testIndicatorContract({create: () => new Kurtosis(4), inputs: [1, 4, 2, 8, 3], divergentInput: 20}));
+  describe('median', () => testIndicatorContract({create: () => new Median(3), inputs: [1, 4, 2, 8], divergentInput: 20}));
+  describe('percentile rank', () => testIndicatorContract({create: () => new PercentileRank(3), inputs: [1, 4, 2, 8, 3], divergentInput: 0}));
+});
+
+const OHLC = bars([
+  [100, 102, 99, 101],
+  [101, 103, 100, 99],
+  [99, 101, 97, 100],
+  [102, 104, 101, 103],
+  [103, 105, 100, 101],
+  [101, 104, 100, 103],
+]);
+const candles = Array.from({length: 6}, (_, i) => ({open: OHLC.o[i]!, high: OHLC.h[i]!, low: OHLC.l[i]!, close: OHLC.c[i]!}));
+
+describe('volatility estimators', () => {
+  it('match the published formulas', () => {
+    expectOutput('parkinson', {period: 3}, OHLC, 'value', [_, _, 0.02021151828097391, 0.020108814984203822, 0.024197390713747786, 0.0239610618027093]);
+    expectOutput('garman-klass', {period: 3}, OHLC, 'value', [_, _, 0.022114342950745453, 0.021995366498499466, 0.02714631960309779, 0.026165670475174943]);
+    expectOutput('historical-volatility', {period: 3}, OHLC, 'value', [_, _, _, 0.024965923369377547, 0.02475764496077849, 0.025994866419616073]);
+    expectOutput('yang-zhang', {period: 3}, OHLC, 'value', [_, _, _, 0.026895607630327077, 0.02883890578316754, 0.027776355031907864]);
+    expectOutput('average-range', {period: 3}, OHLC, 'value', [_, _, 10 / 3, 10 / 3, 4, 4]);
+  });
+
+  it('give no value for a bar with a price of zero', () => {
+    expect(new ParkinsonVolatility(1).add({high: 1, low: 0})).toBeNaN();
+  });
+
+  describe('Parkinson', () => testIndicatorContract({create: () => new ParkinsonVolatility(2), inputs: candles.slice(0, 3), divergentInput: {high: 200, low: 50}}));
+  describe('Garman-Klass', () => testIndicatorContract({create: () => new GarmanKlassVolatility(2), inputs: candles.slice(0, 3), divergentInput: {open: 90, high: 200, low: 50, close: 150}}));
+  describe('historical volatility', () => testIndicatorContract({create: () => new HistoricalVolatility(2), inputs: candles.slice(0, 4), divergentInput: {open: 90, high: 200, low: 50, close: 150}}));
+  describe('Yang-Zhang', () => testIndicatorContract({create: () => new YangZhangVolatility(2), inputs: candles.slice(0, 4), divergentInput: {open: 90, high: 200, low: 50, close: 150}}));
+  describe('average range', () => testIndicatorContract({create: () => new AverageRange(2), inputs: candles.slice(0, 3), divergentInput: {high: 200, low: 50}}));
+});
+
+describe('Heikin-Ashi', () => {
+  it('builds each candle from the bar and the candle before, and reads its direction', () => {
+    expectOutput('heikin-ashi', {}, OHLC, 'open', [100.5, 100.5, 100.625, 99.9375, 101.21875, 101.734375]);
+    expectOutput('heikin-ashi', {}, OHLC, 'close', [100.5, 100.75, 99.25, 102.5, 102.25, 102]);
+    expectOutput('heikin-ashi', {}, OHLC, 'high', [102, 103, 101, 104, 105, 104]);
+    expectOutput('heikin-ashi', {}, OHLC, 'low', [99, 100, 97, 99.9375, 100, 100]);
+    expectOutput('heikin-ashi', {}, OHLC, 'reading', [0, 1, -1, 1, 1, 1]);
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new HeikinAshi(), inputs: candles.slice(0, 3), divergentInput: {open: 90, high: 200, low: 50, close: 150}}));
+});
+
+// Day 1: open 10, high 14, low 9, close 13. Day 2: open 13, high 16, low 11, close 12.
+const DAYS = bars([
+  [10, 12, 9, 11, 20260302],
+  [11, 14, 10, 13, 20260302],
+  [13, 15, 12, 14, 20260303],
+  [14, 16, 11, 12, 20260303],
+  [12, 13, 10, 11, 20260304],
+]);
+
+describe('session indicators', () => {
+  it('give the previous trading day from its first bar on', () => {
+    expectOutput('previous-day', {}, DAYS, 'high', [_, _, 14, 14, 16]);
+    expectOutput('previous-day', {}, DAYS, 'low', [_, _, 9, 9, 11]);
+    expectOutput('previous-day', {}, DAYS, 'open', [_, _, 10, 10, 13]);
+    expectOutput('previous-day', {}, DAYS, 'close', [_, _, 13, 13, 12]);
+  });
+
+  it('give classic pivots and the central pivot range', () => {
+    // P = (14 + 9 + 13) / 3 = 12. R1 = 24 - 9, S1 = 24 - 14, R2/S2 = 12 +/- 5, R3 = 14 + 2 * 3, S3 = 9 - 2 * 2.
+    const at = (key: string) => computeIndicator(findIndicator('pivots'), {method: 'classic'}, DAYS)[key]![2];
+    expect(['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'].map(at)).toEqual([12, 15, 17, 20, 10, 7, 5, 12.5, 11.5]);
+  });
+
+  it('give the Fibonacci, Camarilla and Woodie levels', () => {
+    const levels = (method: string) => {
+      const out = computeIndicator(findIndicator('pivots'), {method}, DAYS);
+      return ['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'].map(k => out[k]![2]!);
+    };
+    // Range 5: P +/- 0.382, 0.618 and 1 times it.
+    levels('fibonacci').forEach((v, i) => expect(v).toBeCloseTo([12, 13.91, 15.09, 17, 10.09, 8.91, 7, 12.5, 11.5][i]!, 12));
+    // C = 13 plus or minus 5.5 / 12, / 6 and / 4.
+    levels('camarilla').forEach((v, i) => expect(v).toBeCloseTo([12, 13 + 5.5 / 12, 13 + 5.5 / 6, 14.375, 13 - 5.5 / 12, 13 - 5.5 / 6, 11.625, 12.5, 11.5][i]!, 12));
+    // P = (14 + 9 + 26) / 4 = 12.25; the CPR runs from the midpoint 11.5 to 2P - 11.5 = 13.
+    levels('woodie').forEach((v, i) => expect(v).toBeCloseTo([12.25, 15.5, 17.25, 20.5, 10.5, 7.25, 5.5, 13, 11.5][i]!, 12));
+    expect(() => new Pivots('other')).toThrow('unknown pivot method');
+  });
+
+  it('give the opening range once its bars have closed, for the rest of the day', () => {
+    expectOutput('opening-range', {bars: 2}, DAYS, 'high', [_, 14, _, 16, _]);
+    expectOutput('opening-range', {bars: 2}, DAYS, 'low', [_, 9, _, 11, _]);
+    expectOutput('opening-range', {bars: 1}, DAYS, 'high', [12, 12, 15, 15, 13]);
+  });
+
+  const day = (i: number) => ({open: DAYS.o[i]!, high: DAYS.h[i]!, low: DAYS.l[i]!, close: DAYS.c[i]!, day: DAYS.d[i]!});
+  describe('previous day', () => testIndicatorContract({create: () => new PreviousDay(), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
+  describe('pivots', () => testIndicatorContract({create: () => new Pivots('camarilla'), inputs: [day(0), day(1), day(2), day(3), day(4)], divergentInput: {...day(4), day: 20260305}}));
+  describe('opening range', () => testIndicatorContract({create: () => new OpeningRange(2), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
+});
+
+/*
+ * Bar 1 sits inside bar 0. Bar 2 is outside bar 1 and engulfs it, rising after a falling bar.
+ * Bar 3 gaps up and is a doji. Bar 4 gaps down and is a hammer (and, with a tiny body, a doji).
+ * Bar 5 is a shooting star (and a doji). Bar 6 engulfs bar 5, falling after a rising bar.
+ * Ranges 4, 2.5, 6, 1.5, 3.2, 3.1, 1.6: narrower than both bars before on bars 3 and 6.
+ */
+const P = bars([
+  [10, 12, 8, 11],
+  [11, 11.5, 9, 10],
+  [9.5, 13, 7, 12],
+  [14, 15, 13.5, 14.05],
+  [13, 13.2, 10, 13.1],
+  [12, 15, 11.9, 12.1],
+  [12.5, 12.6, 11, 11.2],
+]);
+const pattern = (id: string, key = 'value', params: Record<string, number> = {}) => computeIndicator(findIndicator(id), params, P)[key];
+
+describe('bar patterns', () => {
+  it('find inside, outside and narrow-range bars', () => {
+    expect(pattern('inside-bar')).toEqual([_, 1, 0, 0, 0, 0, 0]);
+    expect(pattern('outside-bar')).toEqual([_, 0, 1, 0, 0, 0, 0]);
+    expect(pattern('narrow-range', 'value', {period: 3})).toEqual([_, _, 0, 1, 0, 0, 1]);
+  });
+
+  it('find gaps and engulfing bars in each direction', () => {
+    expect(pattern('gap', 'up')).toEqual([_, 0, 0, 1, 0, 0, 0]);
+    expect(pattern('gap', 'down')).toEqual([_, 0, 0, 0, 1, 0, 0]);
+    expect(pattern('engulfing', 'bullish')).toEqual([_, 0, 1, 0, 0, 0, 0]);
+    // Bar 1's body equals bar 0's, so it covers it without being larger: not engulfing.
+    expect(pattern('engulfing', 'bearish')).toEqual([_, 0, 0, 0, 0, 0, 1]);
+  });
+
+  it('find dojis, hammers and shooting stars by shape', () => {
+    expect(pattern('doji', 'value', {ratio: 0.1})).toEqual([0, 0, 0, 1, 1, 1, 0]);
+    expect(pattern('hammer', 'value', {ratio: 2})).toEqual([0, 0, 0, 0, 1, 0, 0]);
+    expect(pattern('shooting-star', 'value', {ratio: 2})).toEqual([0, 0, 0, 0, 0, 1, 0]);
+  });
+
+  const c = (i: number) => ({open: P.o[i]!, high: P.h[i]!, low: P.l[i]!, close: P.c[i]!});
+  const away = {open: 50, high: 60, low: 40, close: 55};
+  describe('inside bar', () => testIndicatorContract({create: () => new InsideBar(), inputs: [c(0), c(1)], divergentInput: away}));
+  describe('outside bar', () => testIndicatorContract({create: () => new OutsideBar(), inputs: [c(1), c(2)], divergentInput: away}));
+  describe('narrow range', () => testIndicatorContract({create: () => new NarrowRange(3), inputs: [c(0), c(1), c(2), c(3)], divergentInput: away}));
+  describe('doji', () => testIndicatorContract({create: () => new Doji(0.1), inputs: [c(2), c(3)], divergentInput: away}));
+  describe('hammer', () => testIndicatorContract({create: () => new Hammer(2), inputs: [c(3), c(4)], divergentInput: away}));
+  describe('shooting star', () => testIndicatorContract({create: () => new ShootingStar(2), inputs: [c(4), c(5)], divergentInput: away}));
+  describe('engulfing', () => testIndicatorContract({create: () => new Engulfing(), inputs: [c(1), c(2)], divergentInput: away}));
+  describe('gap', () => testIndicatorContract({create: () => new Gap(), inputs: [c(2), c(3)], divergentInput: away}));
+});

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "skewness",
+  "name": "Skewness",
+  "group": "statistics",
+  "class": "Skewness",
+  "pane": "separate",
+  "description": "Adjusted sample skewness over the period. Positive when the longer tail is above the mean.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 20,
+      "min": 3,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Skewness"
+    }
+  ]
+}

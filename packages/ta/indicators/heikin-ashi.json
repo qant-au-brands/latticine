@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "heikin-ashi",
+  "name": "Heikin-Ashi",
+  "group": "trend",
+  "class": "HeikinAshi",
+  "pane": "price",
+  "description": "Heikin-Ashi open, high, low and close beside the real bars. Reads bullish when its close is above its open.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "open",
+      "label": "HA open",
+      "from": "open"
+    },
+    {
+      "key": "high",
+      "label": "HA high",
+      "from": "high"
+    },
+    {
+      "key": "low",
+      "label": "HA low",
+      "from": "low"
+    },
+    {
+      "key": "close",
+      "label": "HA close",
+      "from": "close"
+    }
+  ]
+}

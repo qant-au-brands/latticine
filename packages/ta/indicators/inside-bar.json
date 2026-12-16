@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "inside-bar",
+  "name": "Inside bar",
+  "group": "price-action",
+  "class": "InsideBar",
+  "pane": "price",
+  "description": "True when the high is below the previous high and the low above the previous low.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Inside bar",
+      "kind": "bool"
+    }
+  ]
+}

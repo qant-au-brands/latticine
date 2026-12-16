@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "previous-day",
+  "name": "Previous day",
+  "group": "session",
+  "class": "PreviousDay",
+  "pane": "price",
+  "description": "The previous trading day's open, high, low and close, from the chart's calendar.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "open",
+      "label": "Open",
+      "from": "open"
+    },
+    {
+      "key": "high",
+      "label": "High",
+      "from": "high"
+    },
+    {
+      "key": "low",
+      "label": "Low",
+      "from": "low"
+    },
+    {
+      "key": "close",
+      "label": "Close",
+      "from": "close"
+    }
+  ]
+}

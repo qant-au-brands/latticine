@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "engulfing",
+  "name": "Engulfing",
+  "group": "price-action",
+  "class": "Engulfing",
+  "pane": "price",
+  "description": "True when a bar's body covers the previous, opposite, smaller body: bullish after a falling bar, bearish after a rising one.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "bullish",
+      "label": "Bullish engulfing",
+      "from": "bullish",
+      "kind": "bool"
+    },
+    {
+      "key": "bearish",
+      "label": "Bearish engulfing",
+      "from": "bearish",
+      "kind": "bool"
+    }
+  ]
+}

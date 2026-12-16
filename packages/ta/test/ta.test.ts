@@ -21,7 +21,9 @@ describe('indicators', () => {
   });
 
   it('runs every registered indicator with its defaults', () => {
-    const series = bars(Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01));
+    // Several trading days, so the indicators built on the previous day have one.
+    const closes = Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01);
+    const series = bars(closes, closes.map((_, i) => 20260302 + Math.floor(i / 24)));
     for (const def of INDICATORS) {
       const out = computeIndicator(def, defaultParams(def), series);
       for (const output of def.outputs) {

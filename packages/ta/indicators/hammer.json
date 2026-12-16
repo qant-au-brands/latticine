@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "hammer",
+  "name": "Hammer",
+  "group": "price-action",
+  "class": "Hammer",
+  "pane": "price",
+  "description": "True when the lower shadow is at least the given multiple of the body and the upper shadow at most a tenth of the range. The shape only; the trend before it is not checked.",
+  "params": [
+    {
+      "key": "ratio",
+      "label": "Shadow ratio",
+      "type": "number",
+      "default": 2,
+      "min": 0.01,
+      "max": 20,
+      "step": 0.01
+    }
+  ],
+  "construct": [
+    "$ratio"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Hammer",
+      "kind": "bool"
+    }
+  ]
+}

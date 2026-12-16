@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "percentile-rank",
+  "name": "Percentile rank",
+  "group": "statistics",
+  "class": "PercentileRank",
+  "pane": "separate",
+  "description": "Where this value ranks among the values before it in the period, from 0 to 100.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 100,
+      "min": 1,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Percentile rank"
+    }
+  ]
+}

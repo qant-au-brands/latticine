@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "kurtosis",
+  "name": "Kurtosis",
+  "group": "statistics",
+  "class": "Kurtosis",
+  "pane": "separate",
+  "description": "Sample excess kurtosis over the period: 0 for a normal distribution, positive for heavier tails.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 20,
+      "min": 4,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Kurtosis"
+    }
+  ]
+}

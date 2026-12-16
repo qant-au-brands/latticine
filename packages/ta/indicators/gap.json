@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "gap",
+  "name": "Gap",
+  "group": "price-action",
+  "class": "Gap",
+  "pane": "price",
+  "description": "Up when the low is above the previous high, down when the high is below the previous low.",
+  "params": [],
+  "construct": [],
+  "outputs": [
+    {
+      "key": "up",
+      "label": "Gap up",
+      "from": "up",
+      "kind": "bool"
+    },
+    {
+      "key": "down",
+      "label": "Gap down",
+      "from": "down",
+      "kind": "bool"
+    }
+  ]
+}

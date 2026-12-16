@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "narrow-range",
+  "name": "Narrow range",
+  "group": "price-action",
+  "class": "NarrowRange",
+  "pane": "price",
+  "description": "True when the bar's range is narrower than each of the bars before it in the period (NR4, NR7).",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 7,
+      "min": 2,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Narrow range",
+      "kind": "bool"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "historical-volatility",
+  "name": "Historical volatility",
+  "group": "volatility",
+  "class": "HistoricalVolatility",
+  "pane": "separate",
+  "description": "Close to close: the sample standard deviation of log returns over the period, per bar.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 20,
+      "min": 2,
+      "max": 1000
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Historical volatility"
+    }
+  ]
+}

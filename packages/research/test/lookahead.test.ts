@@ -7,7 +7,21 @@ import {sample, utc} from './fixtures.ts';
 // had already closed may change. Run with each instrument as the traded one and the other as
 // the reference, at timeframes built from the one-minute files and from the hourly files.
 
-const INDICATORS: IndicatorRef[] = [{id: 'sma'}, {id: 'rsi'}, {id: 'bbands'}, {id: 'atr'}, {id: 'macd'}, {id: 'session-vwap'}, {id: 'streak'}];
+const INDICATORS: IndicatorRef[] = [
+  {id: 'sma'},
+  {id: 'rsi'},
+  {id: 'bbands'},
+  {id: 'atr'},
+  {id: 'macd'},
+  {id: 'session-vwap'},
+  {id: 'streak'},
+  {id: 'pivots'},
+  {id: 'previous-day'},
+  {id: 'opening-range'},
+  {id: 'yang-zhang'},
+  {id: 'heikin-ashi'},
+  {id: 'percentile-rank'},
+];
 const LONGER: Timeframe[] = ['H1', 'H4', 'D1'];
 
 function spec(timeframe: Timeframe, other: Source): FrameSpec {

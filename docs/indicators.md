@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What there is
 
-**135 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
-file in `packages/ta/indicators/`, grouped as trend (44), momentum (51), volatility (21), volume
-(15), price action (3) and session (1). 131 are the vendored library's classes, every indicator it
-has. The one class left out is `Period`, a rolling window helper that `highest` and `lowest`
+**158 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
+file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26), volume
+(15), price action (11), statistics (6) and session (4). 131 are the vendored library's classes,
+every indicator it has. The one class left out is `Period`, a rolling window helper that `highest` and `lowest`
 already cover.
 
 **Our own**, in `packages/ta/src/own/`, sit beside the library on its base classes:
@@ -19,8 +19,21 @@ already cover.
   the streak reaches a set number of rises, and bearish once it reaches that many falls. It
   stacks on any series: `STREAK(14, SMA(20))` reads as "the average has risen for 14 bars".
 - `Highest` and `Lowest`: the highest and lowest value over a period, behind `HH(n)` and `LL(n)`.
+- Statistics (`Statistics.ts`), on any series: standard deviation and variance (sample or
+  population), adjusted skewness, excess kurtosis, median, and percentile rank against the
+  values before.
+- Volatility estimators (`Volatility.ts`), per bar and not annualised, like the library's
+  Rogers-Satchell: close to close, Parkinson, Garman-Klass and Yang-Zhang; and the average range,
+  which on daily bars (`AVERAGE_RANGE(14, D1)`) is the average daily range.
+- Session (`Session.ts`), on the calendar's trading day: the previous day's open, high, low and
+  close; pivot points (classic, Fibonacci, Camarilla or Woodie) with the central pivot range;
+  and the opening range, the high and low of the first bars of the day.
+- Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
+  NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
+  test the bars' shape only, not the trend before them.
+- `HeikinAshi`: Heikin-Ashi candles as outputs beside the real bars, with a reading.
 
-**Readings.** 102 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
+**Readings.** 103 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
 while warming up. A moving average, for example, reads bullish when it is higher than it was one
 period ago. The others give none: mostly the volatility measures (ATR, true range, the
 volatility estimators), ADX and its relatives, and the swing and zigzag detectors. A reading is
@@ -125,7 +138,7 @@ Still to build: the evaluator for the rules, and their place in the simulator.
 
 ### Bar transforms
 
-Heikin-Ashi candles, Renko, range bars, kagi, three-line break, and point and figure replace the
+Heikin-Ashi candles in place of the bars (they are built as outputs beside them), Renko, range bars, kagi, three-line break, and point and figure replace the
 bars themselves. They need a step in the data pipeline ahead of the indicators, and the
 simulator must still fill on real prices.
 
@@ -133,12 +146,10 @@ simulator must still fill on real prices.
 
 **Session and calendar** (Latticine's calendars make these straightforward):
 
-- Pivot points: classic, Fibonacci, Camarilla and Woodie, from the previous
-  trading day, week or month, and the central pivot range.
-- Previous day, week and month high, low, open and close.
-- Opening range and initial balance: the high and low of the first minutes of the trading day,
-  and the breakout distance from them.
-- Average daily range, and today's range as a share of it.
+- Pivot points from the previous week or month (the previous day's are built).
+- Previous week and month high, low, open and close.
+- Initial balance by minutes rather than bars, and the breakout distance from the opening range.
+- Today's range as a share of the average daily range.
 - Time of day and day of week profiles: average return, range and volume by slot.
 - Anchored VWAP (from a chosen bar or a session event), VWAP standard deviation bands, and
   VWAP of the previous day.
@@ -149,12 +160,11 @@ simulator must still fill on real prices.
 
 **Rolling statistics:**
 
-- Standard deviation, variance, skew, kurtosis, median, quantiles and percentile rank.
-- Correlation, covariance and beta against another instrument; the ratio and the spread
-  between two; the spread's z-score; cointegration test statistics.
+- Quantiles (the median and percentile rank are built).
+- Covariance as a function (correlation and beta are built); the spread's z-score as one
+  indicator; cointegration test statistics.
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
-- Volatility estimators: close-to-close, Parkinson, Garman-Klass and Yang-Zhang (Rogers-Satchell
-  is in the library), and volatility of volatility.
+- Volatility of volatility.
 - Hurst exponent, fractal dimension, variance ratio, autocorrelation and partial
   autocorrelation, sample entropy.
 - Linear regression slope, intercept, R² and standard error, and regression channels.
@@ -170,15 +180,13 @@ simulator must still fill on real prices.
 
 **Price patterns:**
 
-- Candlestick patterns, each as a true or false output: doji (and dragonfly, gravestone,
-  long-legged), hammer, hanging man, inverted hammer, shooting star, marubozu, spinning top,
-  engulfing, harami and harami cross, piercing line, dark cloud cover, tweezer top and bottom,
+- Candlestick patterns, each as a true or false output: dragonfly, gravestone and
+  long-legged doji, hanging man, inverted hammer, marubozu, spinning top, harami and harami cross, piercing line, dark cloud cover, tweezer top and bottom,
   morning and evening star (and doji star), three white soldiers, three black crows, three
   inside and outside up and down, abandoned baby, kicker, rising and falling three methods,
   tasuki gap, three-line strike, belt hold, counterattack, separating lines, stick sandwich,
   ladder bottom, unique three river, and the rest of the usual sixty or so.
-- Bar patterns: inside and outside bars, narrowest range of n bars (NR4, NR7), widest range,
-  pin bars, key reversal, two-bar reversal, gaps and gap fills.
+- Bar patterns: widest range, pin bars, key reversal, two-bar reversal and gap fills.
 - Swing structure: higher highs and higher lows counted, break of structure, the last swing
   high and low as levels, fair value gaps, equal highs and lows.
 - Fractals (five-bar highs and lows) as levels.
@@ -194,7 +202,6 @@ simulator must still fill on real prices.
 - KDJ; the correlation trend indicator; the trend intensity index; the inertia indicator.
 - Moving average ribbon and the spread across it; the guppy multiple moving average.
 - Elder impulse; the force index's smoothed form; the triple screen pieces.
-- Heikin-Ashi smoothed trend as a reading, without changing the bars.
 
 **Volume and order flow, where the data has it:**
 
@@ -219,7 +226,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 33 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 55 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.
