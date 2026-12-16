@@ -340,7 +340,8 @@ button.primary {
 .panes {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .pane {

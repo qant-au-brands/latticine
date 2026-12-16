@@ -28,6 +28,8 @@ interface Props {
 }
 
 const SEPARATE_PANE_HEIGHT = 130;
+const MIN_SEPARATE_HEIGHT = 80;
+const MIN_PRICE_HEIGHT = 200;
 const INITIAL_BARS = 150;
 
 /** Decimal places the prices are quoted to, read from the data. */
@@ -173,9 +175,14 @@ export function Chart({data, calendar, indicators}: Props) {
 
     const layout = () => {
       const width = root.clientWidth;
-      const total = root.clientHeight;
-      const priceHeight = Math.max(200, total - separate.length * SEPARATE_PANE_HEIGHT);
-      plots.forEach((u, i) => u.setSize({width, height: i === 0 ? priceHeight : SEPARATE_PANE_HEIGHT}));
+      const count = separate.length;
+      // Each pane below the price has a 1 px border on top.
+      const room = root.clientHeight - count;
+      // The panes below keep their height while the price has its minimum; past that they share
+      // what is left, down to their own minimum, and only then does the stack scroll.
+      const paneHeight = count === 0 ? 0 : Math.max(MIN_SEPARATE_HEIGHT, Math.min(SEPARATE_PANE_HEIGHT, Math.floor((room - MIN_PRICE_HEIGHT) / count)));
+      const priceHeight = Math.max(MIN_PRICE_HEIGHT, room - count * paneHeight);
+      plots.forEach((u, i) => u.setSize({width, height: i === 0 ? priceHeight : paneHeight}));
     };
     layout();
     const observer = new ResizeObserver(layout);
