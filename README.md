@@ -48,6 +48,20 @@ by the time it closed. That value may be at most one of the other instrument's b
 A bar of the other instrument that falls between axis bars is not lost: the next axis bar sees
 it. Each frame reports how many axis bars had a fresh value, a carried one, or none.
 
+## Statistics
+
+`packages/research/src/stats` holds what the analyses use. Each is tested against a published
+worked example or reference output, named in its test:
+
+- A seeded random number generator (xoshiro256** seeded by SplitMix64) that gives the same
+  stream on every machine, checked against the published algorithm compiled from C
+  (`packages/research/test/reference/`).
+- Stationary and circular block bootstraps for series whose neighbouring values depend on each
+  other, with the automatic block length of Politis and White.
+- Permutation p-values of (b + 1) / (m + 1), never zero, and the exact value of Phipson and Smyth.
+- Bonferroni and Benjamini-Hochberg corrections.
+- Exact (Clopper-Pearson) confidence intervals for a proportion.
+
 `checkLookAhead` rebuilds a frame from the data as it stood at chosen moments and reports any
 value of an already closed bar that changes. The tests run it on both sample instruments from
 five minutes to a day.
@@ -82,7 +96,7 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry, and our own indicators (`src/own/`) |
-| `packages/research` | The research engine: frames of named columns, and the look-ahead check |
+| `packages/research` | The research engine: frames of named columns, the look-ahead check and the statistics |
 | `packages/server` | The local HTTP server: data files, calendars and bars |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
