@@ -1,0 +1,222 @@
+# Trade simulator
+
+The simulator runs a set of instructions over bars and returns the trades they make, one
+position at a time: flat, long or short. It is the engine later analyses run rules through.
+Its results measure rules under test; they are not advice to trade.
+
+Code: `packages/research/src/sim/`. Profile schema: `schemas/profile.schema.json`. Default
+profile: `profiles/default.json`. Cases: `packages/research/test/sim.test.ts`.
+
+## Instructions
+
+At each bar's close a `decide` callback returns one instruction, or nothing. It takes effect
+from the next bar in which the market is open.
+
+| Instruction | While flat | While a position is open |
+|---|---|---|
+| `enter` with one market order | Fills at the next open | On the other side: reverses at the next open. On the same side: ignored |
+| `enter` with stop or limit orders | Rest at their prices for `validBars` open bars (1 when left out); one filling cancels the rest | Ignored |
+| `exit` | Ignored | Closes at the next open |
+| `cancel` | Drops the resting entries | Nothing to drop |
+
+An entry can carry a stop and a target, each as a price or as a distance from the entry's fill
+price, and a size (1 when left out). They are fixed once set.
+
+## The path through a bar
+
+A bar gives its open, high, low and close, but not which extreme came first. The price is taken
+to run from the open to one extreme, then to the other, then to the close, and the bar is walked
+both ways, high first and low first.
+
+- **At the open**, market orders fill at the open. Any order the open is already past, a gap,
+  fills at the open too: a stop fills at the open, which is worse than its level; a limit or a
+  target fills at the open, which is better than its level.
+- **Along the path**, an order fills at its own price when the path reaches it. An entry's stop
+  and target come alive as soon as it fills, so they can fill later in the same bar.
+- One position is held at a time, so a bar holds at most one entry and one exit (two at the
+  open when a market order reverses).
+
+When both walks give the same fills, the order of the extremes did not matter (only one side
+was in reach) and the bar is decided by its path. When they differ, the bar is **ambiguous** and
+is decided, in order, by:
+
+1. **Finer bars.** When the profile allows it and the run is given shorter bars of the same
+   instrument that reach the bar's own high and low (M1 under H1, say), the bar's period is
+   replayed through them with the same live orders. A finer bar that is itself ambiguous is
+   decided by the rule; finer bars are not refined again.
+2. **The profile's rule:**
+   - `pessimistic` (the default) takes the walk that leaves the account lower at the bar's
+     close, counting the fills, their costs and any open position valued at the close;
+   - `optimistic` takes the higher;
+   - `shortest` takes the shorter walk, which is high first when the bar closes below its open
+     and low first when above; when the close equals the open, the extreme nearer the open
+     comes first;
+   - `random` draws from the run's seed and the bar's number, so a run repeats exactly.
+
+   `pessimistic` and `optimistic` fall back to `shortest` when both walks leave the account
+   the same.
+
+Every run counts its ambiguous bars, how many finer bars settled and how many the rule decided,
+and its ambiguous trades: those with a bar decided by the rule anywhere from the entry's bar to
+the exit's.
+
+**Limit.** A real path can visit an extreme more than once. Two walks per bar cannot see that;
+finer bars narrow it.
+
+## Prices and costs
+
+- **Price basis.** The profile says whether the data's prices are the `bid` or the `mid`. On bid
+  data a buy fills at the ask, the bid plus the spread, so a buy stop or buy limit (a long entry,
+  or a short's stop and target) is reached when the ask reaches it, one spread before the bid
+  does. On mid data half the spread goes on each side.
+- **Costs** are listed per instrument; the first row whose pattern matches the symbol applies.
+  Every figure is in the instrument's price units per unit of size, so results are in price
+  units too; turning them into money needs contract sizes, which come later.
+  - `spread`: the ask less the bid.
+  - `slippage`: lost on each market, stop and forced fill, and on the close at the end of the
+    data; not on limits or targets.
+  - `commission`: charged on each fill.
+  - `financing`: for each calendar day from one trading day to the next while a position is
+    held over a trading day's end, long and short separately; a negative figure is paid to the
+    position. An ordinary night is 1 day, a weekend 3, the 25 December holiday 2.
+
+## Sessions and forced exits
+
+- **Closed bars.** A bar the calendar says is shut for its whole period (a stray quote on a
+  holiday, or in gold's daily pause) fills nothing. Orders wait for the next bar the market is
+  open, and closed bars are counted. A bar that is open for part of its period fills on its
+  whole range.
+- **Forced exits.** `flat` is `never` (the default), `weekEnd` (before any day that does not
+  trade), `dayEnd` (at the last moment each trading day trades, which is 13:45 New York on
+  gold's 24 December) or `everyStop` (at every pause and early close as well).
+  `flatMinutesBefore` moves the exit that many minutes earlier. The position is closed at the
+  close of the last bar that opens before that point, as a market fill with costs. Resting
+  entries are cancelled there, and no entry fills between that point and the stop.
+- **End of data.** A position still open when the data ends is closed at the last close.
+
+## Profiles
+
+A profile is a JSON file in `profiles/`, checked against `schemas/profile.schema.json` by a
+hand-written check that names the path of each fault (`profile.costs[0].spread: must be a number
+at least 0`). The default:
+
+```json
+{
+  "id": "default",
+  "name": "Plain, before costs",
+  "prices": "bid",
+  "ambiguity": "pessimistic",
+  "finerBars": true,
+  "flat": "never",
+  "flatMinutesBefore": 0,
+  "costs": [{"symbols": ".*", "spread": 0, "slippage": 0, "commission": 0, "financing": {"long": 0, "short": 0}}]
+}
+```
+
+Every cost is 0, so results under it are before costs. A default spread would suit one
+instrument and be wrong for the next; copy the file and set the costs of what you test.
+
+## What a run returns
+
+- **Trades.** Side, size, the entry and exit fills, the stop and target, the bars held, the
+  gross result from the fill prices (after spread and slippage), the spread and slippage paid
+  (already inside the gross), commission, financing, the net result, and whether it is
+  ambiguous. Each fill gives its bar, its time, its price, why it happened (market, stop, limit,
+  target, forced, reverse or end of data), how it filled (at the open, past its level at the
+  open, at its level, or at the close) and what decided it (the path, finer bars or the rule).
+- **The path.** For every bar with a fill or a decided order, its waypoints in the order taken:
+  the open, the extremes and fills along the walk used, then the close. A bar where the order
+  did not matter follows the shorter walk; a bar settled by finer bars gives the finer bars'
+  waypoints and times.
+- **Counts.** Bars, closed bars, ambiguous bars (settled by finer bars, and decided by the
+  rule), trades and ambiguous trades.
+
+## The cases
+
+Each case is a test in `packages/research/test/sim.test.ts`, on hand-built H1 bars written in
+the calendar's own clock. Prices are open, high, low, close. Unless a case says otherwise the
+profile is the default (no costs, pessimistic, never flat), and an entry decided at one bar's
+close fills at the next bar's open.
+
+### One side reachable (FX, Monday 2 March 2026)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 11:00 100, 101, 99, 100.75; 12:00 100.75, 102.5, 100.5, 102.25 | Long at market, stop 98, target 102 | In at 100 at 11:00; out at the target, 102, at 12:00. Not ambiguous. Path: open, entry, low, high, close for each bar (both close above their opens) |
+| 12:00 100.75, 101.25, 97.5, 97.75; slippage 0.25 | The same | In at 100.25; out at the stop less slippage, 97.75. Gross −2.5, slippage paid 0.5 |
+| 11:00 100, 101, 99.75, 100.75 | Long stop at 100.5, stop 1 below the fill, target 2 above | In at 100.5 on the touch, stop 99.5 and target 102.5 untouched; closed at 100.75 when the data ends |
+
+### Both reachable (FX, Monday 2 March 2026)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 11:00 100, 102.5, 97.5, 100.5 | Long at market, stop 98, target 102 | Pessimistic: out at the stop, 98, decided by the rule; 1 ambiguous bar, 1 ambiguous trade; the path kept goes low first. Optimistic: out at the target. Shortest: the stop (the bar closes above its open); with the close at 99.5, the target. Random: the same answer for the same seed, both answers across seeds |
+| The same, with M1 bars 11:00 100, 102.5, 99.75, 102.25; 11:01 102.25, 102.25, 97.5, 99; 11:02 99, 100.75, 98.75, 100.5 | The same | Out at the target, 102, at 11:00, decided by finer bars; 1 ambiguous bar, 0 decided by the rule, the trade not ambiguous. With finer bars off in the profile, or with M1 bars that miss the bar's high, the rule decides |
+| 11:00 100, 102, 98.5, 101.5 | Long stop at 101, stop 99 | Pessimistic: in at 101 and out at 99 in the same bar. Optimistic: in at 101 and still open at the close |
+| 11:00 100, 102, 98, 100.5 | Long stop at 101 and short stop at 99 together | Pessimistic: short at 99 (1.5 down at the close, against 0.5 down for the long). Optimistic: long at 101 |
+
+### A gap through a stop (FX, slippage 0.25)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 12:00 opens at 97 | Long from 100.25, stop 98 | Out at the open less slippage, 96.75, worse than the stop |
+| 12:00 opens at 103 | Long, target 102 | Out at the open, 103, better than the target, no slippage |
+| 11:00 opens at 101.5 | Long stop at 101 | In at the open plus slippage, 101.75 |
+| 12:00 100, 100.5, 99.75, 100.25; spread 0.5, no slippage | Short at market (sold at 100), stop 101 | Out at 101: the ask reaches 101 when the bid's high is 100.5. Gross −1, spread paid 0.5. On mid data only 0.25 of the spread is on the ask side, the stop is not reached, and the short is open at the end |
+
+### An exit at the end of the session (FX, Monday 2 March 2026)
+
+Bars at 13:00, 14:00, 15:00 and 16:00 on Monday, then 17:00 and 18:00, which start Tuesday's
+trading day.
+
+| Profile | Orders | Expected |
+|---|---|---|
+| `dayEnd`, slippage 0.25 | Long at 14:00 | Out at the 16:00 bar's close less slippage, 100.75, timed 17:00 |
+| `dayEnd`, 60 minutes before | Long at 14:00 | Out at the 15:00 bar's close |
+| `dayEnd`, 60 minutes before | Long stop at 105, resting five bars from 14:00 | No trade: the entry is cancelled at 16:00, though the 16:00 and 17:00 bars reach 105. Under the default it fills at 16:00 |
+| `dayEnd` | Long decided at the 16:00 close | In at Tuesday's first open, 17:00 |
+| `never`, financing 0.125 long, 0.0625 short | Long held Monday to Tuesday; long and short held Friday 6 March to Monday 9 March | Financing 0.125 for the night; 0.375 long and 0.1875 short for the weekend |
+
+### A holiday (metals, 24 to 26 December 2025)
+
+Gold stops at 13:45 New York on 24 December. 25 December does not trade. The 26 December
+trading day opens at 18:00 on the 25th. Bars: 11:00, 12:00 and 13:00 on the 24th, a stray quote
+at 15:00 on the 24th (low 97), a stray quote at 10:00 on the 25th (low 96), then 18:00 (opening
+at 97.5) and 19:00 on the 25th.
+
+| Profile | Orders | Expected |
+|---|---|---|
+| `dayEnd` | Long at 12:00, stop 98 | Out at the 13:00 bar's close, 99, timed 14:00, because of the 13:45 early close |
+| `weekEnd` | The same | Out there too: the next day does not trade |
+| `never`, financing 0.125 long | The same | The stray quotes fill nothing. The stop fills at the 18:00 open on the 25th, 97.5, past its level. Financing 0.25 (two days). 2 closed bars |
+| `never` | Long decided at the 13:00 close on the 24th | In at the 18:00 open on the 25th, 97.5 |
+
+### The gold daily break (metals, Tuesday 3 March 2026)
+
+Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 18:00 (opening at
+97.75) and 19:00.
+
+| Profile | Orders | Expected |
+|---|---|---|
+| Default | Long decided at the 16:00 close | In at the 18:00 open, 97.75; 1 closed bar |
+| Default | Long at 16:00, stop 98 | The stop fills at the 18:00 open, 97.75, past its level |
+| `dayEnd` | Long at 16:00, stop 98 | Out at the 16:00 bar's close, 98.5, timed 17:00 |
+| Default, on the FX calendar | The same bars | No pause: the long decided at 16:00 fills at the 17:00 open, 98.5, and the stop at 98 fills on the 17:00 bar |
+
+## Checks
+
+- **The cases above**, each a test.
+- **Six planted faults**, each failing at least one case: always walking high first with no
+  ambiguity check; filling a gap at the level instead of the open; letting closed bars fill;
+  dropping the spread from buy-side triggers; ignoring finer bars; and a forced exit at the next
+  open instead of the bar's close.
+- **The profile.** The default loads. A test ties the check's required fields and allowed
+  values to the schema's. Each broken field gives a fault naming its path. The first matching
+  cost row wins.
+- **The sample data.** Gold's H1 bars from 3 August to 30 October 2026 (1,493 bars) are run with
+  random entries on about one bar in seven while flat, with a stop and target 0.4 of a bar's
+  range away, first alone and then with the M1 bars of the same period. Alone, 36 bars are
+  ambiguous and the rule decides all 36. With the M1 bars, 31 are settled by them and the rule
+  decides 5, each in a minute bar that reaches both the stop and the target (four of them at or
+  just after the Sunday open). Up to the first ambiguous trade the two runs match trade for
+  trade, and a second run gives an identical result. Each run takes a few milliseconds.

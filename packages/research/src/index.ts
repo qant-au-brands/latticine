@@ -17,3 +17,5 @@ export * from './expr/evaluate.ts';
 export * from './expr/parse.ts';
 export * from './season/grid.ts';
 export * from './sim/profile.ts';
+export * from './sim/path.ts';
+export * from './sim/simulate.ts';

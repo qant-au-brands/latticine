@@ -27,7 +27,7 @@ function tradingDayOfMonth(calendar: Calendar, ymd: number): number {
  * The instants (UTC ms) in one trading day where trading stops: each start of a pause or an
  * early close, and the end of the day.
  */
-function stopsInDay(calendar: Calendar, dayEndMs: number): number[] {
+export function stopsInDay(calendar: Calendar, dayEndMs: number): number[] {
   const stops: number[] = [];
   let open = calendar.isOpen(dayEndMs - 25 * 60 * MINUTE_MS);
   for (let m = dayEndMs - 25 * 60 * MINUTE_MS + MINUTE_MS; m < dayEndMs; m += MINUTE_MS) {

@@ -9,8 +9,8 @@ broker, supply market data or recommend what to trade.
 
 ## What works today
 
-It runs on your own machine. Today it has a chart workbench and two analyses, the event study
-and the seasonality grid:
+It runs on your own machine. Today it has a chart workbench, two analyses (the event study and
+the seasonality grid) and the trade simulator that later analyses will run rules through:
 
 - Pick a bar file, a trading calendar and a timeframe, and open it as a chart. Each chart and
   study has its own tab, closed on its own, and the open tabs come back when you reload.
@@ -48,6 +48,13 @@ and the seasonality grid:
   some cells look unusual by chance, so every figure is judged by simulation and corrected for
   the number of figures (family-wise by max-T, or the false discovery rate), and a figure that
   does not pass is drawn pale. See [docs/seasonality.md](docs/seasonality.md).
+- A trade simulator, one position at a time (in the research engine; it has no tab yet). Fills
+  follow a path through each bar rather than a fixed open, high, low, close: each bar is walked
+  high first and low first, and where the two give different fills the bar is settled from
+  finer bars when given, or else by a declared rule (against the account by default), and
+  counted. Each trade keeps the path it took. Costs, forced exits at session edges and the rule
+  come from a profile written as data (`profiles/`); the plain default has no costs. See
+  [docs/simulator.md](docs/simulator.md), which sets out every hand-built case.
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
@@ -131,12 +138,13 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
-| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), and the signal types (rules not yet evaluated) |
+| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), the trade simulator (`src/sim/`), and the signal types (rules not yet evaluated) |
 | `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list, expression series, event studies and seasonality grids |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
-| `docs` | The expression language, the indicators and the planned signals, the event study and the seasonality grid |
-| `schemas` | JSON Schema for the indicator descriptor files |
+| `profiles` | Execution profiles for the simulator as JSON: price basis, the rule for ambiguous bars, forced exits and costs |
+| `docs` | The expression language, the indicators and the planned signals, the event study, the seasonality grid and the simulator |
+| `schemas` | JSON Schema for the indicator descriptor files and the execution profiles |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
 | `vendor` | Third-party libraries kept in the repo unchanged (see below) |
