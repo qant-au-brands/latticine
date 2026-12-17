@@ -98,10 +98,10 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
   }
   switch (url.pathname) {
     case '/api/settings': {
-      if (req.method === 'GET') return sendJson(res, 200, {settings: markets.settings(), home, data: dataDirs});
+      if (req.method === 'GET') return sendJson(res, 200, {settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d))});
       if (req.method !== 'PUT') return sendJson(res, 405, {error: 'GET or PUT only'});
       const faults = await markets.putSettings(await readBody(req));
-      return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, {settings: markets.settings(), home, data: dataDirs});
+      return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, {settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d))});
     }
     case '/api/indicators':
       return sendJson(res, 200, indicatorList());

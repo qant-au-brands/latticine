@@ -6,6 +6,8 @@ import {EventWindow} from './EventWindow.tsx';
 import {type Doc, loadDocs, type NewDoc, newUid, saveDocs} from './model.ts';
 import {NewChartDialog} from './NewChartDialog.tsx';
 import {SeasonWindow} from './SeasonWindow.tsx';
+import {SettingsDialog} from './SettingsDialog.tsx';
+import {applyTheme} from './theme.ts';
 
 export function App() {
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
@@ -13,7 +15,11 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [{docs, active}, setState] = useState(loadDocs);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [generation, setGeneration] = useState(0);
 
+  // The files and exchanges, again whenever an exchange or instrument is saved, since a file's
+  // default exchange can change with them.
   useEffect(() => {
     Promise.all([api.datasets(), api.calendars()])
       .then(([d, c]) => {
@@ -21,6 +27,13 @@ export function App() {
         setCalendars(c);
       })
       .catch(e => setError(String(e.message ?? e)));
+  }, [generation]);
+
+  useEffect(() => {
+    api.settings().then(
+      s => applyTheme(s.settings.theme),
+      () => undefined,
+    );
   }, []);
 
   useEffect(() => saveDocs(docs, active), [docs, active]);
@@ -54,9 +67,12 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <span className="brand">Latticine</span>
-        <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
-          New
-        </button>
+        <div className="topbar-actions">
+          <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
+            New
+          </button>
+          <button onClick={() => setSettingsOpen(true)}>Settings</button>
+        </div>
       </header>
 
       {docs.length > 0 && (
@@ -115,6 +131,7 @@ export function App() {
       </main>
 
       {dialogOpen && <NewChartDialog datasets={datasets} calendars={calendars} onOpen={open} onCancel={() => setDialogOpen(false)} />}
+      {settingsOpen && <SettingsDialog datasets={datasets} onChanged={() => setGeneration(g => g + 1)} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

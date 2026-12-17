@@ -3,6 +3,10 @@ import {createRoot} from 'react-dom/client';
 import 'uplot/dist/uPlot.min.css';
 import './styles.css';
 import {App} from './App.tsx';
+import {applyTheme, rememberedTheme} from './theme.ts';
+
+// The theme this browser last used, until the settings arrive.
+applyTheme(rememberedTheme() ?? 'system');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

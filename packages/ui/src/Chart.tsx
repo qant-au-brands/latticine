@@ -4,6 +4,7 @@ import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, SeriesOutput} from './api.ts';
 import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, sessionLinesPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
+import {useThemeVersion} from './theme.ts';
 
 export interface PlottedIndicator {
   uid: string;
@@ -48,6 +49,7 @@ export function Chart({data, calendar, indicators}: Props) {
   const n = bars.t.length;
   const decimals = useMemo(() => priceDecimals(bars.c), [bars]);
   const timezone = calendar?.timezone ?? 'UTC';
+  const themeVersion = useThemeVersion();
 
   const label = useMemo(() => {
     const time = new Intl.DateTimeFormat('en-GB', {timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
@@ -199,7 +201,7 @@ export function Chart({data, calendar, indicators}: Props) {
       plots.forEach(u => u.destroy());
       panes.forEach(p => p.remove());
     };
-  }, [data, bars, indicators, n, decimals, timezone]);
+  }, [data, bars, indicators, n, decimals, timezone, themeVersion]);
 
   const i = cursor ?? n - 1;
   const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));

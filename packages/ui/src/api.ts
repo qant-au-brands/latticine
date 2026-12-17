@@ -1,4 +1,5 @@
-import type {CalendarSpec, ImportReport, SessionBars, Timeframe} from '@latticine/core';
+import type {CalendarSpec, ExchangeSpec, ImportReport, InstrumentSpec, SessionBars, Timeframe} from '@latticine/core';
+import type {Theme} from './theme.ts';
 
 export interface DatasetInfo {
   id: string;
@@ -175,9 +176,34 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly at?: number,
+    /** Each fault in a saved entry, naming its field. */
+    readonly faults: string[] = [],
   ) {
     super(message);
   }
+}
+
+/** Where an exchange or instrument comes from: shipped, a changed copy of a shipped one, or your own. */
+export type Source = 'shipped' | 'changed' | 'user';
+
+export interface Entry<T> {
+  spec: T;
+  source: Source;
+}
+
+export interface SettingsInfo {
+  settings: {theme: Theme};
+  /** The folder your settings and your own exchanges and instruments are kept in. */
+  home: string;
+  /** The folders data files are read from. */
+  data: string[];
+}
+
+async function send<T>(method: 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {method, headers: {'content-type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const json = await res.json();
+  if (!res.ok) throw new ApiError(json?.error ?? `${res.status} ${res.statusText}`, undefined, Array.isArray(json?.faults) ? json.faults : []);
+  return json as T;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -199,6 +225,14 @@ async function get<T>(path: string): Promise<T> {
 export const api = {
   datasets: () => get<DatasetInfo[]>('/api/datasets'),
   calendars: () => get<{spec: CalendarSpec}[]>('/api/exchanges').then(list => list.map(e => e.spec)),
+  exchanges: () => get<Entry<ExchangeSpec>[]>('/api/exchanges'),
+  putExchange: (spec: ExchangeSpec) => send<Entry<ExchangeSpec>[]>('PUT', `/api/exchanges/${encodeURIComponent(spec.id)}`, spec),
+  resetExchange: (id: string) => send<Entry<ExchangeSpec>[]>('DELETE', `/api/exchanges/${encodeURIComponent(id)}`),
+  instruments: () => get<Entry<InstrumentSpec>[]>('/api/instruments'),
+  putInstrument: (spec: InstrumentSpec) => send<Entry<InstrumentSpec>[]>('PUT', `/api/instruments/${encodeURIComponent(spec.symbol)}`, spec),
+  resetInstrument: (symbol: string) => send<Entry<InstrumentSpec>[]>('DELETE', `/api/instruments/${encodeURIComponent(symbol)}`),
+  settings: () => get<SettingsInfo>('/api/settings'),
+  putSettings: (settings: Partial<SettingsInfo['settings']>) => send<SettingsInfo>('PUT', '/api/settings', settings),
   indicators: () => (indicators ??= get<IndicatorInfo[]>('/api/indicators')),
   series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[], range: {from?: number; to?: number} = {}) =>
     post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items, ...range}),

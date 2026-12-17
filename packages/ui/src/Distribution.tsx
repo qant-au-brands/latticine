@@ -2,6 +2,7 @@ import {useEffect, useRef} from 'react';
 import uPlot from 'uplot';
 import type {EventInstrument} from './api.ts';
 import {cssVar} from './model.ts';
+import {useThemeVersion} from './theme.ts';
 
 interface Props {
   histogram: EventInstrument['histograms'][number];
@@ -19,6 +20,7 @@ function shares(counts: number[]): number[] {
 /** Forward returns at one horizon: after events against every bar (the random filter), as shares. */
 export function Distribution({histogram}: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const themeVersion = useThemeVersion();
 
   useEffect(() => {
     const root = host.current;
@@ -53,7 +55,7 @@ export function Distribution({histogram}: Props) {
       observer.disconnect();
       plot.destroy();
     };
-  }, [histogram]);
+  }, [histogram, themeVersion]);
 
   return (
     <figure className="distribution">
