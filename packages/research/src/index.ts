@@ -16,3 +16,4 @@ export * from './signal/signal.ts';
 export * from './expr/evaluate.ts';
 export * from './expr/parse.ts';
 export * from './season/grid.ts';
+export * from './sim/profile.ts';

@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/profile.schema.json",
+  "id": "default",
+  "name": "Plain, before costs",
+  "description": "Fills from bid prices with no spread, slippage, commission or financing, so every result under it is before costs. A bar where a stop and a target could both have filled is decided from finer bars when the run has them, and otherwise against the account. No forced exits. Copy it and set the costs of the instruments you test.",
+  "prices": "bid",
+  "ambiguity": "pessimistic",
+  "finerBars": true,
+  "flat": "never",
+  "flatMinutesBefore": 0,
+  "costs": [
+    {"symbols": ".*", "spread": 0, "slippage": 0, "commission": 0, "financing": {"long": 0, "short": 0}}
+  ]
+}

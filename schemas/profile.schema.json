@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Latticine execution profile",
+  "description": "How the trade simulator fills orders: the basis of the data's prices, the rule for bars where the order of the high and low matters, forced exits at session edges, and costs per instrument. One file per profile in profiles/, named after its id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "prices", "ambiguity", "finerBars", "flat", "flatMinutesBefore", "costs"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {
+      "description": "Lower case words joined by hyphens.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "prices": {
+      "description": "What the data's prices are. On 'bid' data a buy fills at the bid plus the spread; on 'mid' data half the spread goes on each side.",
+      "enum": ["bid", "mid"]
+    },
+    "ambiguity": {
+      "description": "How a bar is decided when filling high first and low first give different fills, and finer bars cannot settle it.",
+      "enum": ["pessimistic", "optimistic", "shortest", "random"]
+    },
+    "finerBars": {
+      "description": "Whether such a bar is replayed through finer bars when the run is given them.",
+      "type": "boolean"
+    },
+    "flat": {
+      "description": "Where an open position is closed by force: never; before a day that does not trade; at the end of each trading day; or at every pause and early close as well.",
+      "enum": ["never", "weekEnd", "dayEnd", "everyStop"]
+    },
+    "flatMinutesBefore": {
+      "description": "How many minutes before that point the position is closed. No entry fills between then and the point.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1440
+    },
+    "costs": {
+      "description": "Costs per instrument; the first row whose pattern matches the symbol applies.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/costs"}
+    }
+  },
+  "$defs": {
+    "costs": {
+      "description": "Every figure is in the instrument's price units per unit of size.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbols", "spread", "slippage", "commission", "financing"],
+      "properties": {
+        "symbols": {"description": "A regular expression matched against the symbol, ignoring case.", "type": "string", "minLength": 1},
+        "spread": {"description": "The ask less the bid.", "type": "number", "minimum": 0},
+        "slippage": {"description": "Lost on each market, stop and forced fill; not on limits or targets.", "type": "number", "minimum": 0},
+        "commission": {"description": "Charged on each fill, entry and exit.", "type": "number", "minimum": 0},
+        "financing": {
+          "description": "Charged for each calendar day from one trading day to the next while a position is held over a trading day's end. A negative figure is paid to the position.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["long", "short"],
+          "properties": {
+            "long": {"type": "number"},
+            "short": {"type": "number"}
+          }
+        }
+      }
+    }
+  }
+}
