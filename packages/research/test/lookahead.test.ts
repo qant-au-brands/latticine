@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {type Timeframe, TIMEFRAME_MINUTES} from '@latticine/core';
+import {type Timeframe, TIMEFRAME_SECONDS} from '@latticine/core';
 import {buildFrame, checkLookAhead, type FrameSpec, type IndicatorRef, type Source} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
@@ -28,7 +28,7 @@ function spec(timeframe: Timeframe, other: Source): FrameSpec {
   return {
     timeframe,
     indicators: INDICATORS,
-    higher: LONGER.filter(tf => TIMEFRAME_MINUTES[tf] > TIMEFRAME_MINUTES[timeframe]).map(tf => ({timeframe: tf, indicators: [{id: 'sma'}, {id: 'rsi'}]})),
+    higher: LONGER.filter(tf => TIMEFRAME_SECONDS[tf] > TIMEFRAME_SECONDS[timeframe]).map(tf => ({timeframe: tf, indicators: [{id: 'sma'}, {id: 'rsi'}]})),
     references: [{source: other, indicators: [{id: 'sma'}]}],
   };
 }

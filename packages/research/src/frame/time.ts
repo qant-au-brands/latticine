@@ -1,4 +1,4 @@
-import {type Calendar, MINUTE_MS, type SessionBars, type Timeframe, TIMEFRAME_MINUTES} from '@latticine/core';
+import {type Calendar, type SessionBars, type Timeframe, TIMEFRAME_SECONDS} from '@latticine/core';
 
 /**
  * The instant (UTC seconds) a bar of `timeframe` that opens at `open` (UTC seconds) closes:
@@ -8,7 +8,7 @@ import {type Calendar, MINUTE_MS, type SessionBars, type Timeframe, TIMEFRAME_MI
  * later, never earlier.
  */
 export function barClose(calendar: Calendar, open: number, timeframe: Timeframe): number {
-  const span = TIMEFRAME_MINUTES[timeframe] * MINUTE_MS;
+  const span = TIMEFRAME_SECONDS[timeframe] * 1000;
   const openMs = open * 1000;
   const shifted = calendar.local(openMs) + calendar.shiftMs;
   const end = (Math.floor(shifted / span) + 1) * span;

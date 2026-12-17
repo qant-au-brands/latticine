@@ -1,4 +1,4 @@
-import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, TIMEFRAMES, atLeast} from '@latticine/core';
+import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES, atLeast} from '@latticine/core';
 import {type BarInput, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
@@ -445,7 +445,7 @@ class Evaluator {
     const {frame, source} = this.#ctx;
     this.readsOwnPrices = true;
     if (tf === frame.timeframe) return {label: tf, bars: frame.bars, index: null};
-    if (TIMEFRAME_MINUTES[tf] < TIMEFRAME_MINUTES[frame.timeframe]) {
+    if (TIMEFRAME_SECONDS[tf] < TIMEFRAME_SECONDS[frame.timeframe]) {
       throw new ExprError(`${tf} is shorter than the chart's ${frame.timeframe}; only longer timeframes can be lined up on it`, at);
     }
     return this.#scope(tf, () => {
@@ -461,13 +461,13 @@ class Evaluator {
       const tf = this.#ctx.frame.timeframe;
       if (!atLeast(tf, other.timeframe)) throw new ExprError(`${symbol}'s file holds ${other.timeframe} bars, so it cannot be lined up at ${tf}`, 0);
       const bars = resample(other.bars, other.calendar, tf, other.timeframe).bars;
-      return {label: symbol, bars, index: this.#lineUp(bars, other.calendar, tf, TIMEFRAME_MINUTES[tf] * 60)};
+      return {label: symbol, bars, index: this.#lineUp(bars, other.calendar, tf, TIMEFRAME_SECONDS[tf])};
     });
   }
 
   #lineUp(bars: SessionBars, calendar: Calendar, tf: Timeframe, maxAgeSec: number): Int32Array {
     const {frame} = this.#ctx;
-    return asOf(frame.close, TIMEFRAME_MINUTES[frame.timeframe] * 60, barCloses(bars, calendar, tf), maxAgeSec, tf).index;
+    return asOf(frame.close, TIMEFRAME_SECONDS[frame.timeframe], barCloses(bars, calendar, tf), maxAgeSec, tf).index;
   }
 
   #scope(key: string, make: () => BarsScope): BarsScope {

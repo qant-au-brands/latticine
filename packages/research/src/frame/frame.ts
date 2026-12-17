@@ -1,4 +1,4 @@
-import {type Bars, type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, atLeast} from '@latticine/core';
+import {type Bars, type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, atLeast} from '@latticine/core';
 import {computeIndicator, defaultParams, findIndicator} from '@latticine/ta';
 import {type SessionFeature, SESSION_FEATURES, sessionColumns} from './session.ts';
 import {barCloses} from './time.ts';
@@ -183,11 +183,11 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     for (const key of wanted) add({name: key, kind: 'session', source: SESSION_FEATURES[key], values: session.get(key)!});
   }
 
-  const frameSpan = TIMEFRAME_MINUTES[spec.timeframe] * 60;
+  const frameSpan = TIMEFRAME_SECONDS[spec.timeframe];
   const joins: JoinReport[] = [];
 
   for (const higher of spec.higher ?? []) {
-    if (TIMEFRAME_MINUTES[higher.timeframe] <= TIMEFRAME_MINUTES[spec.timeframe]) {
+    if (TIMEFRAME_SECONDS[higher.timeframe] <= TIMEFRAME_SECONDS[spec.timeframe]) {
       throw new Error(`${higher.timeframe} is not longer than the frame's ${spec.timeframe}`);
     }
     const hb = resample(source.bars, source.calendar, higher.timeframe, source.timeframe).bars;
@@ -206,7 +206,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     const rs = ref.source;
     if (!atLeast(tf, rs.timeframe)) throw new Error(`${rs.symbol} holds ${rs.timeframe} bars, so it cannot be built at ${tf}`);
     const rb = resample(rs.bars, rs.calendar, tf, rs.timeframe).bars;
-    const maxAge = (ref.maxAgeMinutes ?? TIMEFRAME_MINUTES[tf]) * 60;
+    const maxAge = ref.maxAgeMinutes !== undefined ? ref.maxAgeMinutes * 60 : TIMEFRAME_SECONDS[tf];
     const {index, report} = asOf(close, frameSpan, barCloses(rb, rs.calendar, tf), maxAge, rs.symbol);
     joins.push(report);
     const from = `${rs.symbol} ${tf} on its own calendar (${rs.calendar.id}), as of its last closed bar`;

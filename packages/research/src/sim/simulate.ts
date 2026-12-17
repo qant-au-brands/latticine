@@ -7,7 +7,7 @@
  * for bars where the order of the high and low matters, forced exits and costs.
  */
 
-import {type Bars, type Calendar, DAY_MS, MINUTE_MS, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, toYmd, ymdToMs} from '@latticine/core';
+import {type Bars, type Calendar, DAY_MS, MINUTE_MS, type SessionBars, shutThroughout, type Timeframe, TIMEFRAME_SECONDS, toYmd, ymdToMs} from '@latticine/core';
 import {stopsInDay} from '../frame/session.ts';
 import {barClose, barCloses} from '../frame/time.ts';
 import {Rng} from '../stats/rng.ts';
@@ -138,12 +138,6 @@ export interface SimOptions {
   seed?: number;
 }
 
-/** True when the calendar is shut for every minute of a bar. */
-function shutThroughout(calendar: Calendar, t: number, minutes: number): boolean {
-  for (let m = 0; m < minutes; m++) if (calendar.isOpen(t * 1000 + m * MINUTE_MS)) return false;
-  return true;
-}
-
 /** The first index whose value is at least `x`. */
 function lowerBound(values: number[], x: number): number {
   let lo = 0;
@@ -194,17 +188,17 @@ export function simulate(options: SimOptions): SimResult {
   const seed = options.seed ?? 1;
   const n = bars.t.length;
   const closes = barCloses(bars, calendar, timeframe);
-  const minutes = TIMEFRAME_MINUTES[timeframe];
-  const open = bars.t.map(t => !shutThroughout(calendar, t, minutes));
+  const seconds = TIMEFRAME_SECONDS[timeframe];
+  const open = bars.t.map(t => !shutThroughout(calendar, t * 1000, seconds));
   const nextOpen = new Int32Array(n).fill(-1);
   for (let i = n - 2; i >= 0; i--) nextOpen[i] = open[i + 1] ? i + 1 : nextOpen[i + 1]!;
 
   const finer = profile.finerBars ? options.finer : undefined;
-  const finerMinutes = finer ? TIMEFRAME_MINUTES[finer.timeframe] : 0;
+  const finerSeconds = finer ? TIMEFRAME_SECONDS[finer.timeframe] : 0;
   const finerOpen = new Map<number, boolean>();
   const isFinerOpen = (j: number) => {
     let v = finerOpen.get(j);
-    if (v === undefined) finerOpen.set(j, (v = !shutThroughout(calendar, finer!.bars.t[j]!, finerMinutes)));
+    if (v === undefined) finerOpen.set(j, (v = !shutThroughout(calendar, finer!.bars.t[j]! * 1000, finerSeconds)));
     return v;
   };
 

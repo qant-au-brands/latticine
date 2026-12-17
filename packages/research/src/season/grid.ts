@@ -1,4 +1,4 @@
-import {atLeast, type Calendar, DAY_MS, MINUTE_MS, parseClock, resample, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, WEEKDAYS, ymdToMs} from '@latticine/core';
+import {atLeast, type Calendar, DAY_MS, MINUTE_MS, parseClock, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, WEEKDAYS, ymdToMs} from '@latticine/core';
 import type {Source} from '../frame/frame.ts';
 import {benjaminiHochberg, maxTAdjusted} from '../stats/multiple.ts';
 import {sortedQuantile} from '../stats/numerics.ts';
@@ -115,8 +115,8 @@ const weekdayOf = (ymd: number) => new Date(ymdToMs(ymd)).getUTCDay();
  * zone, so it follows daylight saving.
  */
 export function seasonLayout(bars: SessionBars, calendar: Calendar, timeframe: Timeframe): Layout {
-  const spanMinutes = TIMEFRAME_MINUTES[timeframe];
-  if ((24 * 60) % spanMinutes !== 0) throw new Error(`${timeframe} bars do not divide a day`);
+  const spanMinutes = TIMEFRAME_SECONDS[timeframe] / 60;
+  if (!Number.isInteger(spanMinutes) || (24 * 60) % spanMinutes !== 0) throw new Error(`${timeframe} bars do not divide a day`);
   const span = spanMinutes * MINUTE_MS;
   const start = parseClock(calendar.spec.dayStart) % (24 * 60);
   const breaks = (calendar.spec.breaks ?? []).map(b => ({from: parseClock(b.from) % (24 * 60), to: parseClock(b.to) % (24 * 60)}));

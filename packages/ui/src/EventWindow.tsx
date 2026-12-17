@@ -1,5 +1,5 @@
 import {type FormEvent, useEffect, useMemo, useRef, useState} from 'react';
-import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, ApiError, type BarsResponse, type DatasetInfo, type EventRow, type EventStudyResult} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
 import {Distribution} from './Distribution.tsx';
@@ -79,7 +79,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
         <strong className="symbol">Event study</strong>
         <span className="muted">{symbols.join(', ')}</span>
         <div className="segmented" role="group" aria-label="Timeframe">
-          {TIMEFRAMES.map(tf => (
+          {TIMEFRAMES.filter(tf => TIMEFRAME_SECONDS[tf] >= 60 || allowed.includes(tf)).map(tf => (
             <button
               key={tf}
               className={tf === doc.timeframe ? 'on' : ''}

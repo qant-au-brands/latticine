@@ -1,9 +1,9 @@
-import {type Bars, TIMEFRAME_MINUTES} from '@latticine/core';
+import {type Bars, TIMEFRAME_SECONDS} from '@latticine/core';
 import {buildFrame, type Frame, type FrameSpec, type Source} from './frame.ts';
 
 /** The source as it stood at `cut` (UTC seconds): only the bars that had closed by then. */
 export function sourceAt(source: Source, cut: number): Source {
-  const span = TIMEFRAME_MINUTES[source.timeframe] * 60;
+  const span = TIMEFRAME_SECONDS[source.timeframe];
   let n = 0;
   while (n < source.bars.t.length && source.bars.t[n]! + span <= cut) n++;
   const b = source.bars;

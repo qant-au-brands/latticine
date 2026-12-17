@@ -1,5 +1,5 @@
 import {type KeyboardEvent, useEffect, useMemo, useState} from 'react';
-import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_MINUTES, TIMEFRAMES} from '@latticine/core';
+import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type SeriesItem} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
@@ -106,7 +106,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
   };
 
   const suggestions = useMemo(() => {
-    const longer = TIMEFRAMES.filter(tf => TIMEFRAME_MINUTES[tf] > TIMEFRAME_MINUTES[doc.timeframe]);
+    const longer = TIMEFRAMES.filter(tf => TIMEFRAME_SECONDS[tf] > TIMEFRAME_SECONDS[doc.timeframe]);
     const symbols = [...new Set(datasets.map(d => d.symbol))].filter(s => s !== dataset?.symbol);
     const others = doc.indicators.map(i => itemExpr(i, catalogue.find(d => d.id === i.id))).filter(Boolean);
     return [...new Set([...PRICE_INPUTS, ...longer, ...symbols, ...symbols.map(s => `${s}.close`), ...others])];
@@ -134,7 +134,8 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         <strong className="symbol">{dataset?.symbol ?? doc.dataset}</strong>
 
         <div className="segmented" role="group" aria-label="Timeframe">
-          {TIMEFRAMES.map(tf => (
+          {/* Timeframes under a minute show only for files that hold them. */}
+          {TIMEFRAMES.filter(tf => TIMEFRAME_SECONDS[tf] >= 60 || (dataset !== undefined && atLeast(tf, dataset.baseTimeframe))).map(tf => (
             <button
               key={tf}
               className={tf === doc.timeframe ? 'on' : ''}

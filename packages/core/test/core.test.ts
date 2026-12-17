@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {Calendar, type CalendarSpec, defaultCalendarFor, parseBarsCsv, resample, tzOffsetMs} from '../src/index.ts';
+import {Calendar, type CalendarSpec, defaultCalendarFor, inferTimeframe, parseBarsCsv, resample, shutThroughout, tzOffsetMs} from '../src/index.ts';
 
 const repo = new URL('../../../', import.meta.url);
 const spec = (id: string) => JSON.parse(readFileSync(new URL(`calendars/${id}.json`, repo), 'utf8')) as CalendarSpec;
@@ -131,5 +131,45 @@ describe('resampling', () => {
   it('gives UTC daily bars on Sundays where the 17:00 calendar has none', () => {
     const {bars} = resample(audusd, utc, 'D1');
     expect(bars.d).toContain(20260301);
+  });
+});
+
+describe('one-second bars', () => {
+  // 90 one-second bars from Tuesday 3 March 2026 16:59:15 New York (21:59:15 UTC), stepping up
+  // by 0.01 a second, so each bar's prices say which second it is.
+  const rows = ['<TICKER>,<DTYYYYMMDD>,<TIME>,<OPEN>,<HIGH>,<LOW>,<CLOSE>,<VOL>'];
+  for (let s = 0; s < 90; s++) {
+    const when = new Date(Date.UTC(2026, 2, 3, 21, 59, 15 + s));
+    const time = when.toISOString().slice(11, 19).replaceAll(':', '');
+    const p = (2900 + s / 100).toFixed(2);
+    rows.push(['XAUUSD', '20260303', time, p, p, p, p, '1'].join(','));
+  }
+  const {bars} = parseBarsCsv(rows.join('\n'));
+
+  it('are read to the second and recognised as S1', () => {
+    expect(bars.t).toHaveLength(90);
+    expect(bars.t[1]! - bars.t[0]!).toBe(1);
+    expect(inferTimeframe(bars.t)).toBe('S1');
+    expect(inferTimeframe(bars.t.filter((_, i) => i % 5 === 0))).toBe('S5');
+  });
+
+  it('build 15-second and one-minute bars counted from the trading day', () => {
+    const s15 = resample(bars, utc, 'S15', 'S1').bars;
+    expect(s15.t.map(t => t % 15)).toEqual(s15.t.map(() => 0));
+    expect(s15.o[0]).toBe(2900);
+    expect(s15.c[0]).toBe(2900.14);
+    const m1 = resample(bars, utc, 'M1', 'S1').bars;
+    // 16:59:15 to 16:59:59 New York, then 17:00:00 to 17:00:44.
+    expect(m1.t.map(t => new Date(t * 1000).toISOString().slice(11, 19))).toEqual(['21:59:00', '22:00:00']);
+    expect([m1.o[1], m1.h[1], m1.l[1], m1.c[1], m1.v[1]]).toEqual([2900.45, 2900.89, 2900.45, 2900.89, 45]);
+  });
+
+  it('inside gold\'s daily pause are counted outside the session', () => {
+    // The first 45 seconds fall before 17:00 New York; the other 45 fall in the pause.
+    expect(resample(bars, metals, 'M1', 'S1').outsideSession).toBe(45);
+    expect(shutThroughout(metals, at('2026-03-03T22:00:30Z'), 1)).toBe(true);
+    expect(shutThroughout(metals, at('2026-03-03T21:59:30Z'), 1)).toBe(false);
+    // A minute bar that opens in the last open minute is not shut throughout.
+    expect(shutThroughout(metals, at('2026-03-03T21:59:00Z'), 60)).toBe(false);
   });
 });

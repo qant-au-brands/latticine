@@ -1,4 +1,4 @@
-import {type Calendar, DAY_MS, MINUTE_MS, type SessionBars, type Timeframe, TIMEFRAME_MINUTES, ymdToMs} from '@latticine/core';
+import {type Calendar, DAY_MS, MINUTE_MS, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, ymdToMs} from '@latticine/core';
 import {barClose} from './time.ts';
 
 /**
@@ -43,7 +43,7 @@ export function sessionColumns(bars: SessionBars, calendar: Calendar, timeframe:
   const n = bars.t.length;
   const out = new Map<SessionFeature, Float64Array>();
   for (const key of Object.keys(SESSION_FEATURES) as SessionFeature[]) out.set(key, new Float64Array(n));
-  const span = TIMEFRAME_MINUTES[timeframe] * MINUTE_MS;
+  const span = TIMEFRAME_SECONDS[timeframe] * 1000;
   const tdom = new Map<number, number>();
   const stops = new Map<number, number[]>();
 

@@ -17,7 +17,7 @@ import {
 const repo = new URL('../../../', import.meta.url);
 const spec = (id: string) => JSON.parse(readFileSync(new URL(`calendars/${id}.json`, repo), 'utf8')) as CalendarSpec;
 
-const FILES: Record<string, Record<Timeframe, string>> = {
+const FILES: Record<string, Partial<Record<Timeframe, string>>> = {
   AUDUSD: {
     D1: 'AUDUSD-D1-2003-08-to-2026-10',
     H4: '',
@@ -54,7 +54,7 @@ function load(name: string) {
 
 /** The file's bars at its own timeframe, with trading days attached. */
 function own(symbol: string, tf: Timeframe): SessionBars {
-  return resample(load(FILES[symbol]![tf]).bars, CALENDARS[symbol]!, tf).bars;
+  return resample(load(FILES[symbol]![tf]!).bars, CALENDARS[symbol]!, tf).bars;
 }
 
 function within(bars: SessionBars, first: number, last: number): SessionBars {
@@ -86,7 +86,7 @@ describe.each(Object.keys(FILES))('derived sample bars for %s', symbol => {
 
   it.each(pairs)('%s resampled to %s matches the longer file over the days they share', (from, to) => {
     const source = own(symbol, from);
-    const built = resample(load(FILES[symbol]![from]).bars, CALENDARS[symbol]!, to).bars;
+    const built = resample(load(FILES[symbol]![from]!).bars, CALENDARS[symbol]!, to).bars;
     const expected = within(own(symbol, to), source.d[0]!, source.d[source.d.length - 1]!);
     expect(built.t.length).toBeGreaterThan(0);
     expect(built).toEqual(expected);
@@ -110,7 +110,7 @@ describe.each(Object.keys(FILES))('derived sample bars for %s', symbol => {
       XAUUSD: {H1: [0, 0], D1: [257, 0]},
     };
     for (const tf of ['H1', 'D1'] as const) {
-      const {bars} = load(FILES[symbol]![tf]);
+      const {bars} = load(FILES[symbol]![tf]!);
       const from = bars.t.findIndex(t => t >= Date.UTC(2025, 10, 1) / 1000);
       const year = {t: bars.t.slice(from), o: bars.o.slice(from), h: bars.h.slice(from), l: bars.l.slice(from), c: bars.c.slice(from), v: bars.v.slice(from)};
       const asLabelled = resample(year, CALENDARS[symbol]!, tf).outsideSession;
