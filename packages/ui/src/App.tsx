@@ -5,6 +5,7 @@ import {ChartWindow} from './ChartWindow.tsx';
 import {EventWindow} from './EventWindow.tsx';
 import {type Doc, loadDocs, type NewDoc, newUid, saveDocs} from './model.ts';
 import {NewChartDialog} from './NewChartDialog.tsx';
+import {SeasonWindow} from './SeasonWindow.tsx';
 
 export function App() {
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
@@ -43,7 +44,11 @@ export function App() {
   const current = docs.find(d => d.uid === active) ?? null;
   const symbolOf = (id: string) => datasets.find(d => d.id === id)?.symbol ?? id;
   const title = (doc: Doc) =>
-    doc.kind === 'chart' ? `${symbolOf(doc.dataset)} ${doc.timeframe}` : `Events: ${doc.condition.trim() || `${doc.datasets.map(symbolOf).join(', ')} ${doc.timeframe}`}`;
+    doc.kind === 'chart'
+      ? `${symbolOf(doc.dataset)} ${doc.timeframe}`
+      : doc.kind === 'season'
+        ? `Seasonality: ${symbolOf(doc.dataset)} ${doc.timeframe}`
+        : `Events: ${doc.condition.trim() || `${doc.datasets.map(symbolOf).join(', ')} ${doc.timeframe}`}`;
 
   return (
     <div className="app">
@@ -64,7 +69,7 @@ export function App() {
               className={`tab${doc.uid === active ? ' active' : ''}`}
               onClick={() => setState(s => ({...s, active: doc.uid}))}
               onAuxClick={e => e.button === 1 && close(doc.uid)}
-              title={doc.kind === 'chart' ? doc.dataset : `${title(doc)} on ${doc.datasets.join(', ')}`}
+              title={doc.kind === 'event' ? `${title(doc)} on ${doc.datasets.join(', ')}` : doc.dataset}
             >
               <span className="tab-title">{title(doc)}</span>
               <button
@@ -87,13 +92,15 @@ export function App() {
         {current ? (
           current.kind === 'chart' ? (
             <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+          ) : current.kind === 'season' ? (
+            <SeasonWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
           ) : (
             <EventWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
           )
         ) : (
           !error && (
             <div className="empty">
-              <p>Nothing open. Open a chart, or an event study over one or more files.</p>
+              <p>Nothing open. Open a chart, an event study over one or more files, or a seasonality grid.</p>
               <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
                 New
               </button>

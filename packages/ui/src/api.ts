@@ -107,6 +107,61 @@ export interface EventStudyResult {
   ms: number;
 }
 
+export type MeasureKey = 'return' | 'range' | 'volume';
+
+export interface SeasonRow {
+  minute: number;
+  label: string;
+  pause: boolean;
+}
+
+export interface SeasonColumn {
+  weekday: number;
+  label: string;
+}
+
+/** A cell, a row margin (that time on every weekday) or a column margin (that weekday at every time). */
+export interface SeasonFigure {
+  kind: 'cell' | 'row' | 'column';
+  row: number | null;
+  column: number | null;
+  n: number;
+  value: number | null;
+  difference: number | null;
+  band: [number, number] | null;
+  /** Null when the figure has too few bars to be tested. */
+  p: number | null;
+  bh: number | null;
+  fwer: number | null;
+}
+
+export interface SeasonMeasure {
+  key: MeasureKey;
+  label: string;
+  unit: string;
+  test: 'sign flips' | 'day blocks';
+  overall: number;
+  tested: number;
+  figures: SeasonFigure[];
+}
+
+export interface SeasonalityResult {
+  symbol: string;
+  calendar: {id: string; name: string; timezone: string; dayStart: string};
+  timeframe: Timeframe;
+  from: number;
+  to: number;
+  bars: number;
+  simulations: number;
+  seed: number;
+  minimumBars: number;
+  rows: SeasonRow[];
+  columns: SeasonColumn[];
+  measures: SeasonMeasure[];
+  notes: string[];
+  ms: number;
+}
+
 /** A failed request, with the character of the condition it failed at when there is one. */
 export class ApiError extends Error {
   constructor(
@@ -143,4 +198,6 @@ export const api = {
     get<BarsResponse>(`/api/bars?${new URLSearchParams({dataset, calendar, timeframe})}`),
   eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number}) =>
     post<EventStudyResult>('/api/event-study', request),
+  seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}) =>
+    post<SeasonalityResult>('/api/seasonality', request),
 };

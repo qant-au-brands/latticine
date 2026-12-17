@@ -9,8 +9,8 @@ broker, supply market data or recommend what to trade.
 
 ## What works today
 
-It runs on your own machine. Today it has a chart workbench and the first analysis, the event
-study:
+It runs on your own machine. Today it has a chart workbench and two analyses, the event study
+and the seasonality grid:
 
 - Pick a bar file, a trading calendar and a timeframe, and open it as a chart. Each chart and
   study has its own tab, closed on its own, and the open tabs come back when you reload.
@@ -42,6 +42,12 @@ study:
   Benjamini-Hochberg corrections, the distributions, and the events marked on the chart. A
   condition on the instrument's own prices, such as three up bars, is tested against series
   rebuilt from the instrument's own autocorrelation. See [docs/event-study.md](docs/event-study.md).
+- A seasonality grid: local time of day against weekday, in the calendar's own time zone so a
+  clock change does not move the rows, with each cell's mean return, range and volume as a
+  heatmap, plus a margin for every time and every weekday. Open one from **New**. In a big grid
+  some cells look unusual by chance, so every figure is judged by simulation and corrected for
+  the number of figures (family-wise by max-T, or the false discovery rate), and a figure that
+  does not pass is drawn pale. See [docs/seasonality.md](docs/seasonality.md).
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
@@ -83,7 +89,10 @@ worked example or reference output, named in its test:
   other, with the automatic block length of Politis and White.
 - Permutation p-values of (b + 1) / (m + 1), never zero, and the exact value of Phipson and Smyth;
   two-sided by equal tails, for simulated values that need not centre on zero.
-- Bonferroni and Benjamini-Hochberg corrections.
+- Bonferroni and Benjamini-Hochberg corrections. Single-step max-T (Westfall and Young) for a
+  family-wise rate over figures that share data has no published worked example to test
+  against; its tests check its properties instead (one figure gets its own permutation p, more
+  figures never give less).
 - Exact (Clopper-Pearson) confidence intervals for a proportion.
 - An autoregression fit (Yule-Walker by the Levinson-Durbin recursion, the order by AIC), checked
   against the directly solved equations, which the event study rebuilds series from.
@@ -122,11 +131,11 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 |---|---|
 | `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
-| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), and the signal types (rules not yet evaluated) |
-| `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list, expression series and event studies |
+| `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), and the signal types (rules not yet evaluated) |
+| `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list, expression series, event studies and seasonality grids |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `calendars` | Trading calendars as JSON |
-| `docs` | The expression language, the indicators and the planned signals, and the event study |
+| `docs` | The expression language, the indicators and the planned signals, the event study and the seasonality grid |
 | `schemas` | JSON Schema for the indicator descriptor files |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |

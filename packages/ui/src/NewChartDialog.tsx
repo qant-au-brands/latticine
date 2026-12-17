@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import type {DatasetInfo} from './api.ts';
-import type {NewDoc} from './model.ts';
+import {type NewDoc, SEASON_TIMEFRAMES} from './model.ts';
 
 interface Props {
   datasets: DatasetInfo[];
@@ -22,10 +22,12 @@ const defaultTimeframe = (infos: (DatasetInfo | undefined)[]): Timeframe => {
   return atLeast('H1', base) ? 'H1' : base;
 };
 
-/** A new tab: a chart of one file, or an event study over one or more. */
+type Kind = 'chart' | 'event' | 'season';
+
+/** A new tab: a chart of one file, an event study over one or more, or a seasonality grid of one. */
 export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [kind, setKind] = useState<'chart' | 'event'>('chart');
+  const [kind, setKind] = useState<Kind>('chart');
   const [dataset, setDataset] = useState(datasets[0]?.id ?? '');
   const [calendar, setCalendar] = useState(datasets[0]?.defaultCalendar ?? calendars[0]?.id ?? '');
   const [chosen, setChosen] = useState<string[]>(datasets[0] ? [datasets[0].id] : []);
@@ -56,13 +58,14 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
     if (!atLeast(timeframe, baseOf(infos))) setTimeframe(defaultTimeframe(infos));
   };
 
-  const base = kind === 'chart' ? (info(dataset)?.baseTimeframe ?? 'M1') : baseOf(chosen.map(info));
+  const base = kind === 'event' ? baseOf(chosen.map(info)) : (info(dataset)?.baseTimeframe ?? 'M1');
+  const offered = TIMEFRAMES.filter(tf => atLeast(tf, base) && (kind !== 'season' || SEASON_TIMEFRAMES.includes(tf)));
   const chosenCalendar = calendars.find(c => c.id === calendar);
-  const ready = kind === 'chart' ? Boolean(dataset && calendar) : chosen.length > 0;
+  const ready = (kind === 'event' ? chosen.length > 0 : Boolean(dataset && calendar)) && offered.includes(timeframe);
 
-  const switchKind = (next: 'chart' | 'event') => {
+  const switchKind = (next: Kind) => {
     setKind(next);
-    setTimeframe(defaultTimeframe(next === 'chart' ? [info(dataset)] : chosen.map(info)));
+    setTimeframe(defaultTimeframe(next === 'event' ? chosen.map(info) : [info(dataset)]));
   };
 
   return (
@@ -72,6 +75,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
         onSubmit={e => {
           e.preventDefault();
           if (kind === 'chart') onOpen({kind, dataset, calendar, timeframe, indicators: []});
+          else if (kind === 'season') onOpen({kind, dataset, calendar, timeframe, simulations: 9999, seed: 1});
           // In the order the files are listed, so the tab reads the same however they were picked.
           else onOpen({kind, datasets: datasets.map(d => d.id).filter(id => chosen.includes(id)), timeframe, condition: '', horizons: [1, 5, 20], simulations: 999, seed: 1});
         }}
@@ -85,9 +89,12 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
           <button type="button" role="radio" aria-checked={kind === 'event'} className={kind === 'event' ? 'on' : ''} onClick={() => switchKind('event')}>
             Event study
           </button>
+          <button type="button" role="radio" aria-checked={kind === 'season'} className={kind === 'season' ? 'on' : ''} onClick={() => switchKind('season')}>
+            Seasonality
+          </button>
         </div>
 
-        {kind === 'chart' ? (
+        {kind !== 'event' ? (
           <>
             <label>
               Data file
@@ -112,6 +119,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
               </select>
             </label>
             {chosenCalendar?.description && <p className="hint">{chosenCalendar.description}</p>}
+            {kind === 'season' && <p className="hint">The grid is drawn in this calendar&rsquo;s local time, by the weekday of its trading days.</p>}
           </>
         ) : (
           <fieldset className="file-list">
@@ -129,11 +137,12 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
         <label>
           Timeframe
           <select value={timeframe} onChange={e => setTimeframe(e.target.value as Timeframe)}>
-            {TIMEFRAMES.filter(tf => atLeast(tf, base)).map(tf => (
+            {offered.map(tf => (
               <option key={tf}>{tf}</option>
             ))}
           </select>
         </label>
+        {offered.length === 0 && <p className="hint">This file&rsquo;s bars are too long for a time-of-day grid, which takes M15 to H4.</p>}
 
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>

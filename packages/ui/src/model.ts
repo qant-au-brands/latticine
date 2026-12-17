@@ -37,11 +37,29 @@ export interface EventDoc {
   seed: number;
 }
 
-/** A tab: a chart or an event study. */
-export type Doc = ChartDoc | EventDoc;
+/** The timeframes a seasonality grid can be drawn at, as the server allows. */
+export const SEASON_TIMEFRAMES: readonly Timeframe[] = ['M15', 'M30', 'H1', 'H4'];
+
+/** One open seasonality grid: what to run it on and with what settings. Its results are not stored. */
+export interface SeasonDoc {
+  kind: 'season';
+  uid: string;
+  dataset: string;
+  /** The calendar whose local time and trading days the grid is drawn in. */
+  calendar: string;
+  timeframe: Timeframe;
+  /** First and last trading day, yyyymmdd; the whole file when missing. */
+  from?: number;
+  to?: number;
+  simulations: number;
+  seed: number;
+}
+
+/** A tab: a chart, an event study or a seasonality grid. */
+export type Doc = ChartDoc | EventDoc | SeasonDoc;
 
 /** A tab as the New dialog makes it, before it has an id. */
-export type NewDoc = Omit<ChartDoc, 'uid'> | Omit<EventDoc, 'uid'>;
+export type NewDoc = Omit<ChartDoc, 'uid'> | Omit<EventDoc, 'uid'> | Omit<SeasonDoc, 'uid'>;
 
 export const newUid = () => Math.random().toString(36).slice(2, 10);
 

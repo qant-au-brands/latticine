@@ -623,3 +623,140 @@ table.results .small-p {
   border-radius: 8px;
   overflow: hidden;
 }
+
+/* Seasonality windows. */
+:root {
+  --heat-below: #2166ac;
+  --heat-above: #c8651b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --heat-below: #5b9be0;
+    --heat-above: #e8913f;
+  }
+}
+
+.season-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 6px;
+}
+
+.season-summary {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.heatmap-wrap {
+  overflow-x: auto;
+}
+
+.heatmap {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: min(100%, 520px);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-row {
+  display: contents;
+}
+
+.column-label {
+  padding: 2px 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.row-label {
+  align-self: center;
+  padding-right: 8px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.heat {
+  width: 100%;
+  min-height: 22px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  text-align: center;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--heat-above) var(--mix, 0%), var(--panel));
+}
+
+.heat.below {
+  background: color-mix(in srgb, var(--heat-below) var(--mix, 0%), var(--panel));
+}
+
+.heat.pass {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.heat.untested {
+  font-style: italic;
+}
+
+.heat.empty,
+.heat.overall {
+  cursor: default;
+  background: var(--bg);
+}
+
+.heat.picked {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.heat-row.pause > * {
+  background-image: repeating-linear-gradient(135deg, var(--grid) 0 4px, transparent 4px 8px);
+}
+
+.heatmap .gap {
+  height: 4px;
+}
+
+.swatch.below {
+  background: var(--heat-below);
+}
+
+.swatch.above {
+  background: var(--heat-above);
+}
+
+.heat-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.season-detail {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.season-detail dl {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+}
+
+.season-detail dt {
+  color: var(--muted);
+}
+
+.season-detail dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
