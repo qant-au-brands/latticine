@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {DataStore} from './data.ts';
 import {type EventStudyRequest, runEventStudy} from './event.ts';
+import {runSeasonality, type SeasonalityRequest} from './season.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
 
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
@@ -44,6 +45,11 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
     case '/api/event-study': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
       const result = await runEventStudy(store, (await readBody(req)) as EventStudyRequest);
+      return sendJson(res, 'error' in result ? 400 : 200, result);
+    }
+    case '/api/seasonality': {
+      if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
+      const result = await runSeasonality(store, (await readBody(req)) as SeasonalityRequest);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/datasets':
