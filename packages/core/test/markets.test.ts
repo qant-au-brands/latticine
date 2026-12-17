@@ -11,6 +11,7 @@ import {
   INSTRUMENT_KINDS,
   instrumentFaults,
   type InstrumentSpec,
+  openPeriods,
   parseExchange,
   parseInstrument,
   QUOTE_BASES,
@@ -158,6 +159,24 @@ describe('shipped exchanges and instruments', () => {
       const {[field]: _gone, ...rest} = fx;
       expect(exchangeFaults(rest).length, field).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('open periods', () => {
+  it('give the week of Christmas 2026 on the metals exchange: the daily pause, the early close and the holiday', () => {
+    const metals = new Calendar(parseExchange(read('exchanges/metals-new-york.json')));
+    const utc = (text: string) => Date.parse(`${text}:00Z`);
+    const show = (p: {from: number; to: number}) => `${new Date(p.from).toISOString().slice(5, 16)} to ${new Date(p.to).toISOString().slice(5, 16)}`;
+    expect(openPeriods(metals, utc('2026-12-20T00:00'), utc('2026-12-28T00:00')).map(show)).toEqual([
+      '12-20T23:00 to 12-21T22:00',
+      '12-21T23:00 to 12-22T22:00',
+      '12-22T23:00 to 12-23T22:00',
+      '12-23T23:00 to 12-24T18:45',
+      '12-27T23:00 to 12-28T00:00',
+    ]);
+    // Cut at the ends of the range, and empty when it is all closed.
+    expect(openPeriods(metals, utc('2026-12-21T12:00'), utc('2026-12-21T13:00')).map(show)).toEqual(['12-21T12:00 to 12-21T13:00']);
+    expect(openPeriods(metals, utc('2026-12-25T00:00'), utc('2026-12-27T00:00'))).toEqual([]);
   });
 });
 

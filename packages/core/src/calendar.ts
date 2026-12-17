@@ -114,6 +114,25 @@ export class Calendar {
   }
 }
 
+/**
+ * The spans a calendar is open between two UTC instants, in UTC milliseconds (`to` is the first
+ * minute closed), found minute by minute. Spans are cut at the ends of the range.
+ */
+export function openPeriods(calendar: Calendar, fromMs: number, toMs: number): {from: number; to: number}[] {
+  const periods: {from: number; to: number}[] = [];
+  let start: number | null = null;
+  const first = Math.floor(fromMs / MINUTE_MS) * MINUTE_MS;
+  for (let t = first; t < toMs; t += MINUTE_MS) {
+    if (calendar.isOpen(t)) start ??= t;
+    else if (start !== null) {
+      periods.push({from: start, to: t});
+      start = null;
+    }
+  }
+  if (start !== null) periods.push({from: start, to: toMs});
+  return periods;
+}
+
 /** The calendar a symbol gets unless the user picks another: the first whose patterns match. */
 export function defaultCalendarFor(symbol: string, specs: CalendarSpec[], fallback = 'utc'): string {
   for (const spec of specs) {
