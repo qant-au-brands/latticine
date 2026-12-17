@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "stc",
-  "name": "Schaff trend cycle",
+  "name": "Schaff Trend Cycle",
   "group": "momentum",
   "class": "STC",
   "pane": "separate",

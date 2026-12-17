@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rvi",
-  "name": "Relative volatility index",
+  "name": "Relative Volatility Index",
   "group": "volatility",
   "class": "RelativeVolatilityIndex",
   "pane": "separate",
@@ -16,7 +16,7 @@
     },
     {
       "key": "stddev",
-      "label": "Deviation period",
+      "label": "Deviation Period",
       "type": "integer",
       "default": 10,
       "min": 2,

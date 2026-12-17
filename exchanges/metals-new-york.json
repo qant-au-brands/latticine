@@ -1,7 +1,7 @@
 {
   "$schema": "../schemas/exchange.schema.json",
   "id": "metals-new-york",
-  "name": "Metals, New York 17:00 day",
+  "name": "Metals, New York 17:00 Day",
   "description": "Spot precious metals. The trading day runs from 18:00 to 17:00 New York time with a daily pause from 17:00 to 18:00, Sunday evening to Friday evening; trading stops early on 24 December.",
   "timezone": "America/New_York",
   "dayStart": "17:00",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "smi",
-  "name": "Stochastic momentum index",
+  "name": "Stochastic Momentum Index",
   "group": "momentum",
   "class": "SMI",
   "pane": "separate",
@@ -16,7 +16,7 @@
     },
     {
       "key": "smooth1",
-      "label": "First smoothing",
+      "label": "First Smoothing",
       "type": "integer",
       "default": 3,
       "min": 1,
@@ -24,7 +24,7 @@
     },
     {
       "key": "smooth2",
-      "label": "Second smoothing",
+      "label": "Second Smoothing",
       "type": "integer",
       "default": 3,
       "min": 1,

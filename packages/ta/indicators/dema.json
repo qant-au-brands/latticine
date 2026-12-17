@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "dema",
-  "name": "Double exponential moving average",
+  "name": "Double Exponential Moving Average",
   "group": "trend",
   "class": "DEMA",
   "pane": "price",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "bbands",
-  "name": "Bollinger bands",
+  "name": "Bollinger Bands",
   "group": "volatility",
   "class": "BollingerBands",
   "pane": "price",

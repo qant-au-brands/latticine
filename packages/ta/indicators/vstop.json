@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "vstop",
-  "name": "Volatility stop",
+  "name": "Volatility Stop",
   "group": "trend",
   "class": "VolatilityStop",
   "pane": "price",

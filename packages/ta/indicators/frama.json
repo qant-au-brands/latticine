@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "frama",
-  "name": "Fractal adaptive moving average",
+  "name": "Fractal Adaptive Moving Average",
   "group": "trend",
   "class": "FRAMA",
   "pane": "price",

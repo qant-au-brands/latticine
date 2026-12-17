@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rvol",
-  "name": "Relative volume",
+  "name": "Relative Volume",
   "group": "volume",
   "class": "RVOL",
   "pane": "separate",

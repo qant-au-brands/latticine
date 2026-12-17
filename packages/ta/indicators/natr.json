@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "natr",
-  "name": "Normalized average true range",
+  "name": "Normalized Average True Range",
   "group": "volatility",
   "class": "NATR",
   "pane": "separate",

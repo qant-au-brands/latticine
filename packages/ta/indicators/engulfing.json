@@ -11,13 +11,13 @@
   "outputs": [
     {
       "key": "bullish",
-      "label": "Bullish engulfing",
+      "label": "Bullish Engulfing",
       "from": "bullish",
       "kind": "bool"
     },
     {
       "key": "bearish",
-      "label": "Bearish engulfing",
+      "label": "Bearish Engulfing",
       "from": "bearish",
       "kind": "bool"
     }

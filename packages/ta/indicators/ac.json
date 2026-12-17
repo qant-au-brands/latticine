@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ac",
-  "name": "Accelerator oscillator",
+  "name": "Accelerator Oscillator",
   "group": "momentum",
   "class": "AC",
   "pane": "separate",

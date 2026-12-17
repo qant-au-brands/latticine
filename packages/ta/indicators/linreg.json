@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "linreg",
-  "name": "Linear regression",
+  "name": "Linear Regression",
   "group": "trend",
   "class": "LinearRegression",
   "pane": "price",

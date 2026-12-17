@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "stdev",
-  "name": "Standard deviation",
+  "name": "Standard Deviation",
   "group": "statistics",
   "class": "StandardDeviation",
   "pane": "separate",
@@ -33,7 +33,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Std dev"
+      "label": "Std Dev"
     }
   ]
 }

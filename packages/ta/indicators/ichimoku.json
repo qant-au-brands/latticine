@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ichimoku",
-  "name": "Ichimoku cloud",
+  "name": "Ichimoku Cloud",
   "group": "trend",
   "class": "IchimokuCloud",
   "pane": "price",

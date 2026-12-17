@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "bbw",
-  "name": "Bollinger bands width",
+  "name": "Bollinger Bands Width",
   "group": "volatility",
   "class": "BollingerBandsWidth",
   "pane": "separate",

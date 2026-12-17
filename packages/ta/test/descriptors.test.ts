@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
+import {titleCase} from '@latticine/core';
 import {checkDescriptor, computeIndicator, defaultParams, INDICATORS, instantiate} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
@@ -57,6 +58,12 @@ describe('indicator descriptors', () => {
       }
     });
   }
+
+  it('names every indicator, setting and output in Title Case', () => {
+    const wrong = INDICATORS.flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
+    expect(wrong).toEqual([]);
+    expect(INDICATORS).toHaveLength(159);
+  });
 
   it('covers every indicator class in the vendored library, or says why not', () => {
     const named = new Set(INDICATORS.map(d => d.descriptor.class));

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "zlema",
-  "name": "Zero-lag exponential moving average",
+  "name": "Zero-Lag Exponential Moving Average",
   "group": "trend",
   "class": "ZLEMA",
   "pane": "price",

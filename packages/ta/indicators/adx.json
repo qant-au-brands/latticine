@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "adx",
-  "name": "Average directional index",
+  "name": "Average Directional Index",
   "group": "trend",
   "class": "ADX",
   "pane": "separate",

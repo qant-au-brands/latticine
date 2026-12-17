@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "garman-klass",
-  "name": "Garman-Klass volatility",
+  "name": "Garman-Klass Volatility",
   "group": "volatility",
   "class": "GarmanKlassVolatility",
   "pane": "separate",

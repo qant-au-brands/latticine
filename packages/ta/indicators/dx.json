@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "dx",
-  "name": "Directional movement index",
+  "name": "Directional Movement Index",
   "group": "trend",
   "class": "DX",
   "pane": "separate",

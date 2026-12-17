@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "alma",
-  "name": "Arnaud Legoux moving average",
+  "name": "Arnaud Legoux Moving Average",
   "group": "trend",
   "class": "ALMA",
   "pane": "price",

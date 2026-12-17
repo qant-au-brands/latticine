@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ppo",
-  "name": "Percentage price oscillator",
+  "name": "Percentage Price Oscillator",
   "group": "momentum",
   "class": "PPO",
   "pane": "separate",

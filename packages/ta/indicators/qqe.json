@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "qqe",
-  "name": "Qualitative quantitative estimation",
+  "name": "Qualitative Quantitative Estimation",
   "group": "momentum",
   "class": "QQE",
   "pane": "separate",
   "params": [
     {
       "key": "rsi",
-      "label": "RSI period",
+      "label": "RSI Period",
       "type": "integer",
       "default": 14,
       "min": 1,
@@ -47,7 +47,7 @@
     },
     {
       "key": "trailingStop",
-      "label": "Trailing stop",
+      "label": "Trailing Stop",
       "from": "trailingStop"
     }
   ]

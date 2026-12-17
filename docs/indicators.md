@@ -3,7 +3,7 @@
 What Latticine has, how an indicator is declared, how to keep the list current, and what is still
 to come. Writing indicators into conditions and signals is in [expressions.md](expressions.md).
 
-## What there is
+## What There Is
 
 **159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
 file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26), volume
@@ -50,7 +50,7 @@ zigzag only give a value on the bar where a pivot or count is confirmed, which i
 the pivot itself. The value sits on the bar where it became known, so they pass the look-ahead
 check, and the chart draws them there.
 
-## The descriptor files
+## The Descriptor Files
 
 Each indicator is one file, `packages/ta/indicators/<id>.json`, checked against
 [`schemas/indicator.schema.json`](../schemas/indicator.schema.json) and by the tests. Adding a
@@ -91,7 +91,7 @@ file adds the indicator everywhere; no code changes.
   can be `histogram`; `kind` is `number` (the default) or `bool`. The `reading` output is added
   by itself when the class gives one.
 
-## Keeping it current
+## Keeping It Current
 
 `scripts/vendor-trading-signals.sh <version>` refreshes the library. The descriptor test then
 lists every indicator class the library exports that has no descriptor file and no entry in
@@ -102,7 +102,7 @@ For every descriptor the tests check that the class exists, that each parameter 
 range, that every declared output has values on a 600-bar series, that true or false outputs are
 0 or 1 and readings are +1, -1 or 0, and that no numeric field of the result is left undeclared.
 
-## Adding your own class
+## Adding Your Own Class
 
 1. Extend one of the library's base classes in `packages/ta/src/own/`, and export it from
    `own/index.ts`. Use `TrendIndicatorSeries` (one number per bar) or `TrendIndicator` (several
@@ -140,15 +140,15 @@ A vote that must have lasted several bars is written into the source with bars b
 
 Still to build: the evaluator for the rules, and their place in the simulator.
 
-## Still missing
+## Still Missing
 
-### Bar transforms
+### Bar Transforms
 
 Heikin-Ashi candles in place of the bars (they are built as outputs beside them), Renko, range bars, kagi, three-line break, and point and figure replace the
 bars themselves. They need a step in the data pipeline ahead of the indicators, and the
 simulator must still fill on real prices.
 
-### Indicators no library here has yet
+### Indicators No Library Here Has Yet
 
 **Session and calendar** (Latticine's calendars make these straightforward):
 
@@ -229,7 +229,7 @@ simulator must still fill on real prices.
 - ATR-based stop distance, and the chandelier and volatility stops in units of risk.
 - Kelly fraction and optimal f from a trade list.
 
-### Still to wire
+### Still to Wire
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.

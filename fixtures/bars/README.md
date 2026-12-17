@@ -1,4 +1,4 @@
-# Sample bars
+# Sample Bars
 
 Two kinds of file, for AUDUSD and XAUUSD:
 
@@ -33,7 +33,7 @@ To rebuild them from a full history file (header and columns as below):
 npx tsx scripts/build-sample-bars.ts AUDUSD.txt XAUUSD.txt
 ```
 
-## Raw files
+## Raw Files
 
 | File | Instrument | Rows | Line endings |
 |---|---|---|---|
@@ -54,7 +54,7 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
   a tick count for XAUUSD. Treat it as relative activity only.
 - A minute with no price change can be missing; there is no row for it.
 
-## Sessions seen in the data
+## Sessions Seen in the Data
 
 Both follow the New York 17:00 day, so their UTC times move with US daylight saving
 (8 March 2026 in this sample):
@@ -67,7 +67,7 @@ Across the full history (not included here) the year-end holidays show as well: 
 for 25 December and 1 January; XAUUSD closes early on 24 and 31 December and reopens late on 25
 December and 1 January.
 
-## Known defects (deliberately left in)
+## Known Defects (Deliberately Left In)
 
 - `AUDUSD-2026-03.csv` lines 14355 to 14357: placeholder rows `AUDUSD,20260314,00,0,0,0,0,0`
   (a two-digit time, zero prices and volume, dated a Saturday).

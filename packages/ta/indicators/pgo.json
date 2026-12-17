@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "pgo",
-  "name": "Pretty good oscillator",
+  "name": "Pretty Good Oscillator",
   "group": "momentum",
   "class": "PGO",
   "pane": "separate",

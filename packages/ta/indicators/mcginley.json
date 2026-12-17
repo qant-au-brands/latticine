@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "mcginley",
-  "name": "McGinley dynamic",
+  "name": "McGinley Dynamic",
   "group": "trend",
   "class": "McGinleyDynamic",
   "pane": "price",

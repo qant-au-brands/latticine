@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ibs",
-  "name": "Internal bar strength",
+  "name": "Internal Bar Strength",
   "group": "momentum",
   "class": "IBS",
   "pane": "separate",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "projection-oscillator",
-  "name": "Projection oscillator",
+  "name": "Projection Oscillator",
   "group": "volatility",
   "class": "ProjectionOscillator",
   "pane": "separate",

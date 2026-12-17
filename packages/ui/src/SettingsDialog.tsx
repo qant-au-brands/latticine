@@ -87,7 +87,7 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
         </button>
       </div>
       <div className="settings-body">
-        <nav className="settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+        <nav className="settings-nav" role="tablist" aria-label="Settings Sections" aria-orientation="vertical">
           {SECTIONS.map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'on' : ''} onClick={() => setSection(key)}>
               {label}
@@ -399,13 +399,13 @@ function ExchangesPane(props: PaneProps<ExchangeSpec>) {
             <textarea rows={2} value={draft.description ?? ''} onChange={e => set({description: e.target.value})} />
           </Field>
           <Field label="Time Zone" hint="The clock every time below is in.">
-            <Select label="Time zone" search value={draft.timezone} onChange={timezone => set({timezone})} options={timeZones.map(z => ({value: z, label: z.replace(/_/g, ' '), keywords: z}))} />
+            <Select label="Time Zone" search value={draft.timezone} onChange={timezone => set({timezone})} options={timeZones.map(z => ({value: z, label: z.replace(/_/g, ' '), keywords: z}))} />
           </Field>
           <Field label="Trading Day Starts" hint="A day is named by the date it ends on: with 17:00, Sunday 17:00 starts Monday.">
             <ClockInput value={draft.dayStart} onChange={e => set({dayStart: e.target.value})} />
           </Field>
           <Field label="Trading Days" wide>
-            <div className="segmented" role="group" aria-label="Trading days">
+            <div className="segmented" role="group" aria-label="Trading Days">
               {WEEKDAYS.map(day => {
                 const on = draft.weekdays.includes(day);
                 return (
@@ -534,7 +534,7 @@ function HolidayRow({index, entry, onChange, onRemove}: {index: number; entry: H
         <>
           <input type="text" className="short" aria-label="Month and day" placeholder="12-25" value={date} spellCheck={false} onChange={e => onChange(yearly(e.target.value, weekend, name))} />
           <Select<'next' | 'none'>
-            label="On a weekend"
+            label="On a Weekend"
             value={weekend}
             onChange={w => onChange(yearly(date, w, name))}
             options={[
@@ -703,7 +703,7 @@ function InstrumentsPane(props: PaneProps<InstrumentSpec> & {exchanges: Exchange
             <Select label="Kind" value={draft.kind} onChange={kind => set({kind})} options={INSTRUMENT_KINDS.map(k => ({value: k, label: k === 'fx' ? 'FX' : k[0]!.toUpperCase() + k.slice(1)}))} />
           </Field>
           <Field label="Prices Are" hint="What the prices in its files are.">
-            <Select label="Price basis" value={draft.priceBasis} onChange={priceBasis => set({priceBasis})} options={QUOTE_BASES.map(b => ({value: b, label: {bid: 'The Bid', mid: 'The Mid', last: 'The Last Trade'}[b]}))} />
+            <Select label="Price Basis" value={draft.priceBasis} onChange={priceBasis => set({priceBasis})} options={QUOTE_BASES.map(b => ({value: b, label: {bid: 'The Bid', mid: 'The Mid', last: 'The Last Trade'}[b]}))} />
           </Field>
           <Field label="Tick Size" hint="The smallest step the price moves in.">
             <input type="number" min={0} step="any" value={Number.isFinite(draft.tickSize) ? draft.tickSize : ''} onChange={e => set({tickSize: number(e.target.value)})} />

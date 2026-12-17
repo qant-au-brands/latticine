@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rvgi",
-  "name": "Relative vigor index",
+  "name": "Relative Vigor Index",
   "group": "momentum",
   "class": "RelativeVigorIndex",
   "pane": "separate",

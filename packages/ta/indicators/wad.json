@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "wad",
-  "name": "Williams accumulation/distribution",
+  "name": "Williams Accumulation/Distribution",
   "group": "volume",
   "class": "WAD",
   "pane": "separate",

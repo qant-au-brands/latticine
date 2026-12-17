@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ao",
-  "name": "Awesome oscillator",
+  "name": "Awesome Oscillator",
   "group": "momentum",
   "class": "AO",
   "pane": "separate",

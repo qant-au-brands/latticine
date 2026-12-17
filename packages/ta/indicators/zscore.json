@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "zscore",
-  "name": "Z-score",
+  "name": "Z-Score",
   "group": "volatility",
   "class": "ZScore",
   "pane": "separate",

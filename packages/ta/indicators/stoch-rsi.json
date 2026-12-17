@@ -38,7 +38,7 @@
     },
     {
       "key": "k",
-      "label": "%K smoothing",
+      "label": "%K Smoothing",
       "type": "integer",
       "default": 3,
       "min": 1,
@@ -46,7 +46,7 @@
     },
     {
       "key": "d",
-      "label": "%D smoothing",
+      "label": "%D Smoothing",
       "type": "integer",
       "default": 3,
       "min": 1,

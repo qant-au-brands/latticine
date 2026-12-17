@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "asi",
-  "name": "Accumulative swing index",
+  "name": "Accumulative Swing Index",
   "group": "momentum",
   "class": "AccumulativeSwingIndex",
   "pane": "separate",
   "params": [
     {
       "key": "limitMove",
-      "label": "Limit move",
+      "label": "Limit Move",
       "type": "number",
       "default": 300,
       "min": 0.01,

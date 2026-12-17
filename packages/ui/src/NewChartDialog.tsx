@@ -88,7 +88,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
             Chart
           </button>
           <button type="button" role="radio" aria-checked={kind === 'event'} className={kind === 'event' ? 'on' : ''} onClick={() => switchKind('event')}>
-            Event study
+            Event Study
           </button>
           <button type="button" role="radio" aria-checked={kind === 'season'} className={kind === 'season' ? 'on' : ''} onClick={() => switchKind('season')}>
             Seasonality
@@ -98,9 +98,9 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
         {kind !== 'event' ? (
           <>
             <div className="field">
-              <span>Data file</span>
+              <span>Data File</span>
               <Select
-                label="Data file"
+                label="Data File"
                 autoFocus
                 value={dataset}
                 onChange={pickDataset}
@@ -122,7 +122,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
           </>
         ) : (
           <fieldset className="file-list">
-            <legend>Data files, one per instrument</legend>
+            <legend>Data Files, One per Instrument</legend>
             {datasets.map(d => (
               <label key={d.id} className="check">
                 <input type="checkbox" checked={chosen.includes(d.id)} onChange={e => toggle(d.id, e.target.checked)} />

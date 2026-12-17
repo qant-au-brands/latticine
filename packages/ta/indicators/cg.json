@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cg",
-  "name": "Center of gravity",
+  "name": "Center of Gravity",
   "group": "momentum",
   "class": "CG",
   "pane": "separate",

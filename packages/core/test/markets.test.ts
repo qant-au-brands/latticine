@@ -15,6 +15,7 @@ import {
   parseExchange,
   parseInstrument,
   QUOTE_BASES,
+  titleCase,
 } from '../src/index.ts';
 
 const repo = new URL('../../../', import.meta.url);
@@ -127,6 +128,11 @@ describe('shipped exchanges and instruments', () => {
       expect(`${instrument.symbol}.json`).toBe(name);
       expect(exchanges).toContain(instrument.exchange);
     }
+  });
+
+  it('are named in Title Case', () => {
+    const names = [...folder('exchanges').map(n => parseExchange(read(`exchanges/${n}`)).name), ...folder('instruments').map(n => parseInstrument(read(`instruments/${n}`)).name)];
+    expect(names.filter(n => titleCase(n) !== n)).toEqual([]);
   });
 
   it('give each sample file its exchange', () => {

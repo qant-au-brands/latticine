@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "chop",
-  "name": "Choppiness index",
+  "name": "Choppiness Index",
   "group": "volatility",
   "class": "CHOP",
   "pane": "separate",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cmo",
-  "name": "Chande momentum oscillator",
+  "name": "Chande Momentum Oscillator",
   "group": "momentum",
   "class": "CMO",
   "pane": "separate",

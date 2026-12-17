@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "yang-zhang",
-  "name": "Yang-Zhang volatility",
+  "name": "Yang-Zhang Volatility",
   "group": "volatility",
   "class": "YangZhangVolatility",
   "pane": "separate",

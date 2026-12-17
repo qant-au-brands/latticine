@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "premier-stochastic",
-  "name": "Premier stochastic oscillator",
+  "name": "Premier Stochastic Oscillator",
   "group": "momentum",
   "class": "PremierStochastic",
   "pane": "separate",
   "params": [
     {
       "key": "stoch",
-      "label": "Stochastic period",
+      "label": "Stochastic Period",
       "type": "integer",
       "default": 8,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "smooth",
-      "label": "Smoothing period",
+      "label": "Smoothing Period",
       "type": "integer",
       "default": 3,
       "min": 1,

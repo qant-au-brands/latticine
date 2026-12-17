@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "pvo",
-  "name": "Percentage volume oscillator",
+  "name": "Percentage Volume Oscillator",
   "group": "volume",
   "class": "PVO",
   "pane": "separate",

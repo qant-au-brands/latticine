@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "psl",
-  "name": "Psychological line",
+  "name": "Psychological Line",
   "group": "momentum",
   "class": "PSL",
   "pane": "separate",

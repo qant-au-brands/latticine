@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "kama",
-  "name": "Kaufman adaptive moving average",
+  "name": "Kaufman Adaptive Moving Average",
   "group": "trend",
   "class": "KAMA",
   "pane": "price",

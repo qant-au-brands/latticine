@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "t3",
-  "name": "T3 moving average",
+  "name": "T3 Moving Average",
   "group": "trend",
   "class": "T3",
   "pane": "price",
@@ -16,7 +16,7 @@
     },
     {
       "key": "volumeFactor",
-      "label": "Volume factor",
+      "label": "Volume Factor",
       "type": "number",
       "default": 0.7,
       "min": 0,

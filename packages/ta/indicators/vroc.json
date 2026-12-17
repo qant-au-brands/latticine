@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "vroc",
-  "name": "Volume rate of change",
+  "name": "Volume Rate of Change",
   "group": "volume",
   "class": "VROC",
   "pane": "separate",

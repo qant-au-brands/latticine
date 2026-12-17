@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "fisher",
-  "name": "Fisher transform",
+  "name": "Fisher Transform",
   "group": "momentum",
   "class": "FisherTransform",
   "pane": "separate",

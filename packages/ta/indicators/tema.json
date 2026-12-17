@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "tema",
-  "name": "Triple exponential moving average",
+  "name": "Triple Exponential Moving Average",
   "group": "trend",
   "class": "TEMA",
   "pane": "price",

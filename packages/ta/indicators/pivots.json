@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "pivots",
-  "name": "Pivot points",
+  "name": "Pivot Points",
   "group": "session",
   "class": "Pivots",
   "pane": "price",
@@ -61,12 +61,12 @@
     },
     {
       "key": "cprTop",
-      "label": "CPR top",
+      "label": "CPR Top",
       "from": "cprTop"
     },
     {
       "key": "cprBottom",
-      "label": "CPR bottom",
+      "label": "CPR Bottom",
       "from": "cprBottom"
     }
   ]

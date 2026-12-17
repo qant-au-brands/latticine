@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "emv",
-  "name": "Ease of movement",
+  "name": "Ease of Movement",
   "group": "volume",
   "class": "EMV",
   "pane": "separate",
@@ -16,7 +16,7 @@
     },
     {
       "key": "scale",
-      "label": "Volume scale",
+      "label": "Volume Scale",
       "type": "number",
       "default": 100000000,
       "min": 1,

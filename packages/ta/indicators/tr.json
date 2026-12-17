@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "tr",
-  "name": "True range",
+  "name": "True Range",
   "group": "volatility",
   "class": "TR",
   "pane": "separate",

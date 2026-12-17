@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rsi",
-  "name": "Relative strength index",
+  "name": "Relative Strength Index",
   "group": "momentum",
   "class": "RSI",
   "pane": "separate",

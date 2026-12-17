@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "vhf",
-  "name": "Vertical horizontal filter",
+  "name": "Vertical Horizontal Filter",
   "group": "trend",
   "class": "VHF",
   "pane": "separate",

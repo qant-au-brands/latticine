@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "sma",
-  "name": "Simple moving average",
+  "name": "Simple Moving Average",
   "group": "trend",
   "class": "SMA",
   "pane": "price",

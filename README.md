@@ -7,7 +7,7 @@ it, and take the result back to that platform as strategy source code.
 It reports what the data says about the hypothesis you state. It does not connect to a
 broker, supply market data or recommend what to trade.
 
-## What works today
+## What Works Today
 
 It runs on your own machine. Today it has a chart workbench, two analyses (the event study and
 the seasonality grid) and the trade simulator that later analyses will run rules through:
@@ -60,7 +60,7 @@ the seasonality grid) and the trade simulator that later analyses will run rules
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
 
-## Research columns
+## Research Columns
 
 The research engine (`packages/research`) works on a frame: one instrument's bars at one
 timeframe with every input as a named column. A value in a row is known when that bar closes,
@@ -110,7 +110,7 @@ worked example or reference output, named in its test:
 value of an already closed bar that changes. The tests run it on both sample instruments from
 five minutes to a day.
 
-## Running it
+## Running It
 
 Node 22 or later.
 
@@ -157,7 +157,7 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
 | `vendor` | Third-party libraries kept in the repo unchanged (see below) |
 
-## Vendored libraries
+## Vendored Libraries
 
 Two MIT-licensed libraries are kept in `vendor/`, unchanged, so the source tree is complete
 on its own:

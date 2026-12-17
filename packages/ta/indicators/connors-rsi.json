@@ -8,7 +8,7 @@
   "params": [
     {
       "key": "rsi",
-      "label": "RSI period",
+      "label": "RSI Period",
       "type": "integer",
       "default": 3,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "streak",
-      "label": "Streak RSI period",
+      "label": "Streak RSI Period",
       "type": "integer",
       "default": 2,
       "min": 1,
@@ -24,7 +24,7 @@
     },
     {
       "key": "rank",
-      "label": "Percent rank period",
+      "label": "Percent Rank Period",
       "type": "integer",
       "default": 100,
       "min": 1,

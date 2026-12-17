@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "mfi",
-  "name": "Money flow index",
+  "name": "Money Flow Index",
   "group": "momentum",
   "class": "MFI",
   "pane": "separate",

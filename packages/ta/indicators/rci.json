@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rci",
-  "name": "Rank correlation index",
+  "name": "Rank Correlation Index",
   "group": "momentum",
   "class": "RCI",
   "pane": "separate",

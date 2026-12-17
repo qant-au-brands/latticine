@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "donchian",
-  "name": "Donchian channels",
+  "name": "Donchian Channels",
   "group": "volatility",
   "class": "DonchianChannels",
   "pane": "price",

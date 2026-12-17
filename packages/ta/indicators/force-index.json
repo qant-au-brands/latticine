@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "force-index",
-  "name": "Force index",
+  "name": "Force Index",
   "group": "volume",
   "class": "ForceIndex",
   "pane": "separate",

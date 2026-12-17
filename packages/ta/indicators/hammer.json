@@ -9,7 +9,7 @@
   "params": [
     {
       "key": "ratio",
-      "label": "Shadow ratio",
+      "label": "Shadow Ratio",
       "type": "number",
       "default": 2,
       "min": 0.01,

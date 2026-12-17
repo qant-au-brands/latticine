@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "adosc",
-  "name": "Chaikin oscillator",
+  "name": "Chaikin Oscillator",
   "group": "volume",
   "class": "ADOSC",
   "pane": "separate",

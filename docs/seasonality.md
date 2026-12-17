@@ -7,7 +7,7 @@ So every figure is judged by simulation and corrected for the number of figures 
 
 It reports what the data shows. It is not advice to trade.
 
-## The grid
+## The Grid
 
 - **Bars.** The file is resampled to M15, M30, H1 or H4 bars on the chosen calendar, so the
   buckets sit on local clock times whatever the season. A trading-day range (from and to) can
@@ -26,7 +26,7 @@ On a UTC calendar the same gold file shows why local time matters. The New York 
 22:00 UTC in winter and 21:00 UTC in summer, so a UTC grid has two half-empty rows where the
 local grid has one empty row.
 
-## The measures
+## The Measures
 
 Each bar gets a value for each measure. A figure is the mean over its bars, and its difference
 is that mean less the mean over every bar.
@@ -46,14 +46,14 @@ is that mean less the mean over every bar.
 
 A figure from fewer than 10 bars is shown but not tested, and is not counted in the corrections.
 
-## Significance by simulation
+## Significance by Simulation
 
 Each tested figure gets a two-sided p-value by equal tails: twice the smaller of the shares of
 simulated differences at or above, and at or below, the measured one, each counted as
 (b + 1) / (m + 1). The detail for a figure also gives the middle 95% of its simulated
 differences.
 
-### Returns: sign flips
+### Returns: Sign Flips
 
 Each simulation keeps every bar's return, less the all-bar mean, in its own place and gives it
 a random sign. A busy hour keeps its large returns and a quiet hour its small ones, so each
@@ -64,7 +64,7 @@ Moving returns between hours instead would judge a busy hour against the whole d
 which is too narrow for it: busy cells would look significant on pure noise, and quiet cells
 could never pass.
 
-### Range and volume: day blocks
+### Range and Volume: Day Blocks
 
 Range and volume rise and fall with the hour and with the day (a volatile day is volatile in
 every hour), so their simulations move whole days. Each simulation:

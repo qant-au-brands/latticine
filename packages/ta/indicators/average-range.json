@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "average-range",
-  "name": "Average range",
+  "name": "Average Range",
   "group": "volatility",
   "class": "AverageRange",
   "pane": "separate",
@@ -22,7 +22,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Average range"
+      "label": "Average Range"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "percentile-rank",
-  "name": "Percentile rank",
+  "name": "Percentile Rank",
   "group": "statistics",
   "class": "PercentileRank",
   "pane": "separate",
@@ -22,7 +22,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Percentile rank"
+      "label": "Percentile Rank"
     }
   ]
 }

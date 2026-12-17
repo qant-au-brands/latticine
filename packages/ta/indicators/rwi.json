@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rwi",
-  "name": "Random walk index",
+  "name": "Random Walk Index",
   "group": "trend",
   "class": "RandomWalkIndex",
   "pane": "separate",

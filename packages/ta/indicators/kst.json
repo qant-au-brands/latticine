@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "kst",
-  "name": "Know sure thing",
+  "name": "Know Sure Thing",
   "group": "momentum",
   "class": "KST",
   "pane": "separate",

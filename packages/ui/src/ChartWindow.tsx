@@ -20,7 +20,7 @@ const GROUPS: [string, string][] = [
   ['momentum', 'Momentum'],
   ['volatility', 'Volatility'],
   ['volume', 'Volume'],
-  ['price-action', 'Price action'],
+  ['price-action', 'Price Action'],
   ['statistics', 'Statistics'],
   ['session', 'Session'],
 ];
@@ -187,7 +187,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
           options={calendars.map(c => ({value: c.id, label: c.name, title: c.description}))}
         />
 
-        <Select label="Add indicator" className="add-indicator" placeholder="Add indicator…" value="" onChange={addIndicator} options={pickerOptions} />
+        <Select label="Add Indicator" className="add-indicator" placeholder="Add Indicator…" value="" onChange={addIndicator} options={pickerOptions} />
       </div>
 
       <datalist id={listId}>

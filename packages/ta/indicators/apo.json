@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "apo",
-  "name": "Absolute price oscillator",
+  "name": "Absolute Price Oscillator",
   "group": "momentum",
   "class": "APO",
   "pane": "separate",

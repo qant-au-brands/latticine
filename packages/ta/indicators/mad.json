@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "mad",
-  "name": "Mean absolute deviation",
+  "name": "Mean Absolute Deviation",
   "group": "volatility",
   "class": "MAD",
   "pane": "separate",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "market-facilitation",
-  "name": "Market facilitation index",
+  "name": "Market Facilitation Index",
   "group": "volume",
   "class": "MarketFacilitationIndex",
   "pane": "separate",

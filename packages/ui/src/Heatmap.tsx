@@ -82,7 +82,7 @@ export function Heatmap({result, measure, correction, picked, onPick}: Props) {
           </span>
         ))}
         <span />
-        <span className="column-label">All days</span>
+        <span className="column-label">All Days</span>
 
         {result.rows.map((r, i) => (
           <div key={r.label} className={`heat-row${r.pause ? ' pause' : ''}`}>
@@ -97,7 +97,7 @@ export function Heatmap({result, measure, correction, picked, onPick}: Props) {
         ))}
 
         <span className="gap" style={{gridColumn: `1 / span ${C + 3}`}} />
-        <span className="row-label">All times</span>
+        <span className="row-label">All Times</span>
         {columnMargins.map((f, c) => figure(f, `column-${c}`))}
         <span />
         <span className="heat overall" title="Every bar">

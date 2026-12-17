@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "previous-day",
-  "name": "Previous day",
+  "name": "Previous Day",
   "group": "session",
   "class": "PreviousDay",
   "pane": "price",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "kvo",
-  "name": "Klinger volume oscillator",
+  "name": "Klinger Volume Oscillator",
   "group": "volume",
   "class": "KVO",
   "pane": "separate",

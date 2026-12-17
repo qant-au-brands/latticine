@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "breakout-bar-low",
-  "name": "Breakout bar low",
+  "name": "Breakout Bar Low",
   "group": "trend",
   "class": "BreakoutBarLow",
   "pane": "price",

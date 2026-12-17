@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "historical-volatility",
-  "name": "Historical volatility",
+  "name": "Historical Volatility",
   "group": "volatility",
   "class": "HistoricalVolatility",
   "pane": "separate",
@@ -22,7 +22,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Historical volatility"
+      "label": "Historical Volatility"
     }
   ]
 }

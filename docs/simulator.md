@@ -1,4 +1,4 @@
-# Trade simulator
+# Trade Simulator
 
 The simulator runs a set of instructions over bars and returns the trades they make, one
 position at a time: flat, long or short. It is the engine later analyses run rules through.
@@ -22,7 +22,7 @@ from the next bar in which the market is open.
 An entry can carry a stop and a target, each as a price or as a distance from the entry's fill
 price, and a size (1 when left out). They are fixed once set.
 
-## The path through a bar
+## The Path Through a Bar
 
 A bar gives its open, high, low and close, but not which extreme came first. The price is taken
 to run from the open to one extreme, then to the other, then to the close, and the bar is walked
@@ -69,7 +69,7 @@ bar decided by the rule anywhere from the entry's bar to the exit's.
 **Limit.** A real path can visit an extreme more than once. Two walks per bar cannot see that;
 shorter bars narrow it, down to the shortest level there is.
 
-## Prices and costs
+## Prices and Costs
 
 - **Price basis.** The profile says whether the data's prices are the `bid` or the `mid`. On bid
   data a buy fills at the ask, the bid plus the spread, so a buy stop or buy limit (a long entry,
@@ -86,7 +86,7 @@ shorter bars narrow it, down to the shortest level there is.
     held over a trading day's end, long and short separately; a negative figure is paid to the
     position. An ordinary night is 1 day, a weekend 3, the 25 December holiday 2.
 
-## Sessions and forced exits
+## Sessions and Forced Exits
 
 - **Closed bars.** A bar the calendar says is shut for its whole period (a stray quote on a
   holiday, or in gold's daily pause) fills nothing. Orders wait for the next bar the market is
@@ -122,7 +122,7 @@ at least 0`). The default:
 Every cost is 0, so results under it are before costs. A default spread would suit one
 instrument and be wrong for the next; copy the file and set the costs of what you test.
 
-## What a run returns
+## What a Run Returns
 
 - **Trades.** Side, size, the entry and exit fills, the stop and target, the bars held, the
   gross result from the fill prices (after spread and slippage), the spread and slippage paid
@@ -138,14 +138,14 @@ instrument and be wrong for the next; copy the file and set the costs of what yo
 - **Counts.** Bars, closed bars, ambiguous bars (settled by shorter bars, mixed, and decided by
   the rule alone, with the level that covered each), trades and ambiguous trades.
 
-## The cases
+## The Cases
 
 Each case is a test in `packages/research/test/sim.test.ts`, on hand-built H1 bars written in
 the calendar's own clock. Prices are open, high, low, close. Unless a case says otherwise the
 profile is the default (no costs, pessimistic, never flat), and an entry decided at one bar's
 close fills at the next bar's open.
 
-### One side reachable (FX, Monday 2 March 2026)
+### One Side Reachable (FX, Monday 2 March 2026)
 
 | Bars | Orders | Expected |
 |---|---|---|
@@ -153,7 +153,7 @@ close fills at the next bar's open.
 | 12:00 100.75, 101.25, 97.5, 97.75; slippage 0.25 | The same | In at 100.25; out at the stop less slippage, 97.75. Gross −2.5, slippage paid 0.5 |
 | 11:00 100, 101, 99.75, 100.75 | Long stop at 100.5, stop 1 below the fill, target 2 above | In at 100.5 on the touch, stop 99.5 and target 102.5 untouched; closed at 100.75 when the data ends |
 
-### Both reachable (FX, Monday 2 March 2026)
+### Both Reachable (FX, Monday 2 March 2026)
 
 | Bars | Orders | Expected |
 |---|---|---|
@@ -162,7 +162,7 @@ close fills at the next bar's open.
 | 11:00 100, 102, 98.5, 101.5 | Long stop at 101, stop 99 | Pessimistic: in at 101 and out at 99 in the same bar. Optimistic: in at 101 and still open at the close |
 | 11:00 100, 102, 98, 100.5 | Long stop at 101 and short stop at 99 together | Pessimistic: short at 99 (1.5 down at the close, against 0.5 down for the long). Optimistic: long at 101 |
 
-### A gap through a stop (FX, slippage 0.25)
+### A Gap Through a Stop (FX, Slippage 0.25)
 
 | Bars | Orders | Expected |
 |---|---|---|
@@ -171,7 +171,7 @@ close fills at the next bar's open.
 | 11:00 opens at 101.5 | Long stop at 101 | In at the open plus slippage, 101.75 |
 | 12:00 100, 100.5, 99.75, 100.25; spread 0.5, no slippage | Short at market (sold at 100), stop 101 | Out at 101: the ask reaches 101 when the bid's high is 100.5. Gross −1, spread paid 0.5. On mid data only 0.25 of the spread is on the ask side, the stop is not reached, and the short is open at the end |
 
-### An exit at the end of the session (FX, Monday 2 March 2026)
+### An Exit at the End of the Session (FX, Monday 2 March 2026)
 
 Bars at 13:00, 14:00, 15:00 and 16:00 on Monday, then 17:00 and 18:00, which start Tuesday's
 trading day.
@@ -184,7 +184,7 @@ trading day.
 | `dayEnd` | Long decided at the 16:00 close | In at Tuesday's first open, 17:00 |
 | `never`, financing 0.125 long, 0.0625 short | Long held Monday to Tuesday; long and short held Friday 6 March to Monday 9 March | Financing 0.125 for the night; 0.375 long and 0.1875 short for the weekend |
 
-### A holiday (metals, 24 to 26 December 2025)
+### A Holiday (Metals, 24 to 26 December 2025)
 
 Gold stops at 13:45 New York on 24 December. 25 December does not trade. The 26 December
 trading day opens at 18:00 on the 25th. Bars: 11:00, 12:00 and 13:00 on the 24th, a stray quote
@@ -198,7 +198,7 @@ at 97.5) and 19:00 on the 25th.
 | `never`, financing 0.125 long | The same | The stray quotes fill nothing. The stop fills at the 18:00 open on the 25th, 97.5, past its level. Financing 0.25 (two days). 2 closed bars |
 | `never` | Long decided at the 13:00 close on the 24th | In at the 18:00 open on the 25th, 97.5 |
 
-### The gold daily break (metals, Tuesday 3 March 2026)
+### The Gold Daily Break (Metals, Tuesday 3 March 2026)
 
 Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 18:00 (opening at
 97.75) and 19:00.

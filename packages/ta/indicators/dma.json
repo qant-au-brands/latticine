@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "dma",
-  "name": "Dual moving average",
+  "name": "Dual Moving Average",
   "group": "trend",
   "class": "DMA",
   "pane": "price",

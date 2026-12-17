@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "elder-ray",
-  "name": "Elder ray index",
+  "name": "Elder Ray Index",
   "group": "momentum",
   "class": "ElderRay",
   "pane": "separate",
@@ -21,13 +21,13 @@
   "outputs": [
     {
       "key": "bullPower",
-      "label": "Bull power",
+      "label": "Bull Power",
       "from": "bullPower",
       "style": "histogram"
     },
     {
       "key": "bearPower",
-      "label": "Bear power",
+      "label": "Bear Power",
       "from": "bearPower",
       "style": "histogram"
     }

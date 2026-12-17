@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "wsma",
-  "name": "Wilder's smoothed moving average",
+  "name": "Wilder's Smoothed Moving Average",
   "group": "trend",
   "class": "WSMA",
   "pane": "price",

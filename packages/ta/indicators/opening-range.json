@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "opening-range",
-  "name": "Opening range",
+  "name": "Opening Range",
   "group": "session",
   "class": "OpeningRange",
   "pane": "price",

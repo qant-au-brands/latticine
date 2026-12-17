@@ -1,4 +1,4 @@
-# Event study
+# Event Study
 
 An event study asks: when a condition holds, what happens over the next bars? It measures the
 forward returns after the condition against those of a random filter that is on for the same
@@ -6,7 +6,7 @@ share of bars, and judges the difference by simulation.
 
 It reports what the data shows. It is not advice to trade.
 
-## What it measures
+## What It Measures
 
 - **The condition** is any true-or-false expression (see [expressions.md](expressions.md)):
   `RSI(14) < 30`, `C > C[1] and C[1] > C[2] and C[2] > C[3]`, `session.minute == 600`,
@@ -29,7 +29,7 @@ It reports what the data shows. It is not advice to trade.
 
 Horizons are 1, 5 and 20 bars unless you give others (one to six, each up to 500).
 
-## Significance by simulation
+## Significance by Simulation
 
 Events that overlap are not independent: an event on each bar of a five-bar run shares most of
 its 20-bar window with its neighbours. So the p-values come from simulation, which keeps that
@@ -40,7 +40,7 @@ differences at or above, and at or below, the measured one, each counted as (b +
 The smallest is 2 / (m + 1), 0.002 with the default 999 simulations. The table also gives the
 middle 95% of the simulated differences.
 
-### The shift: a random filter with the same clustering
+### The Shift: A Random Filter With the Same Clustering
 
 Each simulation moves every event the same distance round the sample, wrapping at the ends.
 The share of bars and the way events bunch into runs stay exactly as they are; only their timing
@@ -53,7 +53,7 @@ inside its forward window, and that alone would look like an effect. The warm-up
 bars any part of the condition reads back: three for "three up bars", fourteen or so for
 `RSI(14)`.
 
-### Rebuilt series: when the condition reads the instrument's own prices
+### Rebuilt Series: When the Condition Reads the Instrument's Own Prices
 
 A rule built from recent bars of the same series, "after three up bars", has a particular
 problem: the run itself already says something about the next bar if the series has any
@@ -85,7 +85,7 @@ Rebuilding is slower: each simulation evaluates the condition again on every bar
 capped at 20 million bar evaluations, summed over the instruments, with a message saying how
 many simulations would fit.
 
-## Several instruments
+## Several Instruments
 
 Each instrument is reported on its own first. The pooled row then weights each instrument's
 difference by its number of events, each measured against that instrument's own all-bar mean so

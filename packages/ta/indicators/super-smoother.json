@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "super-smoother",
-  "name": "Super smoother filter",
+  "name": "Super Smoother Filter",
   "group": "trend",
   "class": "SuperSmoother",
   "pane": "price",

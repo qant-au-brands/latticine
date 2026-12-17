@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "imi",
-  "name": "Intraday momentum index",
+  "name": "Intraday Momentum Index",
   "group": "momentum",
   "class": "IMI",
   "pane": "separate",

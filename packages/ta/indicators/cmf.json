@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cmf",
-  "name": "Chaikin money flow",
+  "name": "Chaikin Money Flow",
   "group": "volume",
   "class": "CMF",
   "pane": "separate",

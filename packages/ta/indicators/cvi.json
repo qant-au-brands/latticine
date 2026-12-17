@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cvi",
-  "name": "Chaikin volatility",
+  "name": "Chaikin Volatility",
   "group": "volatility",
   "class": "CVI",
   "pane": "separate",

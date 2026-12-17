@@ -11,22 +11,22 @@
   "outputs": [
     {
       "key": "open",
-      "label": "HA open",
+      "label": "HA Open",
       "from": "open"
     },
     {
       "key": "high",
-      "label": "HA high",
+      "label": "HA High",
       "from": "high"
     },
     {
       "key": "low",
-      "label": "HA low",
+      "label": "HA Low",
       "from": "low"
     },
     {
       "key": "close",
-      "label": "HA close",
+      "label": "HA Close",
       "from": "close"
     }
   ]

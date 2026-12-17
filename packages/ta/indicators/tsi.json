@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "tsi",
-  "name": "True strength index",
+  "name": "True Strength Index",
   "group": "momentum",
   "class": "TSI",
   "pane": "separate",

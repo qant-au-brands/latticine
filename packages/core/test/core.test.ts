@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {Calendar, type CalendarSpec, defaultCalendarFor, inferTimeframe, parseBarsCsv, resample, shutThroughout, tzOffsetMs} from '../src/index.ts';
+import {Calendar, type CalendarSpec, defaultCalendarFor, inferTimeframe, parseBarsCsv, resample, shutThroughout, titleCase, tzOffsetMs} from '../src/index.ts';
 
 const repo = new URL('../../../', import.meta.url);
 const spec = (id: string) => JSON.parse(readFileSync(new URL(`exchanges/${id}.json`, repo), 'utf8')) as CalendarSpec;
@@ -171,5 +171,22 @@ describe('one-second bars', () => {
     expect(shutThroughout(metals, at('2026-03-03T21:59:30Z'), 1)).toBe(false);
     // A minute bar that opens in the last open minute is not shut throughout.
     expect(shutThroughout(metals, at('2026-03-03T21:59:00Z'), 60)).toBe(false);
+  });
+});
+
+describe('Title Case', () => {
+  it('capitalises each word but the small ones inside, and leaves acronyms and names alone', () => {
+    expect(titleCase('balance of power')).toBe('Balance of Power');
+    expect(titleCase('trending at')).toBe('Trending At');
+    expect(titleCase('the end of the day')).toBe('The End of the Day');
+    expect(titleCase('on-balance volume')).toBe('On-Balance Volume');
+    expect(titleCase('Accumulation/distribution line')).toBe('Accumulation/Distribution Line');
+    expect(titleCase('%K period')).toBe('%K Period');
+    expect(titleCase("Wilder's smoothed moving average")).toBe("Wilder's Smoothed Moving Average");
+    expect(titleCase('McGinley dynamic vs RSI')).toBe('McGinley Dynamic vs RSI');
+    expect(titleCase('FX, New York 17:00 day')).toBe('FX, New York 17:00 Day');
+    expect(titleCase('copy (of it)')).toBe('Copy (of It)');
+    expect(titleCase('Mean, events')).toBe('Mean, Events');
+    expect(titleCase('the shift: a random filter')).toBe('The Shift: A Random Filter');
   });
 });

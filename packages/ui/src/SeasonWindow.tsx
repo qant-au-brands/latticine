@@ -143,10 +143,10 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
               </div>
               <div className="segmented" role="group" aria-label="Correction">
                 <button className={correction === 'fwer' ? 'on' : ''} onClick={() => setCorrection('fwer')} title="Max-T: the chance of any false finding in the grid is about 5%">
-                  Family-wise 5%
+                  Family-Wise 5%
                 </button>
                 <button className={correction === 'bh' ? 'on' : ''} onClick={() => setCorrection('bh')} title="Benjamini-Hochberg: about 5% of the figures that pass are expected to be false">
-                  False discovery 5%
+                  False Discovery 5%
                 </button>
               </div>
             </div>
@@ -189,7 +189,7 @@ function Detail({result, measure, figure}: {result: SeasonalityResult; measure: 
         <dd>{whole(figure.n)}</dd>
         <dt>{measure.label}</dt>
         <dd>{formatValue(measure, figure.value)}</dd>
-        <dt>All bars</dt>
+        <dt>All Bars</dt>
         <dd>{formatValue(measure, measure.overall)}</dd>
         <dt>Difference</dt>
         <dd>{formatDifference(measure, figure.difference)}</dd>
@@ -208,7 +208,7 @@ function Detail({result, measure, figure}: {result: SeasonalityResult; measure: 
             <dd>{pValue(figure.p)}</dd>
             <dt>BH</dt>
             <dd>{pValue(figure.bh)}</dd>
-            <dt>Family-wise</dt>
+            <dt>Family-Wise</dt>
             <dd>{pValue(figure.fwer)}</dd>
           </>
         )}

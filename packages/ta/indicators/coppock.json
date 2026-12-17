@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "coppock",
-  "name": "Coppock curve",
+  "name": "Coppock Curve",
   "group": "momentum",
   "class": "CoppockCurve",
   "pane": "separate",
@@ -24,7 +24,7 @@
     },
     {
       "key": "wma",
-      "label": "WMA period",
+      "label": "WMA Period",
       "type": "integer",
       "default": 10,
       "min": 1,

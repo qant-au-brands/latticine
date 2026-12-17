@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "stoch",
-  "name": "Stochastic oscillator",
+  "name": "Stochastic Oscillator",
   "group": "momentum",
   "class": "StochasticOscillator",
   "pane": "separate",
   "params": [
     {
       "key": "k",
-      "label": "%K period",
+      "label": "%K Period",
       "type": "integer",
       "default": 14,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "slowing",
-      "label": "%K slowing",
+      "label": "%K Slowing",
       "type": "integer",
       "default": 3,
       "min": 1,
@@ -24,7 +24,7 @@
     },
     {
       "key": "d",
-      "label": "%D period",
+      "label": "%D Period",
       "type": "integer",
       "default": 3,
       "min": 1,

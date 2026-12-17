@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ad",
-  "name": "Accumulation/distribution line",
+  "name": "Accumulation/Distribution Line",
   "group": "volume",
   "class": "AD",
   "pane": "separate",

@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "gann-hilo",
-  "name": "Gann HiLo activator",
+  "name": "Gann HiLo Activator",
   "group": "trend",
   "class": "GannHiLo",
   "pane": "price",
   "params": [
     {
       "key": "high",
-      "label": "High period",
+      "label": "High Period",
       "type": "integer",
       "default": 13,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "low",
-      "label": "Low period",
+      "label": "Low Period",
       "type": "integer",
       "default": 21,
       "min": 1,

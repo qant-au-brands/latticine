@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "trima",
-  "name": "Triangular moving average",
+  "name": "Triangular Moving Average",
   "group": "trend",
   "class": "TRIMA",
   "pane": "price",

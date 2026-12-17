@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "iqr",
-  "name": "Interquartile range",
+  "name": "Interquartile Range",
   "group": "volatility",
   "class": "IQR",
   "pane": "separate",

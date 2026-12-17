@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rmi",
-  "name": "Relative momentum index",
+  "name": "Relative Momentum Index",
   "group": "momentum",
   "class": "RMI",
   "pane": "separate",

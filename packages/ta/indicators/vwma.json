@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "vwma",
-  "name": "Volume-weighted moving average",
+  "name": "Volume-Weighted Moving Average",
   "group": "volume",
   "class": "VWMA",
   "pane": "price",

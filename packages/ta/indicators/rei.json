@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rei",
-  "name": "Range expansion index",
+  "name": "Range Expansion Index",
   "group": "momentum",
   "class": "REI",
   "pane": "separate",

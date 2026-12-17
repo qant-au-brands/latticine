@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "swing-index",
-  "name": "Swing index",
+  "name": "Swing Index",
   "group": "momentum",
   "class": "SwingIndex",
   "pane": "separate",
   "params": [
     {
       "key": "limitMove",
-      "label": "Limit move",
+      "label": "Limit Move",
       "type": "number",
       "default": 300,
       "min": 0.01,

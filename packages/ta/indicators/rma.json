@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rma",
-  "name": "Relative moving average",
+  "name": "Relative Moving Average",
   "group": "trend",
   "class": "RMA",
   "pane": "price",

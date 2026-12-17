@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "atr",
-  "name": "Average true range",
+  "name": "Average True Range",
   "group": "volatility",
   "class": "ATR",
   "pane": "separate",

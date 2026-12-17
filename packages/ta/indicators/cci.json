@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cci",
-  "name": "Commodity channel index",
+  "name": "Commodity Channel Index",
   "group": "momentum",
   "class": "CCI",
   "pane": "separate",

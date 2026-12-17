@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "keltner",
-  "name": "Keltner channels",
+  "name": "Keltner Channels",
   "group": "volatility",
   "class": "KeltnerChannels",
   "pane": "price",
   "params": [
     {
       "key": "period",
-      "label": "EMA period",
+      "label": "EMA Period",
       "type": "integer",
       "default": 20,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "atrPeriod",
-      "label": "ATR period",
+      "label": "ATR Period",
       "type": "integer",
       "default": 10,
       "min": 1,

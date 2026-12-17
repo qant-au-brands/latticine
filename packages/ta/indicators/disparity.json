@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "disparity",
-  "name": "Disparity index",
+  "name": "Disparity Index",
   "group": "momentum",
   "class": "DisparityIndex",
   "pane": "separate",

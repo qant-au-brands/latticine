@@ -46,7 +46,7 @@ from the list.
 the high of one bar `n` bars back. So `HH(12)[1] > LL(5)[2]` compares the highest high of the 12
 bars before this one with the lowest low of the 5 bars ending two bars back.
 
-## Operators and functions
+## Operators and Functions
 
 From loosest to tightest:
 
@@ -136,7 +136,7 @@ with the next bar's direction. It is for measuring only; a rule must never read 
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.
 
-## What the chart draws
+## What the Chart Draws
 
 | Kind | Drawn as |
 |---|---|

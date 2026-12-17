@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "dpo",
-  "name": "Detrended price oscillator",
+  "name": "Detrended Price Oscillator",
   "group": "momentum",
   "class": "DPO",
   "pane": "separate",

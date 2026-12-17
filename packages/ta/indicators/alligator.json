@@ -8,7 +8,7 @@
   "params": [
     {
       "key": "jaw",
-      "label": "Jaw period",
+      "label": "Jaw Period",
       "type": "integer",
       "default": 13,
       "min": 1,
@@ -16,7 +16,7 @@
     },
     {
       "key": "jawShift",
-      "label": "Jaw shift",
+      "label": "Jaw Shift",
       "type": "integer",
       "default": 8,
       "min": 0,
@@ -24,7 +24,7 @@
     },
     {
       "key": "teeth",
-      "label": "Teeth period",
+      "label": "Teeth Period",
       "type": "integer",
       "default": 8,
       "min": 1,
@@ -32,7 +32,7 @@
     },
     {
       "key": "teethShift",
-      "label": "Teeth shift",
+      "label": "Teeth Shift",
       "type": "integer",
       "default": 5,
       "min": 0,
@@ -40,7 +40,7 @@
     },
     {
       "key": "lips",
-      "label": "Lips period",
+      "label": "Lips Period",
       "type": "integer",
       "default": 5,
       "min": 1,
@@ -48,7 +48,7 @@
     },
     {
       "key": "lipsShift",
-      "label": "Lips shift",
+      "label": "Lips Shift",
       "type": "integer",
       "default": 3,
       "min": 0,

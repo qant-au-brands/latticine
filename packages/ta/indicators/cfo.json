@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "cfo",
-  "name": "Chande forecast oscillator",
+  "name": "Chande Forecast Oscillator",
   "group": "momentum",
   "class": "CFO",
   "pane": "separate",

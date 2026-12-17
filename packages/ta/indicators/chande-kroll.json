@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "chande-kroll",
-  "name": "Chande Kroll stop",
+  "name": "Chande Kroll Stop",
   "group": "trend",
   "class": "ChandeKrollStop",
   "pane": "price",
   "params": [
     {
       "key": "period",
-      "label": "ATR period",
+      "label": "ATR Period",
       "type": "integer",
       "default": 10,
       "min": 1,
@@ -25,7 +25,7 @@
     },
     {
       "key": "stop",
-      "label": "Stop period",
+      "label": "Stop Period",
       "type": "integer",
       "default": 9,
       "min": 1,
@@ -42,12 +42,12 @@
   "outputs": [
     {
       "key": "longStop",
-      "label": "Long stop",
+      "label": "Long Stop",
       "from": "longStop"
     },
     {
       "key": "shortStop",
-      "label": "Short stop",
+      "label": "Short Stop",
       "from": "shortStop"
     }
   ]

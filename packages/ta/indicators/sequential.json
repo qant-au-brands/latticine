@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "sequential",
-  "name": "Sequential count",
+  "name": "Sequential Count",
   "group": "momentum",
   "class": "TDS",
   "pane": "separate",

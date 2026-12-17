@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ht-trendline",
-  "name": "Hilbert transform instantaneous trendline",
+  "name": "Hilbert Transform Instantaneous Trendline",
   "group": "trend",
   "class": "HTTrendline",
   "pane": "price",

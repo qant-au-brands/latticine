@@ -42,8 +42,8 @@ export function Distribution({histogram}: Props) {
         ],
         series: [
           {},
-          {label: 'All bars', stroke: all, width: 1.25, fill: all + '22', paths: step, points: {show: false}},
-          {label: 'After events', stroke: events, width: 1.75, paths: step, points: {show: false}},
+          {label: 'All Bars', stroke: all, width: 1.25, fill: all + '22', paths: step, points: {show: false}},
+          {label: 'After Events', stroke: events, width: 1.75, paths: step, points: {show: false}},
         ],
       },
       [histogram.edges, shares(histogram.all), shares(histogram.events)],
@@ -60,7 +60,7 @@ export function Distribution({histogram}: Props) {
   return (
     <figure className="distribution">
       <figcaption>
-        {histogram.horizon} bar{histogram.horizon === 1 ? '' : 's'} ahead <span className="muted">(basis points)</span>
+        {histogram.horizon} Bar{histogram.horizon === 1 ? '' : 's'} Ahead <span className="muted">(Basis Points)</span>
       </figcaption>
       <div ref={host} />
     </figure>

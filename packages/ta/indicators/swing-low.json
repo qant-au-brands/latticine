@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "swing-low",
-  "name": "Swing low",
+  "name": "Swing Low",
   "group": "trend",
   "class": "SwingLow",
   "pane": "price",
@@ -23,7 +23,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Swing low"
+      "label": "Swing Low"
     }
   ]
 }

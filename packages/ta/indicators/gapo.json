@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "gapo",
-  "name": "Gopalakrishnan range index",
+  "name": "Gopalakrishnan Range Index",
   "group": "volatility",
   "class": "GAPO",
   "pane": "separate",

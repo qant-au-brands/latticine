@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ema",
-  "name": "Exponential moving average",
+  "name": "Exponential Moving Average",
   "group": "trend",
   "class": "EMA",
   "pane": "price",

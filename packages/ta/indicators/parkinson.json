@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "parkinson",
-  "name": "Parkinson volatility",
+  "name": "Parkinson Volatility",
   "group": "volatility",
   "class": "ParkinsonVolatility",
   "pane": "separate",

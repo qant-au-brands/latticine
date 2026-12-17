@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "rogers-satchell",
-  "name": "Rogers-Satchell volatility",
+  "name": "Rogers-Satchell Volatility",
   "group": "volatility",
   "class": "RogersSatchellVolatility",
   "pane": "separate",

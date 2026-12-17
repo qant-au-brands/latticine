@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "outside-bar",
-  "name": "Outside bar",
+  "name": "Outside Bar",
   "group": "price-action",
   "class": "OutsideBar",
   "pane": "price",
@@ -11,7 +11,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Outside bar",
+      "label": "Outside Bar",
       "kind": "bool"
     }
   ]

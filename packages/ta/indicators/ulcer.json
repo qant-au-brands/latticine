@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "ulcer",
-  "name": "Ulcer index",
+  "name": "Ulcer Index",
   "group": "volatility",
   "class": "UlcerIndex",
   "pane": "separate",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "shooting-star",
-  "name": "Shooting star",
+  "name": "Shooting Star",
   "group": "price-action",
   "class": "ShootingStar",
   "pane": "price",
@@ -9,7 +9,7 @@
   "params": [
     {
       "key": "ratio",
-      "label": "Shadow ratio",
+      "label": "Shadow Ratio",
       "type": "number",
       "default": 2,
       "min": 0.01,
@@ -23,7 +23,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Shooting star",
+      "label": "Shooting Star",
       "kind": "bool"
     }
   ]

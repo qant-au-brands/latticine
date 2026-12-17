@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "higher-low-trail",
-  "name": "Higher low trail",
+  "name": "Higher Low Trail",
   "group": "trend",
   "class": "HigherLowTrail",
   "pane": "price",

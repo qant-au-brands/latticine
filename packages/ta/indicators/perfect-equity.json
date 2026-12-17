@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "perfect-equity",
-  "name": "Perfect equity curve",
+  "name": "Perfect Equity Curve",
   "group": "statistics",
   "class": "PerfectEquity",
   "pane": "separate",

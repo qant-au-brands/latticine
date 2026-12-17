@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "mass-index",
-  "name": "Mass index",
+  "name": "Mass Index",
   "group": "volatility",
   "class": "MassIndex",
   "pane": "separate",

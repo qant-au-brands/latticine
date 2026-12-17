@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "nvi",
-  "name": "Negative volume index",
+  "name": "Negative Volume Index",
   "group": "volume",
   "class": "NVI",
   "pane": "separate",

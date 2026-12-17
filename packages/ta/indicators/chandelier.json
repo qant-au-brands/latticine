@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "chandelier",
-  "name": "Chandelier exit",
+  "name": "Chandelier Exit",
   "group": "trend",
   "class": "ChandelierExit",
   "pane": "price",

@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "derivative-oscillator",
-  "name": "Derivative oscillator",
+  "name": "Derivative Oscillator",
   "group": "momentum",
   "class": "DerivativeOscillator",
   "pane": "separate",
   "params": [
     {
       "key": "rsi",
-      "label": "RSI period",
+      "label": "RSI Period",
       "type": "integer",
       "default": 14,
       "min": 1,

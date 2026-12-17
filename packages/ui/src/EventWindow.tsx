@@ -76,7 +76,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
   return (
     <section className="chart-window event-window">
       <div className="toolbar">
-        <strong className="symbol">Event study</strong>
+        <strong className="symbol">Event Study</strong>
         <span className="muted">{symbols.join(', ')}</span>
         <div className="segmented" role="group" aria-label="Timeframe">
           {TIMEFRAMES.filter(tf => TIMEFRAME_SECONDS[tf] >= 60 || allowed.includes(tf)).map(tf => (
@@ -107,7 +107,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
           />
         </label>
         <label title="One to six horizons, each from 1 to 500 bars">
-          Bars ahead
+          Bars Ahead
           <input type="text" className="horizons" value={horizonsText} onChange={e => setHorizonsText(e.target.value)} />
         </label>
         <label title="Simulated draws behind each p-value, 19 to 20,000">
@@ -244,10 +244,10 @@ function ResultsTable({result}: {result: EventStudyResult}) {
             </th>
             <th scope="col">Events</th>
             <th scope="col" title="Mean forward return after events, basis points">
-              Mean, events
+              Mean, Events
             </th>
             <th scope="col" title="Mean forward return over every bar in the sample: the random filter">
-              Mean, all bars
+              Mean, All Bars
             </th>
             <th scope="col" title="Events less all bars, basis points">
               Difference

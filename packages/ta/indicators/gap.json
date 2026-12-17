@@ -11,13 +11,13 @@
   "outputs": [
     {
       "key": "up",
-      "label": "Gap up",
+      "label": "Gap Up",
       "from": "up",
       "kind": "bool"
     },
     {
       "key": "down",
-      "label": "Gap down",
+      "label": "Gap Down",
       "from": "down",
       "kind": "bool"
     }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "vidya",
-  "name": "Variable index dynamic average",
+  "name": "Variable Index Dynamic Average",
   "group": "trend",
   "class": "VIDYA",
   "pane": "price",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "roc",
-  "name": "Rate of change",
+  "name": "Rate of Change",
   "group": "momentum",
   "class": "ROC",
   "pane": "separate",

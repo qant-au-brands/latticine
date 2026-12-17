@@ -9,7 +9,7 @@
   "params": [
     {
       "key": "ratio",
-      "label": "Body ratio",
+      "label": "Body Ratio",
       "type": "number",
       "default": 0.1,
       "min": 0.01,

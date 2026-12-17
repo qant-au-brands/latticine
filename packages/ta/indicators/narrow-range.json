@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "narrow-range",
-  "name": "Narrow range",
+  "name": "Narrow Range",
   "group": "price-action",
   "class": "NarrowRange",
   "pane": "price",
@@ -22,7 +22,7 @@
   "outputs": [
     {
       "key": "value",
-      "label": "Narrow range",
+      "label": "Narrow Range",
       "kind": "bool"
     }
   ]

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "adxr",
-  "name": "Average directional movement index rating",
+  "name": "Average Directional Movement Index Rating",
   "group": "trend",
   "class": "ADXR",
   "pane": "separate",
