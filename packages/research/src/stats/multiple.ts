@@ -32,6 +32,69 @@ export function benjaminiHochberg(p: readonly number[]): number[] {
   return out;
 }
 
+/**
+ * Single-step max-T (Westfall and Young, 1993, "Resampling-Based Multiple Testing"): family-wise
+ * adjusted p-values from simulated statistics. `nulls[k]` holds figure k's statistic in each
+ * simulation, and entry b of every figure comes from the same simulation, so the adjustment
+ * keeps whatever correlation the figures have. Each figure is standardised by its own simulated
+ * mean and spread; the adjusted value of figure k is the share of simulations whose largest
+ * |z| over the family is at least figure k's observed |z|, counted as `permutationP` counts.
+ * Standardising lets a figure with a narrow null pass beside figures with wide ones. Simulated
+ * values that are not finite are skipped.
+ */
+export function maxTAdjusted(observed: readonly number[], nulls: readonly ArrayLike<number>[]): number[] {
+  const m = observed.length;
+  if (nulls.length !== m) throw new Error(`${m} figures but ${nulls.length} sets of simulated values`);
+  if (m === 0) return [];
+  const sims = nulls[0]!.length;
+  if (sims < 1) throw new Error('no simulations');
+  const centre = new Float64Array(m);
+  const spread = new Float64Array(m);
+  for (let k = 0; k < m; k++) {
+    const x = nulls[k]!;
+    if (x.length !== sims) throw new Error('every figure needs the same number of simulations');
+    let n = 0;
+    let s = 0;
+    for (let b = 0; b < sims; b++) {
+      if (Number.isFinite(x[b]!)) {
+        s += x[b]!;
+        n++;
+      }
+    }
+    const mu = n ? s / n : 0;
+    let ss = 0;
+    for (let b = 0; b < sims; b++) if (Number.isFinite(x[b]!)) ss += (x[b]! - mu) ** 2;
+    centre[k] = mu;
+    spread[k] = n > 1 ? Math.sqrt(ss / (n - 1)) : 0;
+  }
+  const z = (k: number, v: number) => {
+    const d = Math.abs(v - centre[k]!);
+    return spread[k]! > 0 ? d / spread[k]! : d === 0 ? 0 : Infinity;
+  };
+  const largest = new Float64Array(sims).fill(-Infinity);
+  for (let k = 0; k < m; k++) {
+    const x = nulls[k]!;
+    for (let b = 0; b < sims; b++) {
+      if (!Number.isFinite(x[b]!)) continue;
+      const v = z(k, x[b]!);
+      if (v > largest[b]!) largest[b] = v;
+    }
+  }
+  largest.sort();
+  return observed.map((o, k) => {
+    const t = z(k, o);
+    // How many simulated maxima are at least t: everything from the first index holding >= t.
+    let lo = 0;
+    let hi = sims;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (largest[mid]! >= t) hi = mid;
+      else lo = mid + 1;
+    }
+    return (sims - lo + 1) / (sims + 1);
+  });
+}
+
 /** How many adjusted p-values are at most q. */
 export function rejected(adjusted: readonly number[], q: number): number {
   return adjusted.filter(x => x <= q).length;

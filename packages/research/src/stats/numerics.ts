@@ -93,7 +93,11 @@ export function mean(x: ArrayLike<number>): number {
 
 /** The q quantile of the finite values, by linear interpolation between order statistics. */
 export function quantile(x: ArrayLike<number>, q: number): number {
-  const v = Array.from(x).filter(Number.isFinite).sort((a, b) => a - b);
+  return sortedQuantile(Array.from(x).filter(Number.isFinite).sort((a, b) => a - b), q);
+}
+
+/** `quantile` for values already sorted ascending and all finite, so several can be read from one sort. */
+export function sortedQuantile(v: ArrayLike<number>, q: number): number {
   if (v.length === 0) return NaN;
   const pos = (v.length - 1) * q;
   const lo = Math.floor(pos);
