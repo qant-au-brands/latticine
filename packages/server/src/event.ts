@@ -10,6 +10,9 @@ export interface EventStudyRequest {
   horizons?: number[];
   simulations?: number;
   seed?: number;
+  /** For large files, the span to read (UTC seconds); see DataStore.bars. */
+  from?: number;
+  to?: number;
 }
 
 /**
@@ -28,7 +31,7 @@ export async function runEventStudy(store: DataStore, request: EventStudyRequest
     if (!atLeast(request.timeframe, dataset.baseTimeframe)) return {error: `${dataset.file} holds ${dataset.baseTimeframe} bars, so it cannot be studied at ${request.timeframe}`};
     const calendar = store.calendar(dataset.defaultCalendar);
     if (!calendar) return {error: `no calendar ${dataset.defaultCalendar} for ${dataset.file}`};
-    sources.push({symbol: dataset.symbol, bars: (await store.parsed(id)).bars, timeframe: dataset.baseTimeframe, calendar});
+    sources.push({symbol: dataset.symbol, bars: (await store.bars(id, {from: request.from, to: request.to})).bars, timeframe: dataset.baseTimeframe, calendar});
   }
 
   try {

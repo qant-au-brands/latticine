@@ -40,6 +40,11 @@ function writeRefusal(req: http.IncomingMessage): string | null {
   return null;
 }
 
+function numberParam(url: URL, name: string): number | undefined {
+  const text = url.searchParams.get(name);
+  return text === null || text === '' || !Number.isFinite(Number(text)) ? undefined : Number(text);
+}
+
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
   res.end(JSON.stringify(body));
@@ -128,13 +133,15 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
       if (!atLeast(timeframe, dataset.baseTimeframe)) {
         return sendJson(res, 400, {error: `${dataset.file} holds ${dataset.baseTimeframe} bars, so it cannot be shown as ${timeframe}`});
       }
-      const parsed = await store.parsed(id);
+      const range = store.rangeFor(id, {from: numberParam(url, 'from'), to: numberParam(url, 'to')});
+      const parsed = await store.bars(id, range);
       const {bars, outsideSession} = resample(parsed.bars, calendar, timeframe, dataset.baseTimeframe);
       return sendJson(res, 200, {
         dataset: id,
         symbol: dataset.symbol,
         calendar: calendar.id,
         timeframe,
+        range: dataset.large ? range : null,
         report: {...parsed.report, outsideSession},
         bars,
       });

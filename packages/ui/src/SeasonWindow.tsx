@@ -2,6 +2,7 @@ import {type FormEvent, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe} from '@latticine/core';
 import {api, type DatasetInfo, type MeasureKey, type SeasonalityResult, type SeasonFigure, type SeasonMeasure} from './api.ts';
 import {type Correction, figureKey, figureName, formatDifference, formatValue, Heatmap, passes} from './Heatmap.tsx';
+import {fromInput, toInput} from './dates.ts';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
 
 interface Props {
@@ -16,9 +17,6 @@ const lastRuns = new Map<string, {result: SeasonalityResult; seconds: number}>()
 
 const whole = (n: number) => n.toLocaleString();
 const pValue = (v: number | null) => (v === null ? '' : v < 0.001 ? v.toPrecision(1) : v.toFixed(3));
-/** yyyymmdd to the yyyy-mm-dd a date input takes, and back. */
-const toInput = (ymd: number | undefined) => (ymd ? `${Math.floor(ymd / 10_000)}-${String(Math.floor(ymd / 100) % 100).padStart(2, '0')}-${String(ymd % 100).padStart(2, '0')}` : '');
-const fromInput = (text: string) => (text ? Number(text.replaceAll('-', '')) : undefined);
 const longDate = (ymd: number) => new Date(Date.UTC(Math.floor(ymd / 10_000), (Math.floor(ymd / 100) % 100) - 1, ymd % 100)).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
 
 const TESTS: Record<SeasonMeasure['test'], string> = {

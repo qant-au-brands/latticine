@@ -127,6 +127,10 @@ It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other fol
 `LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`).
 The server only listens on 127.0.0.1, and refuses requests addressed to any other name.
 
+A file of more than about a million bars (a few months of one-second bars) is never read
+whole: it is indexed on first use and read by date range, and its chart shows From and To dates
+(the last 42 days, about 30 trading days, until you pick others).
+
 Bar files are comma separated with a header row, one bar per row, times in UTC and each bar
 labelled by the minute (or second) it opens:
 

@@ -2,6 +2,7 @@ import {type KeyboardEvent, useEffect, useMemo, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type SeriesItem} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
+import {daySpan, fromInput, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 
 interface Props {
@@ -44,17 +45,20 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
     api.indicators().then(setCatalogue, e => setError(String(e.message ?? e)));
   }, []);
 
+  const large = datasets.find(d => d.id === doc.dataset)?.large ?? false;
+  const range = useMemo(() => (large ? daySpan(doc.from, doc.to) : {}), [large, doc.from, doc.to]);
+
   useEffect(() => {
     let live = true;
     setError(null);
     api
-      .bars(doc.dataset, doc.calendar, doc.timeframe)
+      .bars(doc.dataset, doc.calendar, doc.timeframe, range)
       .then(r => live && setData(r))
       .catch(e => live && setError(String(e.message ?? e)));
     return () => {
       live = false;
     };
-  }, [doc.dataset, doc.calendar, doc.timeframe]);
+  }, [doc.dataset, doc.calendar, doc.timeframe, range]);
 
   const info = (id: string) => catalogue.find(d => d.id === id);
   const requests = useMemo(
@@ -70,7 +74,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
     }
     let live = true;
     api
-      .series(doc.dataset, doc.calendar, doc.timeframe, requests)
+      .series(doc.dataset, doc.calendar, doc.timeframe, requests, range)
       .then(r => live && setResults(new Map(r.items.map(i => [i.uid, i]))))
       .catch(e => live && setError(String(e.message ?? e)));
     return () => {
@@ -147,6 +151,18 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
             </button>
           ))}
         </div>
+
+        {large && (
+          <>
+            <label title="A large file is read by date range. Empty dates show the last few weeks.">
+              From{' '}
+              <input type="date" value={toInput(doc.from ?? (data?.range?.from !== undefined ? ymdOfSeconds(data.range.from) : undefined))} onChange={e => set({from: fromInput(e.target.value)})} />
+            </label>
+            <label>
+              To <input type="date" value={toInput(doc.to ?? (data?.range?.to !== undefined ? ymdOfSeconds(data.range.to) : undefined))} onChange={e => set({to: fromInput(e.target.value)})} />
+            </label>
+          </>
+        )}
 
         <select value={doc.calendar} onChange={e => set({calendar: e.target.value})} aria-label="Calendar" title={calendar?.description}>
           {calendars.map(c => (

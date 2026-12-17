@@ -7,6 +7,12 @@ export interface DatasetInfo {
   bytes: number;
   defaultCalendar: string;
   baseTimeframe: Timeframe;
+  /** First and last bar, UTC seconds. */
+  first: number | null;
+  last: number | null;
+  estimatedBars: number;
+  /** Too big to read whole: charts and studies read a date range of it. */
+  large: boolean;
 }
 
 export interface BarsResponse {
@@ -14,6 +20,8 @@ export interface BarsResponse {
   symbol: string;
   calendar: string;
   timeframe: Timeframe;
+  /** For a large file, the span read (UTC seconds); null when the file was read whole. */
+  range: {from?: number; to?: number} | null;
   report: ImportReport & {outsideSession: number};
   bars: SessionBars;
 }
@@ -192,10 +200,14 @@ export const api = {
   datasets: () => get<DatasetInfo[]>('/api/datasets'),
   calendars: () => get<{spec: CalendarSpec}[]>('/api/exchanges').then(list => list.map(e => e.spec)),
   indicators: () => (indicators ??= get<IndicatorInfo[]>('/api/indicators')),
-  series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[]) =>
-    post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items}),
-  bars: (dataset: string, calendar: string, timeframe: Timeframe) =>
-    get<BarsResponse>(`/api/bars?${new URLSearchParams({dataset, calendar, timeframe})}`),
+  series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[], range: {from?: number; to?: number} = {}) =>
+    post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items, ...range}),
+  bars: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) => {
+    const query = new URLSearchParams({dataset, calendar, timeframe});
+    if (range.from !== undefined) query.set('from', String(range.from));
+    if (range.to !== undefined) query.set('to', String(range.to));
+    return get<BarsResponse>(`/api/bars?${query}`);
+  },
   eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number}) =>
     post<EventStudyResult>('/api/event-study', request),
   seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}) =>

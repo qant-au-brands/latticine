@@ -22,6 +22,9 @@ export interface ChartDoc {
   calendar: string;
   timeframe: Timeframe;
   indicators: IndicatorInstance[];
+  /** For a large file, the first and last UTC date to read (yyyymmdd); the last few weeks when missing. */
+  from?: number;
+  to?: number;
 }
 
 /** One open event study: what to run it on and with what settings. Its results are not stored. */

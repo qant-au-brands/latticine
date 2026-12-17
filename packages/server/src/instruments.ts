@@ -10,7 +10,7 @@ import type {DataStore} from './data.ts';
 export async function instrument(store: DataStore, symbol: string, timeframe: Timeframe, first: number, last: number): Promise<Source> {
   let best: {source: Source; overlap: number} | null = null;
   for (const d of store.datasets().filter(d => d.symbol === symbol && atLeast(timeframe, d.baseTimeframe))) {
-    const bars = (await store.parsed(d.id)).bars;
+    const bars = (await store.bars(d.id, {from: first, to: last})).bars;
     const overlap = Math.max(0, Math.min(last, bars.t.at(-1) ?? 0) - Math.max(first, bars.t[0] ?? 0));
     const calendar = store.calendar(d.defaultCalendar)!;
     if (!best || overlap > best.overlap) best = {source: {symbol, bars, timeframe: d.baseTimeframe, calendar}, overlap};

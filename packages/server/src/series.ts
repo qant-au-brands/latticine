@@ -23,6 +23,9 @@ export interface SeriesRequest {
   calendar: string;
   timeframe: Timeframe;
   items: {uid: string; expr: string}[];
+  /** For a large file, the span to read (UTC seconds); see DataStore.bars. */
+  from?: number;
+  to?: number;
 }
 
 type SeriesItem =
@@ -43,9 +46,10 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
   if (!calendar) return {error: 'unknown calendar'};
   if (!TIMEFRAMES.includes(request.timeframe) || !atLeast(request.timeframe, dataset.baseTimeframe)) return {error: `cannot show ${dataset.file} as ${request.timeframe}`};
 
-  const parsed = await store.parsed(dataset.id);
+  const range = store.rangeFor(dataset.id, {from: request.from, to: request.to});
+  const parsed = await store.bars(dataset.id, range);
   const source: Source = {symbol: dataset.symbol, bars: parsed.bars, timeframe: dataset.baseTimeframe, calendar};
-  const key = `${dataset.id}|${calendar.id}|${request.timeframe}`;
+  const key = `${dataset.id}|${calendar.id}|${request.timeframe}|${range.from}|${range.to}`;
   let frame = frames.get(key);
   if (!frame) {
     frame = Promise.resolve(buildFrame(source, {timeframe: request.timeframe}));
