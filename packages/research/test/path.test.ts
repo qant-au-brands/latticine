@@ -4,6 +4,7 @@ import {
   barPath,
   coverOf,
   type Instruction,
+  levelsWithin,
   nearestHighFirst,
   type PathLevel,
   pathClasses,
@@ -199,6 +200,23 @@ describe('the path of one bar, for the view', () => {
     ]);
     expect(pathClasses(barsOf(FX, HOURS), [at(FX, `${DAY} 11:00`), HOUR.close], 'H1', [level('M1', MINUTES), level('S1', SECONDS)], 1e-12)).toEqual(['rule', 'mixed']);
     expect(pathClasses(barsOf(FX, HOURS), [at(FX, `${DAY} 11:00`), HOUR.close], 'H1', [level('M1', MINUTES)], 1e-12)).toEqual(['rule', 'data']);
+  });
+
+  it('counts a level as inside a bar from its open up to, not including, its close', () => {
+    const one = (time: string) => level('S1', [[time, 1, 1, 1, 1]]);
+    expect(levelsWithin([one(`${DAY} 11:00:00`)], HOUR.t, HOUR.close)).toHaveLength(1);
+    expect(levelsWithin([one(`${DAY} 11:59:59`)], HOUR.t, HOUR.close)).toHaveLength(1);
+    expect(levelsWithin([one(`${DAY} 12:00:00`)], HOUR.t, HOUR.close)).toHaveLength(0);
+    expect(levelsWithin([one(`${DAY} 10:59:59`)], HOUR.t, HOUR.close)).toHaveLength(0);
+  });
+
+  it('is data when the level below has no bars anywhere in the bar', () => {
+    const elsewhere = SECONDS.map(([time, ...ohlc]): Row => [time.replace(DAY, '2026-03-03'), ...ohlc]);
+    const p = barPath(HOUR, [level('M1', MINUTES), level('S1', elsewhere)], 'shortest', 1e-12);
+    expect(p.class).toBe('data');
+    expect(p.finest).toBe('M1');
+    expect(p.levels.map(u => u.timeframe)).toEqual(['M1']);
+    expect(pathClasses(barsOf(FX, HOURS), [at(FX, `${DAY} 11:00`), HOUR.close], 'H1', [level('M1', MINUTES), level('S1', elsewhere)], 1e-12)).toEqual(['rule', 'data']);
   });
 
   it('matches the simulator step for step when the rule is shortest', () => {

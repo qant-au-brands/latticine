@@ -39,9 +39,14 @@ Each bar is in one of three classes:
 
 | Class | Means |
 |---|---|
-| `data` | Shorter bars cover it, and every shorter bar inside is covered in turn wherever a level below it exists. The path is known down to the shortest bars there are |
+| `data` | Shorter bars cover it, and every shorter bar inside is covered in turn wherever a level below has bars inside the bar. The path is known down to the shortest bars there are for that bar |
 | `mixed` | Shorter bars cover it, but some shorter bar inside had nothing below to cover it, so the rule ordered it at a coarser level than the rest (a minute with no seconds in an hour where the other minutes have them) |
 | `rule` | No shorter bars cover it. Its path is the rule's alone |
+
+A level with no bars anywhere inside the bar does not count against it. With minutes for years
+and seconds for the last month, an hour from last year read through its sixty minutes is
+`data`: the path is as accurate as the data allows there. An hour from last month with a
+minute missing from the seconds is `mixed`.
 
 The simulator's counts use the same words for its ambiguous bars: settled by shorter bars with
 no rule anywhere inside, mixed, or decided by the rule alone.
@@ -86,7 +91,19 @@ else changed.
 - the `nearest` rule, on its own and in a run;
 - the path of one hour for the view: alone, through minutes and seconds (with the bars each
   level used, those it covered and those missing), and mixed;
-- the simulator and the view giving the same path through an hour under `shortest`.
+- the simulator and the view giving the same path through an hour under `shortest`;
+- a level with bars on another day only, which leaves the hour `data`, and the edges of the
+  span a level must have bars in (from the open up to, not including, the close).
+
+`packages/server/test/path.test.ts` builds the levels from data files:
+
+- every file of the symbol with shorter bars that has bars in the span, and the chart's own
+  file when its bars are shorter than the chart's;
+- two files of one timeframe merged by time, the chart's own bars kept where both have one;
+- a large file of seconds read by range: M5 bars all `data` except the one with a minute
+  missing from the seconds, and minutes read through their seconds;
+- the instrument's tick: a minute 0.4 of a tick off its seconds' high is covered, 0.6 is not;
+- the routes, and the reasons they give for a request they cannot answer.
 
 On the sample data, gold's 1,493 H1 bars from 3 August to 30 October 2026 read through its M5
 and M1 files are all `data`, in about 5 ms, since all three files come from the same minutes;

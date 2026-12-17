@@ -92,9 +92,11 @@ export function viewRuleHighFirst(rule: ViewRule, o: number, h: number, l: numbe
 
 /**
  * How a bar's path was built: `data` when shorter bars cover it and every shorter bar inside
- * is covered in turn wherever a level below exists; `mixed` when shorter bars cover it but some
- * inside had nothing below to cover them, so the rule ordered them at a coarser level than the
- * rest; `rule` when no shorter bars cover it at all.
+ * is covered in turn wherever a level below has bars inside the bar; `mixed` when shorter bars
+ * cover it but some inside had nothing below to cover them, so the rule ordered them at a
+ * coarser level than the rest; `rule` when no shorter bars cover it at all. A level with no
+ * bars anywhere inside the bar (seconds kept for last month only, say) does not count, so a bar
+ * read evenly down to its minutes is `data`.
  */
 export type PathClass = 'data' | 'mixed' | 'rule';
 
@@ -147,6 +149,11 @@ export interface BarInput {
   timeframe: Timeframe;
 }
 
+/** The levels with at least one bar opening in [open, close). */
+export function levelsWithin(levels: PathLevel[], open: number, close: number): PathLevel[] {
+  return levels.filter(l => lowerBound(l.bars.t, open) < lowerBound(l.bars.t, close));
+}
+
 interface Leaf {
   /** Index of its open in the waypoints. */
   at: number;
@@ -162,7 +169,7 @@ interface Leaf {
  * missing bars.
  */
 export function barPath(bar: BarInput, allLevels: PathLevel[], rule: ViewRule, tolerance: number, calendar?: Calendar): BarPath {
-  const levels = finerLevels(allLevels, bar.timeframe);
+  const levels = levelsWithin(finerLevels(allLevels, bar.timeframe), bar.t, bar.close);
   const waypoints: PathWaypoint[] = [];
   const leaves: Leaf[] = [];
   const uses = levels.map(l => ({timeframe: l.timeframe, source: l.source, bars: 0, covered: 0, missing: 0}));
@@ -241,7 +248,8 @@ export function barPath(bar: BarInput, allLevels: PathLevel[], rule: ViewRule, t
  * of bar i in UTC seconds.
  */
 export function pathClasses(bars: Bars, closes: ArrayLike<number>, timeframe: Timeframe, allLevels: PathLevel[], tolerance: number): PathClass[] {
-  const levels = finerLevels(allLevels, timeframe);
+  const finer = finerLevels(allLevels, timeframe);
+  let levels = finer;
   const classes: PathClass[] = [];
   /** 0 covered all the way down, 1 fell back somewhere, -1 not covered. */
   const walk = (t: number, close: number, h: number, l: number, start: number): number => {
@@ -256,6 +264,7 @@ export function pathClasses(bars: Bars, closes: ArrayLike<number>, timeframe: Ti
     return 0;
   };
   for (let i = 0; i < bars.t.length; i++) {
+    levels = levelsWithin(finer, bars.t[i]!, closes[i]!);
     const r = walk(bars.t[i]!, closes[i]!, bars.h[i]!, bars.l[i]!, 0);
     classes.push(r === -1 ? 'rule' : r === 0 ? 'data' : 'mixed');
   }
