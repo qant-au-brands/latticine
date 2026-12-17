@@ -13,7 +13,7 @@ export interface ImportReport {
   placeholders: number;
   /** Dropped: wrong field count or a value that is not a number or a date. */
   malformed: number;
-  /** Dropped: a second bar for a minute already seen (the first is kept). */
+  /** Dropped: another bar for a time already seen (the first is kept). */
   duplicates: number;
   /** Rows found earlier than the row before them (the bars are sorted after reading). */
   outOfOrder: number;
@@ -73,7 +73,7 @@ function parseInstant(date: string, time: string): number {
 
 /**
  * Reads a bar file: one header row, then one bar per row, comma separated, times in UTC,
- * each bar labelled by the minute it opens.
+ * each bar labelled by the time it opens, to the second.
  */
 export function parseBarsCsv(text: string): ParsedFile {
   const lines = text.split('\n');
