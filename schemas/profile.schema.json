@@ -20,7 +20,7 @@
     },
     "ambiguity": {
       "description": "How a bar is decided when filling high first and low first give different fills, and finer bars cannot settle it.",
-      "enum": ["pessimistic", "optimistic", "shortest", "random"]
+      "enum": ["pessimistic", "optimistic", "shortest", "nearest", "random"]
     },
     "finerBars": {
       "description": "Whether such a bar is replayed through finer bars when the run is given them.",

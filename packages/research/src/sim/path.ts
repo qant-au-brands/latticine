@@ -157,6 +157,12 @@ export function shortestHighFirst(o: number, h: number, l: number, c: number): b
   return h - o < o - l;
 }
 
+/** The extreme nearer the open comes first; on a tie, high first when the bar closes below its open. */
+export function nearestHighFirst(o: number, h: number, l: number, c: number): boolean {
+  if (h - o !== o - l) return h - o < o - l;
+  return c < o;
+}
+
 /** Whether anything can fill in a bar with this state. */
 export const anythingLive = (state: BarState) => state.held !== null || state.entries.length > 0 || state.market !== null;
 
@@ -261,6 +267,8 @@ export function ruleTakesHighFirst(rule: AmbiguityRule, a: Walk, b: Walk, o: num
       return a.value === b.value ? shortest : a.value > b.value;
     case 'shortest':
       return shortest;
+    case 'nearest':
+      return nearestHighFirst(o, h, l, c);
     case 'random':
       return draw() < 0.5;
   }

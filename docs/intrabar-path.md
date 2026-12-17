@@ -1,0 +1,96 @@
+# The Path Inside a Bar
+
+A bar gives its open, high, low and close, but not whether the high or the low came first. For
+an analysis that only reads closes this does not matter. For a stop and a target in the same
+bar, it decides the trade. Latticine reads the order from shorter bars of the same instrument
+wherever it has them, and uses a stated rule only where it has not.
+
+## Levels
+
+Every data file of the same symbol with shorter bars is a **level**: an H1 chart of gold can be
+read through its M5, M1 and S1 files, and through its own base bars when it was built from them
+(an M5 chart of an M1 file). One second is the shortest bar a file can hold.
+
+A level **covers** a bar when its bars opening inside the bar's period reach the bar's own high
+and low, each within half a tick of the instrument (exactly, when the instrument is not set
+up). Data from two sources rarely agree to the last digit, so half a tick is as close as two
+prices that round to the same tick can be. A gap in the shorter bars is allowed as long as the
+extremes are there; the path crosses it straight to the next bar's open. When M1 does not
+cover a bar but S1 does, S1 is used.
+
+## Settling a Bar
+
+1. The coarsest level that covers the bar stands for it, bar for bar.
+2. Each of those shorter bars is read the same way, through the coarsest level below it that
+   covers it.
+3. Only the shortest bars reached leave the order of their own high and low to a rule. A bar
+   that opens at one of its extremes needs no rule: the other extreme comes after.
+
+So an H1 bar with M1 and S1 files is read as its sixty minutes, and each minute as its sixty
+seconds where the S1 file covers that minute.
+
+The simulator does the same with its orders, but stops going down as soon as the two walks of a
+bar (high first and low first) give the same fills, since the order inside it can then make no
+difference to the trade. See [simulator.md](simulator.md).
+
+## How a Path Was Built
+
+Each bar is in one of three classes:
+
+| Class | Means |
+|---|---|
+| `data` | Shorter bars cover it, and every shorter bar inside is covered in turn wherever a level below it exists. The path is known down to the shortest bars there are |
+| `mixed` | Shorter bars cover it, but some shorter bar inside had nothing below to cover it, so the rule ordered it at a coarser level than the rest (a minute with no seconds in an hour where the other minutes have them) |
+| `rule` | No shorter bars cover it. Its path is the rule's alone |
+
+The simulator's counts use the same words for its ambiguous bars: settled by shorter bars with
+no rule anywhere inside, mixed, or decided by the rule alone.
+
+## The Rules
+
+Five rules for the simulator, set in the execution profile:
+
+| Rule | High first when |
+|---|---|
+| `pessimistic` | The high-first walk leaves the account lower at the bar's close (the default) |
+| `optimistic` | The high-first walk leaves the account higher |
+| `shortest` | The bar closes below its open (the shorter way round); on an equal close, the high is nearer the open |
+| `nearest` | The high is nearer the open than the low; when both are as far, the bar closes below its open |
+| `random` | A draw from the run's seed and the bar's place, so a run repeats exactly |
+
+`pessimistic` and `optimistic` need orders to compare, so a view of a bar with no orders offers
+`shortest`, `nearest`, high first and low first.
+
+## Times
+
+A shorter bar's open and close are known to the second. Inside the shortest bars the times of
+the high and low are not known; they are placed a third and two thirds of the way through the
+bar and marked as estimated.
+
+## Ticks Later
+
+A tick is a bar whose open, high, low and close are equal. It covers a bar exactly and never
+needs a rule, so tick data would fit as one more level under the shortest bars, with nothing
+else changed.
+
+## Checks
+
+`packages/research/test/path.test.ts` builds bars by hand:
+
+- an ambiguous minute read through its seconds; the same minute with no seconds left to the
+  rule, making the hour mixed; seconds that miss the minute's high, or its low, not covering it;
+- a gap with the extremes still there; the extremes inside the gap, so the minutes do not cover
+  the hour and the seconds do; and the rule when no level reaches them;
+- half a tick: a minute 0.005 below the hour's high covers it with a tick of 0.01, and 0.006
+  below does not; with no tick, only an exact match covers;
+- the `nearest` rule, on its own and in a run;
+- the path of one hour for the view: alone, through minutes and seconds (with the bars each
+  level used, those it covered and those missing), and mixed;
+- the simulator and the view giving the same path through an hour under `shortest`.
+
+On the sample data, gold's 1,493 H1 bars from 3 August to 30 October 2026 read through its M5
+and M1 files are all `data`, in about 5 ms, since all three files come from the same minutes;
+AUDUSD's 18,430 M5 bars read through its M1 file are all `data` too. Six planted faults (levels
+ignored, no going down a level, the tolerance ignored, the nearest rule reversed, the view not
+going below the first level, and a level counted as covering when it misses the low) each fail
+at least one test.

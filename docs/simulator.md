@@ -40,10 +40,13 @@ When both walks give the same fills, the order of the extremes did not matter (o
 was in reach) and the bar is decided by its path. When they differ, the bar is **ambiguous** and
 is decided, in order, by:
 
-1. **Finer bars.** When the profile allows it and the run is given shorter bars of the same
-   instrument that reach the bar's own high and low (M1 under H1, say), the bar's period is
-   replayed through them with the same live orders. A finer bar that is itself ambiguous is
-   decided by the rule; finer bars are not refined again.
+1. **Shorter bars.** When the profile allows it, the run can be given any number of levels of
+   shorter bars of the same instrument (M5, M1 and S1 under H1, say). The coarsest level that
+   covers the bar, its bars reaching the bar's own high and low within half a tick, replays the
+   bar's period with the same live orders; a market order still fills at the bar's own open. A
+   shorter bar that is itself ambiguous is settled the same way one level down, and only at the
+   shortest level, or where nothing covers, does the rule decide. How the levels are chosen and
+   checked is in [intrabar-path.md](intrabar-path.md).
 2. **The profile's rule:**
    - `pessimistic` (the default) takes the walk that leaves the account lower at the bar's
      close, counting the fills, their costs and any open position valued at the close;
@@ -51,17 +54,20 @@ is decided, in order, by:
    - `shortest` takes the shorter walk, which is high first when the bar closes below its open
      and low first when above; when the close equals the open, the extreme nearer the open
      comes first;
+   - `nearest` takes the extreme nearer the open first; when both are as far, it goes by the
+     close as `shortest` does;
    - `random` draws from the run's seed and the bar's number, so a run repeats exactly.
 
    `pessimistic` and `optimistic` fall back to `shortest` when both walks leave the account
    the same.
 
-Every run counts its ambiguous bars, how many finer bars settled and how many the rule decided,
-and its ambiguous trades: those with a bar decided by the rule anywhere from the entry's bar to
-the exit's.
+Every run counts its ambiguous bars and how each was settled: by shorter bars with no rule
+anywhere inside, **mixed** (shorter bars, but some shorter bar inside needed the rule), or by the
+rule alone; the level that covered each; and its ambiguous trades, those with a bar or a shorter
+bar decided by the rule anywhere from the entry's bar to the exit's.
 
 **Limit.** A real path can visit an extreme more than once. Two walks per bar cannot see that;
-finer bars narrow it.
+shorter bars narrow it, down to the shortest level there is.
 
 ## Prices and costs
 
@@ -123,13 +129,14 @@ instrument and be wrong for the next; copy the file and set the costs of what yo
   (already inside the gross), commission, financing, the net result, and whether it is
   ambiguous. Each fill gives its bar, its time, its price, why it happened (market, stop, limit,
   target, forced, reverse or end of data), how it filled (at the open, past its level at the
-  open, at its level, or at the close) and what decided it (the path, finer bars or the rule).
+  open, at its level, or at the close), what decided it (the path, shorter bars or the rule) and
+  the timeframe of the bar it filled in.
 - **The path.** For every bar with a fill or a decided order, its waypoints in the order taken:
   the open, the extremes and fills along the walk used, then the close. A bar where the order
-  did not matter follows the shorter walk; a bar settled by finer bars gives the finer bars'
-  waypoints and times.
-- **Counts.** Bars, closed bars, ambiguous bars (settled by finer bars, and decided by the
-  rule), trades and ambiguous trades.
+  did not matter follows the shorter walk; a bar settled by shorter bars gives their waypoints
+  and times.
+- **Counts.** Bars, closed bars, ambiguous bars (settled by shorter bars, mixed, and decided by
+  the rule alone, with the level that covered each), trades and ambiguous trades.
 
 ## The cases
 
@@ -151,7 +158,7 @@ close fills at the next bar's open.
 | Bars | Orders | Expected |
 |---|---|---|
 | 11:00 100, 102.5, 97.5, 100.5 | Long at market, stop 98, target 102 | Pessimistic: out at the stop, 98, decided by the rule; 1 ambiguous bar, 1 ambiguous trade; the path kept goes low first. Optimistic: out at the target. Shortest: the stop (the bar closes above its open); with the close at 99.5, the target. Random: the same answer for the same seed, both answers across seeds |
-| The same, with M1 bars 11:00 100, 102.5, 99.75, 102.25; 11:01 102.25, 102.25, 97.5, 99; 11:02 99, 100.75, 98.75, 100.5 | The same | Out at the target, 102, at 11:00, decided by finer bars; 1 ambiguous bar, 0 decided by the rule, the trade not ambiguous. With finer bars off in the profile, or with M1 bars that miss the bar's high, the rule decides |
+| The same, with M1 bars 11:00 100, 102.5, 99.75, 102.25; 11:01 102.25, 102.25, 97.5, 99; 11:02 99, 100.75, 98.75, 100.5 | The same | In at 100 at the hour's open; out at the target, 102, at 11:00, decided by shorter bars (M1); 1 ambiguous bar, 0 decided by the rule, the trade not ambiguous. With shorter bars off in the profile, or with M1 bars that miss the bar's high, the rule decides |
 | 11:00 100, 102, 98.5, 101.5 | Long stop at 101, stop 99 | Pessimistic: in at 101 and out at 99 in the same bar. Optimistic: in at 101 and still open at the close |
 | 11:00 100, 102, 98, 100.5 | Long stop at 101 and short stop at 99 together | Pessimistic: short at 99 (1.5 down at the close, against 0.5 down for the long). Optimistic: long at 101 |
 
@@ -216,7 +223,7 @@ Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 
 - **The sample data.** Gold's H1 bars from 3 August to 30 October 2026 (1,493 bars) are run with
   random entries on about one bar in seven while flat, with a stop and target 0.4 of a bar's
   range away, first alone and then with the M1 bars of the same period. Alone, 36 bars are
-  ambiguous and the rule decides all 36. With the M1 bars, 31 are settled by them and the rule
-  decides 5, each in a minute bar that reaches both the stop and the target (four of them at or
-  just after the Sunday open). Up to the first ambiguous trade the two runs match trade for
+  ambiguous and the rule decides all 36. With the M1 bars, 31 are settled by them and 5 are
+  mixed: in each, one minute bar reaches both the stop and the target, and the rule decides that
+  minute (four of them at or just after the Sunday open). Up to the first ambiguous trade the two runs match trade for
   trade, and a second run gives an identical result. Each run takes a few milliseconds.

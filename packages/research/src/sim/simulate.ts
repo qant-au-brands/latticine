@@ -7,7 +7,7 @@
  * for bars where the order of the high and low matters, forced exits and costs.
  */
 
-import {type Bars, type Calendar, DAY_MS, MINUTE_MS, type SessionBars, shutThroughout, type Timeframe, TIMEFRAME_SECONDS, toYmd, ymdToMs} from '@latticine/core';
+import {type Calendar, DAY_MS, MINUTE_MS, type SessionBars, shutThroughout, type Timeframe, TIMEFRAME_SECONDS, toYmd, ymdToMs} from '@latticine/core';
 import {stopsInDay} from '../frame/session.ts';
 import {barClose, barCloses} from '../frame/time.ts';
 import {Rng} from '../stats/rng.ts';
@@ -28,6 +28,7 @@ import {
   type Walk,
   walkBar,
 } from './path.ts';
+import {coverOf, finerLevels, type PathLevel, toleranceFor} from './levels.ts';
 import {costsFor, type Profile} from './profile.ts';
 
 export interface EntryOrder {
@@ -60,7 +61,10 @@ export interface PositionView {
 /** Called at the close of every bar, after its fills and any forced exit. */
 export type Decide = (bar: number, position: PositionView) => Instruction | null | undefined;
 
-/** What settled a fill: a path both walks agreed on, finer bars, or the profile's rule. */
+/**
+ * What settled a fill: the bar's own walks agreeing ('path'), a shorter bar whose walks agreed
+ * ('finer bars'), or the profile's rule.
+ */
 export type Decider = 'path' | 'finer bars' | 'rule';
 
 export interface Fill {
@@ -71,6 +75,8 @@ export interface Fill {
   reason: FillReason;
   how: FillHow;
   decidedBy: Decider;
+  /** The timeframe of the bar it filled in: the run's own, or a shorter level's. */
+  timeframe: Timeframe;
 }
 
 export interface Waypoint {
@@ -114,8 +120,14 @@ export interface SimCounts {
   closedBars: number;
   /** Bars where high first and low first gave different fills. */
   ambiguousBars: number;
+  /** Settled by shorter bars with no rule anywhere inside. */
   byFinerBars: number;
+  /** Settled by shorter bars, but some shorter bar inside needed the rule. */
+  mixed: number;
+  /** No shorter bars covered them, so the rule decided. */
   byRule: number;
+  /** The ambiguous bars each level of shorter bars covered first (by finer bars or mixed). */
+  byLevel: Partial<Record<Timeframe, number>>;
   trades: number;
   ambiguousTrades: number;
 }
@@ -132,22 +144,15 @@ export interface SimOptions {
   symbol: string;
   profile: Profile;
   decide: Decide;
-  /** Shorter bars of the same instrument, to settle ambiguous bars when the profile allows. */
-  finer?: {bars: Bars; timeframe: Timeframe};
+  /**
+   * Shorter bars of the same instrument, any number of levels, to settle ambiguous bars when the
+   * profile allows (see levels.ts).
+   */
+  levels?: PathLevel[];
+  /** The instrument's tick: shorter bars cover a bar when they reach its high and low within half of it. Exact when left out. */
+  tickSize?: number;
   /** For the `random` rule. 1 when left out. */
   seed?: number;
-}
-
-/** The first index whose value is at least `x`. */
-function lowerBound(values: number[], x: number): number {
-  let lo = 0;
-  let hi = values.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (values[mid]! < x) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
 }
 
 interface Window {
@@ -171,7 +176,7 @@ interface Live {
   path: Waypoint[];
 }
 
-type TaggedFill = PathFill & {t: number; decidedBy: Decider};
+type TaggedFill = PathFill & {t: number; decidedBy: Decider; timeframe: Timeframe};
 
 function checkLevel(spec: LevelSpec | undefined, where: string): void {
   if (spec === undefined) return;
@@ -193,12 +198,15 @@ export function simulate(options: SimOptions): SimResult {
   const nextOpen = new Int32Array(n).fill(-1);
   for (let i = n - 2; i >= 0; i--) nextOpen[i] = open[i + 1] ? i + 1 : nextOpen[i + 1]!;
 
-  const finer = profile.finerBars ? options.finer : undefined;
-  const finerSeconds = finer ? TIMEFRAME_SECONDS[finer.timeframe] : 0;
-  const finerOpen = new Map<number, boolean>();
-  const isFinerOpen = (j: number) => {
-    let v = finerOpen.get(j);
-    if (v === undefined) finerOpen.set(j, (v = !shutThroughout(calendar, finer!.bars.t[j]! * 1000, finerSeconds)));
+  const levels = profile.finerBars ? finerLevels(options.levels ?? [], timeframe) : [];
+  const tolerance = toleranceFor(options.tickSize);
+  // Each shorter bar draws its own step of the random rule's sequence, after the run's bars.
+  const stepBase: number[] = [];
+  levels.reduce((base, level) => (stepBase.push(base), base + level.bars.t.length), n);
+  const levelOpen = levels.map(() => new Map<number, boolean>());
+  const isLevelOpen = (k: number, j: number) => {
+    let v = levelOpen[k]!.get(j);
+    if (v === undefined) levelOpen[k]!.set(j, (v = !shutThroughout(calendar, levels[k]!.bars.t[j]! * 1000, TIMEFRAME_SECONDS[levels[k]!.timeframe])));
     return v;
   };
 
@@ -230,7 +238,7 @@ export function simulate(options: SimOptions): SimResult {
   let live = null as Live | null;
   let lastDay: number | null = null;
   const trades: Trade[] = [];
-  const counts: SimCounts = {bars: n, closedBars: 0, ambiguousBars: 0, byFinerBars: 0, byRule: 0, trades: 0, ambiguousTrades: 0};
+  const counts: SimCounts = {bars: n, closedBars: 0, ambiguousBars: 0, byFinerBars: 0, mixed: 0, byRule: 0, byLevel: {}, trades: 0, ambiguousTrades: 0};
 
   const pay = (target: Live, f: PathFill) => {
     const buy = (f.kind === 'entry') === (f.side === 'long');
@@ -244,7 +252,7 @@ export function simulate(options: SimOptions): SimResult {
     const touched: Live[] = live ? [live] : [];
     if (live && ruled) live.ambiguous = true;
     for (const f of fills) {
-      const fill: Fill = {bar: i, t: f.t, price: f.price, reason: f.reason, how: f.how, decidedBy: f.decidedBy};
+      const fill: Fill = {bar: i, t: f.t, price: f.price, reason: f.reason, how: f.how, decidedBy: f.decidedBy, timeframe: f.timeframe};
       if (f.kind === 'entry') {
         live = {side: f.side, size: f.size, entry: fill, stop: f.stop ?? null, target: f.target ?? null, spreadPaid: 0, slippagePaid: 0, commission: 0, financing: 0, ambiguous: ruled, path: []};
         pay(live, f);
@@ -276,59 +284,74 @@ export function simulate(options: SimOptions): SimResult {
     return touched;
   };
 
-  const tag = (w: Walk, i: number, t: number, decidedBy: Decider) => ({
-    fills: w.fills.map(f => ({...f, t, decidedBy})),
+  const tag = (w: Walk, i: number, t: number, decidedBy: Decider, tf: Timeframe) => ({
+    fills: w.fills.map(f => ({...f, t, decidedBy, timeframe: tf})),
     points: w.points.map(p => ({bar: i, t, kind: p.kind, price: p.price})),
   });
 
-  /** Replays an ambiguous bar through its finer bars, or null when they cannot settle it. */
-  const replayFiner = (i: number, start: BarState) => {
-    if (!finer) return null;
-    const lo = lowerBound(finer.bars.t, bars.t[i]!);
-    const hi = lowerBound(finer.bars.t, closes[i]!);
-    if (lo >= hi) return null;
-    let fh = -Infinity;
-    let fl = Infinity;
-    for (let j = lo; j < hi; j++) {
-      fh = Math.max(fh, finer.bars.h[j]!);
-      fl = Math.min(fl, finer.bars.l[j]!);
-    }
-    // Finer bars are used only when they reach the bar's own high and low.
-    if (fh !== bars.h[i] || fl !== bars.l[i]) return null;
+  interface Settled {
+    fills: TaggedFill[];
+    points: Waypoint[];
+    end: BarState;
+    /** Shorter bars (or this bar) the rule decided. */
+    ruled: number;
+    /** The level that covered this bar, or null. */
+    level: number | null;
+  }
 
-    let s = start;
-    let ruled = false;
+  /**
+   * Replays an ambiguous shorter bar (or the run's bar, at `start` 0) through the first level
+   * from `start` that covers it, each of its bars settled the same way in turn; at the shortest
+   * level, or where nothing covers, the rule decides. `step` is the bar's place in the random
+   * rule's sequence.
+   */
+  const settle = (i: number, s: BarState, t: number, close: number, o: number, h: number, l: number, c: number, tf: Timeframe, start: number, step: number, a: Walk, b: Walk): Settled => {
+    const cover = coverOf(levels, start, t, close, h, l, tolerance);
+    if (!cover) {
+      const w = ruleTakesHighFirst(profile.ambiguity, a, b, o, h, l, c, () => Rng.forStep(seed, step).nextF64()) ? a : b;
+      return {...tag(w, i, t, 'rule', tf), end: w.end, ruled: 1, level: null};
+    }
+    const level = levels[cover.level]!;
+    const fb = level.bars;
+    let state = s;
+    let ruled = 0;
     const fills: TaggedFill[] = [];
     const points: Waypoint[] = [];
-    for (let j = lo; j < hi; j++) {
-      if (!anythingLive(s)) break;
-      if (!isFinerOpen(j)) continue;
-      const [o, h, l, c] = [finer.bars.o[j]!, finer.bars.h[j]!, finer.bars.l[j]!, finer.bars.c[j]!];
-      const a = walkBar(s, o, h, l, c, true, costs);
-      const b = walkBar(s, o, h, l, c, false, costs);
-      let w: Walk;
-      let by: Decider;
-      if (sameFills(a, b)) {
-        w = shortestHighFirst(o, h, l, c) ? a : b;
-        by = 'finer bars';
-      } else {
-        w = ruleTakesHighFirst(profile.ambiguity, a, b, o, h, l, c, () => Rng.forStep(seed, n + j).nextF64()) ? a : b;
-        by = 'rule';
-        ruled = true;
-      }
-      const tagged = tag(w, i, finer.bars.t[j]!, by);
+    if (state.market) {
+      // A market order fills at this bar's own open, which the shorter bars may not start at.
+      const atOpen = walkBar(state, o, o, o, o, true, costs);
+      const tagged = tag(atOpen, i, t, 'path', tf);
       fills.push(...tagged.fills);
-      points.push(...tagged.points);
-      s = w.end;
+      points.push(...tagged.points.filter(p => p.kind === 'entry' || p.kind === 'exit'));
+      state = atOpen.end;
     }
-    return {fills, points, end: s, ruled};
+    for (let j = cover.lo; j < cover.hi; j++) {
+      if (!anythingLive(state)) break;
+      if (!isLevelOpen(cover.level, j)) continue;
+      const [fo, fh, fl, fc] = [fb.o[j]!, fb.h[j]!, fb.l[j]!, fb.c[j]!];
+      const fa = walkBar(state, fo, fh, fl, fc, true, costs);
+      const fz = walkBar(state, fo, fh, fl, fc, false, costs);
+      let part: Settled;
+      if (sameFills(fa, fz)) {
+        const w = shortestHighFirst(fo, fh, fl, fc) ? fa : fz;
+        part = {...tag(w, i, fb.t[j]!, 'finer bars', level.timeframe), end: w.end, ruled: 0, level: null};
+      } else {
+        const fclose = Math.min(fb.t[j]! + TIMEFRAME_SECONDS[level.timeframe], close);
+        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, fa, fz);
+      }
+      fills.push(...part.fills);
+      points.push(...part.points);
+      ruled += part.ruled;
+      state = part.end;
+    }
+    return {fills, points, end: state, ruled, level: cover.level};
   };
 
   const closeAt = (i: number, price: number, reason: FillReason) => {
     const held = state.held!;
     const fillPrice = atData(held.side === 'short', price, true, costs);
     const t = closes[i]!;
-    const touched = record(i, [{kind: 'exit', side: held.side, size: held.size, price: fillPrice, reason, how: 'close', slipped: true, t, decidedBy: 'path'}], false);
+    const touched = record(i, [{kind: 'exit', side: held.side, size: held.size, price: fillPrice, reason, how: 'close', slipped: true, t, decidedBy: 'path', timeframe}], false);
     for (const l of touched) {
       // A bar already on the path (it had a fill) ends at its close; otherwise give its open and close.
       if (l.path.at(-1)?.bar !== i) l.path.push({bar: i, t: bars.t[i]!, kind: 'open', price: bars.o[i]!}, {bar: i, t, kind: 'close', price});
@@ -411,22 +434,20 @@ export function simulate(options: SimOptions): SimResult {
       let decided = false;
       if (sameFills(a, b)) {
         const w = shortestHighFirst(o, h, l, c) ? a : b;
-        ({fills, points} = tag(w, i, bars.t[i]!, 'path'));
+        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));
         end = w.end;
       } else {
         decided = true;
         counts.ambiguousBars++;
-        const viaFiner = replayFiner(i, state);
-        if (viaFiner) {
-          ({fills, points, end, ruled} = viaFiner);
-          if (ruled) counts.byRule++;
+        const settled = settle(i, state, bars.t[i]!, closes[i]!, o, h, l, c, timeframe, 0, i, a, b);
+        ({fills, points, end} = settled);
+        ruled = settled.ruled > 0;
+        if (settled.level === null) counts.byRule++;
+        else {
+          if (ruled) counts.mixed++;
           else counts.byFinerBars++;
-        } else {
-          ruled = true;
-          counts.byRule++;
-          const w = ruleTakesHighFirst(profile.ambiguity, a, b, o, h, l, c, () => Rng.forStep(seed, i).nextF64()) ? a : b;
-          ({fills, points} = tag(w, i, bars.t[i]!, 'rule'));
-          end = w.end;
+          const tf = levels[settled.level]!.timeframe;
+          counts.byLevel[tf] = (counts.byLevel[tf] ?? 0) + 1;
         }
       }
       const touched = record(i, fills, ruled);

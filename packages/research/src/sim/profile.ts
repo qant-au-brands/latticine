@@ -7,7 +7,7 @@
 export const PRICE_BASES = ['bid', 'mid'] as const;
 export type PriceBasis = (typeof PRICE_BASES)[number];
 
-export const AMBIGUITY_RULES = ['pessimistic', 'optimistic', 'shortest', 'random'] as const;
+export const AMBIGUITY_RULES = ['pessimistic', 'optimistic', 'shortest', 'nearest', 'random'] as const;
 export type AmbiguityRule = (typeof AMBIGUITY_RULES)[number];
 
 export const FLAT_POINTS = ['never', 'weekEnd', 'dayEnd', 'everyStop'] as const;

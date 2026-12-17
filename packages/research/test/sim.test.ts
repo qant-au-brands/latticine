@@ -115,18 +115,19 @@ describe('both sides reachable', () => {
       [`${DAY} 11:01`, 102.25, 102.25, 97.5, 99],
       [`${DAY} 11:02`, 99, 100.75, 98.75, 100.5],
     ];
-    const finer = {bars: barsOf(FX, minutes) as Bars, timeframe: 'M1' as const};
-    const r = run(FX, BOTH, {0: market('long', 98, 102)}, PLAIN, {finer});
+    const levels = [{bars: barsOf(FX, minutes) as Bars, timeframe: 'M1' as const, source: 'minutes'}];
+    const r = run(FX, BOTH, {0: market('long', 98, 102)}, PLAIN, {levels});
     const t = r.trades[0]!;
-    expect(t.entry).toMatchObject({bar: 1, price: 100, decidedBy: 'finer bars'});
-    expect(t.exit).toMatchObject({bar: 1, t: at(FX, `${DAY} 11:00`), price: 102, reason: 'target', decidedBy: 'finer bars'});
+    // The market entry fills at the hour's own open, which no ordering of the hour decides.
+    expect(t.entry).toMatchObject({bar: 1, price: 100, decidedBy: 'path', timeframe: 'H1'});
+    expect(t.exit).toMatchObject({bar: 1, t: at(FX, `${DAY} 11:00`), price: 102, reason: 'target', decidedBy: 'finer bars', timeframe: 'M1'});
     expect(t.ambiguous).toBe(false);
-    expect(r.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, byRule: 0, ambiguousTrades: 0});
+    expect(r.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, mixed: 0, byRule: 0, byLevel: {M1: 1}, ambiguousTrades: 0});
 
     // Not when the profile turns them off, nor when they miss the bar's own high.
-    expect(run(FX, BOTH, {0: market('long', 98, 102)}, profileWith({finerBars: false}), {finer}).counts.byRule).toBe(1);
+    expect(run(FX, BOTH, {0: market('long', 98, 102)}, profileWith({finerBars: false}), {levels}).counts.byRule).toBe(1);
     const short: Row[] = minutes.map(([t, o, h, l, c], k) => [t, o, k === 0 ? 102.25 : h, l, c]);
-    expect(run(FX, BOTH, {0: market('long', 98, 102)}, PLAIN, {finer: {bars: barsOf(FX, short), timeframe: 'M1'}}).counts.byRule).toBe(1);
+    expect(run(FX, BOTH, {0: market('long', 98, 102)}, PLAIN, {levels: [{bars: barsOf(FX, short), timeframe: 'M1', source: 'minutes'}]}).counts.byRule).toBe(1);
   });
 
   it('an entry and its own stop in one bar: pessimistic takes the worse of stopped and held to the close', () => {
@@ -317,18 +318,21 @@ describe('the sample data', () => {
     const alone = simulate(options);
     const aloneMs = performance.now() - started;
     started = performance.now();
-    const withM1 = simulate({...options, finer: {bars: m1.bars, timeframe: 'M1'}});
+    const withM1 = simulate({...options, levels: [{bars: m1.bars, timeframe: 'M1', source: 'XAUUSD-M1'}], tickSize: 0.01});
     const withMs = performance.now() - started;
     console.log(`XAUUSD H1 ${bars.t.length} bars: alone ${JSON.stringify(alone.counts)} in ${aloneMs.toFixed(0)} ms; with M1 ${JSON.stringify(withM1.counts)} in ${withMs.toFixed(0)} ms`);
 
     expect(alone.counts.ambiguousBars).toBeGreaterThan(20);
     expect(alone.counts.byRule).toBe(alone.counts.ambiguousBars);
-    expect(withM1.counts.byFinerBars + withM1.counts.byRule).toBe(withM1.counts.ambiguousBars);
-    expect(withM1.counts.byRule).toBeLessThan(alone.counts.byRule / 5);
+    expect(withM1.counts.byFinerBars + withM1.counts.mixed + withM1.counts.byRule).toBe(withM1.counts.ambiguousBars);
+    expect(withM1.counts.byLevel.M1).toBe(withM1.counts.byFinerBars + withM1.counts.mixed);
+    // Bars the rule still has a hand in: those M1 did not cover, and those with a minute inside that the rule decided.
+    expect(withM1.counts.byRule + withM1.counts.mixed).toBeLessThan(alone.counts.byRule / 5);
     // What the rule still decides are minutes that reach both the stop and the target.
     const minute = new Map(m1.bars.t.map((t, j) => [t, j]));
     for (const t of withM1.trades.filter(x => x.ambiguous)) {
       for (const f of [t.entry, t.exit].filter(x => x.decidedBy === 'rule')) {
+        expect(f.timeframe).toBe('M1');
         const j = minute.get(f.t)!;
         expect(m1.bars.h[j]!).toBeGreaterThanOrEqual(Math.max(t.stop!, t.target!));
         expect(m1.bars.l[j]!).toBeLessThanOrEqual(Math.min(t.stop!, t.target!));
