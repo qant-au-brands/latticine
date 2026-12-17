@@ -401,6 +401,19 @@ button.primary {
   color: var(--muted);
 }
 
+.dialog .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dialog .field .select-button {
+  font-size: 14px;
+}
+
 .dialog .hint {
   margin: -6px 0 12px;
 }
@@ -759,4 +772,122 @@ table.results .small-p {
 .season-detail dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* The app's own drop-down: a button and a list, styled from the theme. */
+.select {
+  display: inline-flex;
+  position: relative;
+  min-width: 0;
+}
+
+.dialog .field .select,
+.chip-editor .select {
+  display: flex;
+}
+
+.select-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  color: var(--text);
+}
+
+.select-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.select-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-caret {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--muted);
+}
+
+.select-pop {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  overflow: hidden;
+}
+
+.select-pop.above {
+  transform: translateY(-100%);
+}
+
+.select-search {
+  margin: 6px;
+  flex: none;
+}
+
+.select-list {
+  overflow-y: auto;
+  padding: 4px 0;
+  outline: none;
+}
+
+.select-group {
+  padding: 8px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.select-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.select-option.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.select-option[aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.select-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13px;
 }

@@ -4,6 +4,7 @@ import {api, type DatasetInfo, type MeasureKey, type SeasonalityResult, type Sea
 import {type Correction, figureKey, figureName, formatDifference, formatValue, Heatmap, passes} from './Heatmap.tsx';
 import {fromInput, toInput} from './dates.ts';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
+import {Select} from './Select.tsx';
 
 interface Props {
   doc: SeasonDoc;
@@ -75,14 +76,12 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
             </button>
           ))}
         </div>
-        <select aria-label="Calendar" value={doc.calendar} onChange={e => set({calendar: e.target.value})}>
-          {calendars.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-              {file?.defaultCalendar === c.id ? ' (default for this file)' : ''}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Calendar"
+          value={doc.calendar}
+          onChange={calendar => set({calendar})}
+          options={calendars.map(c => ({value: c.id, label: c.name, hint: file?.defaultCalendar === c.id ? 'default for this file' : undefined, title: c.description}))}
+        />
       </div>
 
       <form className="event-form" onSubmit={submit}>

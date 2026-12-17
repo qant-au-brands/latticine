@@ -4,6 +4,7 @@ import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type Serie
 import {Chart, type PlottedIndicator} from './Chart.tsx';
 import {daySpan, fromInput, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
+import {Select, type SelectOption} from './Select.tsx';
 
 interface Props {
   doc: ChartDoc;
@@ -109,6 +110,20 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
     setEditing(instance.uid);
   };
 
+  // The picker: an expression first, then the indicators by group, each searchable by its description.
+  const pickerOptions = useMemo<SelectOption[]>(
+    () => [
+      {value: EXPR, label: 'Expression…', hint: 'type your own', keywords: 'formula custom'},
+      ...GROUPS.flatMap(([group, label]) =>
+        catalogue
+          .filter(d => d.group === group)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(d => ({value: d.id, label: d.name, group: label, title: d.description, keywords: d.description})),
+      ),
+    ],
+    [catalogue],
+  );
+
   const suggestions = useMemo(() => {
     const longer = TIMEFRAMES.filter(tf => TIMEFRAME_SECONDS[tf] > TIMEFRAME_SECONDS[doc.timeframe]);
     const symbols = [...new Set(datasets.map(d => d.symbol))].filter(s => s !== dataset?.symbol);
@@ -164,36 +179,15 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
           </>
         )}
 
-        <select value={doc.calendar} onChange={e => set({calendar: e.target.value})} aria-label="Calendar" title={calendar?.description}>
-          {calendars.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Calendar"
+          title={calendar?.description}
+          value={doc.calendar}
+          onChange={calendar => set({calendar})}
+          options={calendars.map(c => ({value: c.id, label: c.name, title: c.description}))}
+        />
 
-        <select
-          value=""
-          onChange={e => {
-            if (e.target.value) addIndicator(e.target.value);
-          }}
-          aria-label="Add indicator"
-        >
-          <option value="">Add indicator…</option>
-          <option value={EXPR}>Expression…</option>
-          {GROUPS.map(([group, label]) => {
-            const members = catalogue.filter(d => d.group === group).sort((a, b) => a.name.localeCompare(b.name));
-            return members.length === 0 ? null : (
-              <optgroup key={group} label={label}>
-                {members.map(d => (
-                  <option key={d.id} value={d.id} title={d.description}>
-                    {d.name}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
+        <Select label="Add indicator" className="add-indicator" placeholder="Add indicator…" value="" onChange={addIndicator} options={pickerOptions} />
       </div>
 
       <datalist id={listId}>
@@ -292,11 +286,12 @@ function ItemEditor({item, def, listId, error, onApply, onClose}: EditorProps) {
             <label key={p.key}>
               {p.label}
               {p.type === 'choice' ? (
-                <select value={String(draft.params[p.key] ?? p.default)} onChange={e => setDraft({...draft, params: {...draft.params, [p.key]: e.target.value}})}>
-                  {p.options!.map(o => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </select>
+                <Select
+                  label={p.label}
+                  value={String(draft.params[p.key] ?? p.default)}
+                  onChange={v => setDraft({...draft, params: {...draft.params, [p.key]: v}})}
+                  options={p.options!.map(o => ({value: o, label: o}))}
+                />
               ) : (
                 <input
                   type="number"

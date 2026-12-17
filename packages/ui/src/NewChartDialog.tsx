@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import type {DatasetInfo} from './api.ts';
 import {type NewDoc, SEASON_TIMEFRAMES} from './model.ts';
+import {Select} from './Select.tsx';
 
 interface Props {
   datasets: DatasetInfo[];
@@ -96,28 +97,26 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
 
         {kind !== 'event' ? (
           <>
-            <label>
-              Data file
-              <select value={dataset} onChange={e => pickDataset(e.target.value)} autoFocus>
-                {datasets.map(d => (
-                  <option key={d.id} value={d.id}>
-                    {d.symbol} ({d.file}, {megabytes(d.bytes)})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field">
+              <span>Data file</span>
+              <Select
+                label="Data file"
+                autoFocus
+                value={dataset}
+                onChange={pickDataset}
+                options={datasets.map(d => ({value: d.id, label: d.symbol, hint: `${d.file}, ${d.baseTimeframe}, ${megabytes(d.bytes)}`, keywords: d.file}))}
+              />
+            </div>
 
-            <label>
-              Calendar
-              <select value={calendar} onChange={e => setCalendar(e.target.value)}>
-                {calendars.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {info(dataset)?.defaultCalendar === c.id ? ' (default for this file)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field">
+              <span>Calendar</span>
+              <Select
+                label="Calendar"
+                value={calendar}
+                onChange={setCalendar}
+                options={calendars.map(c => ({value: c.id, label: c.name, hint: info(dataset)?.defaultCalendar === c.id ? 'default for this file' : undefined, title: c.description}))}
+              />
+            </div>
             {chosenCalendar?.description && <p className="hint">{chosenCalendar.description}</p>}
             {kind === 'season' && <p className="hint">The grid is drawn in this calendar&rsquo;s local time, by the weekday of its trading days.</p>}
           </>
@@ -134,14 +133,10 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
           </fieldset>
         )}
 
-        <label>
-          Timeframe
-          <select value={timeframe} onChange={e => setTimeframe(e.target.value as Timeframe)}>
-            {offered.map(tf => (
-              <option key={tf}>{tf}</option>
-            ))}
-          </select>
-        </label>
+        <div className="field">
+          <span>Timeframe</span>
+          <Select<Timeframe> label="Timeframe" value={offered.includes(timeframe) ? timeframe : ''} onChange={setTimeframe} options={offered.map(tf => ({value: tf, label: tf}))} />
+        </div>
         {offered.length === 0 && <p className="hint">This file&rsquo;s bars are too long for a time-of-day grid, which takes M15 to H4.</p>}
 
         <div className="dialog-actions">
