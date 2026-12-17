@@ -15,7 +15,7 @@ import {
 // a shorter one over the days they share.
 
 const repo = new URL('../../../', import.meta.url);
-const spec = (id: string) => JSON.parse(readFileSync(new URL(`calendars/${id}.json`, repo), 'utf8')) as CalendarSpec;
+const spec = (id: string) => JSON.parse(readFileSync(new URL(`exchanges/${id}.json`, repo), 'utf8')) as CalendarSpec;
 
 const FILES: Record<string, Partial<Record<Timeframe, string>>> = {
   AUDUSD: {

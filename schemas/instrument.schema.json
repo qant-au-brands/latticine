@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Latticine instrument",
+  "description": "What a symbol in the data files is: the exchange whose hours it trades in, and what its prices are and are worth. One file per instrument in instruments/, named after its symbol. Your own copies live in ~/.latticine/instruments/ (or LATTICINE_HOME) and replace a shipped file with the same symbol.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["symbol", "name", "exchange", "kind", "priceBasis", "tickSize", "tickValue", "currency", "digits"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "symbol": {
+      "description": "As the data files name it, such as AUDUSD.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+    },
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "exchange": {
+      "description": "The id of the exchange whose hours it trades in.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "kind": {"enum": ["fx", "metal", "index", "future", "stock", "crypto", "other"]},
+    "priceBasis": {
+      "description": "What the prices in its files are: the bid, the mid or the last trade.",
+      "enum": ["bid", "mid", "last"]
+    },
+    "tickSize": {
+      "description": "The smallest step the price moves in.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "tickValue": {
+      "description": "What one tick is worth for one contract, in the currency below.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "currency": {
+      "description": "A three-letter currency code, such as USD.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "contractSize": {
+      "description": "Units in one contract or lot, such as 100000 for a currency pair or 100 troy ounces of gold.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "digits": {
+      "description": "Decimal places a price is shown with.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    }
+  }
+}

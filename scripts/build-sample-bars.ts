@@ -23,7 +23,7 @@ import {createInterface} from 'node:readline';
 import {
   Calendar,
   type CalendarSpec,
-  defaultCalendarFor,
+  defaultExchangeFor,
   type ImportReport,
   parseBarsCsv,
   resample,
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
     console.error('usage: npx tsx scripts/build-sample-bars.ts <history.txt> [...] [--out <dir>]');
     process.exit(2);
   }
-  const specs = await loadCalendars(path.join(repo, 'calendars'));
+  const specs = await loadCalendars(path.join(repo, 'exchanges'));
   for (const input of inputs) await build(input, specs, outDir);
 }
 
@@ -175,7 +175,7 @@ async function build(file: string, specs: CalendarSpec[], outDir: string): Promi
     }
     if (!symbol) symbol = parsed.symbol;
     if (!calendar) {
-      calendarId = defaultCalendarFor(symbol, specs);
+      calendarId = defaultExchangeFor(symbol, [], specs);
       calendar = new Calendar(specs.find(s => s.id === calendarId)!);
     }
     const v = parsed.bars.v;

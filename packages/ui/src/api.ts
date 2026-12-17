@@ -190,7 +190,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   datasets: () => get<DatasetInfo[]>('/api/datasets'),
-  calendars: () => get<CalendarSpec[]>('/api/calendars'),
+  calendars: () => get<{spec: CalendarSpec}[]>('/api/exchanges').then(list => list.map(e => e.spec)),
   indicators: () => (indicators ??= get<IndicatorInfo[]>('/api/indicators')),
   series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[]) =>
     post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items}),

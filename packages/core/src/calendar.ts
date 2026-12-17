@@ -1,10 +1,8 @@
-import {assertTimezone, DAY_MS, MINUTE_MS, parseClock, toYmd, tzOffsetMs} from './time.ts';
-
-export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
-export type Weekday = (typeof WEEKDAYS)[number];
+import {type HolidayEntry, holidayDates} from './holidays.ts';
+import {assertTimezone, DAY_MS, MINUTE_MS, parseClock, toYmd, tzOffsetMs, WEEKDAYS, type Weekday} from './time.ts';
 
 /**
- * A trading calendar, written as data (see calendars/*.json).
+ * A trading calendar: an exchange's hours, written as data (see exchanges/*.json and markets.ts).
  *
  * A trading day is named by the date it ends on. It starts at `dayStart` local time on the
  * previous calendar day, so with a 17:00 start the session that opens Sunday 17:00 is Monday's.
@@ -22,8 +20,11 @@ export interface CalendarSpec {
   weekdays: Weekday[];
   /** Daily pauses in local time, "HH:MM" to "HH:MM". A pause may run over midnight. */
   breaks?: {from: string; to: string}[];
-  /** Trading days that do not trade: "MM-DD" every year, or "YYYY-MM-DD" once. */
-  holidays?: string[];
+  /**
+   * Trading days that do not trade: "MM-DD" every year, "YYYY-MM-DD" once, or a rule (an
+   * Easter offset, the nth weekday of a month, or a date moved off a weekend). See holidays.ts.
+   */
+  holidays?: HolidayEntry[];
   /** Calendar dates ("MM-DD" or "YYYY-MM-DD") that stop trading early, at a local time. */
   earlyCloses?: {date: string; time: string}[];
   /** Patterns (regular expressions) for the symbols this calendar is the default for. */
@@ -44,6 +45,7 @@ export class Calendar {
   readonly #weekdays: Set<number>;
   readonly #breaks: {from: number; to: number}[];
   readonly #earlyCloses: {date: string; minute: number}[];
+  readonly #holidayYears = new Map<number, Set<number>>();
 
   constructor(spec: CalendarSpec) {
     assertTimezone(spec.timezone);
@@ -77,7 +79,18 @@ export class Calendar {
   isTradingDay(ymd: number): boolean {
     const weekday = new Date(Date.UTC(Math.floor(ymd / 10_000), (Math.floor(ymd / 100) % 100) - 1, ymd % 100)).getUTCDay();
     if (!this.#weekdays.has(weekday)) return false;
-    return !(this.spec.holidays ?? []).some(h => matchesDate(h, ymd));
+    return !this.holidaysIn(Math.floor(ymd / 10_000)).has(ymd);
+  }
+
+  /** The holidays that fall in a year (yyyymmdd), including one moved there from late in the year before. */
+  holidaysIn(year: number): Set<number> {
+    let days = this.#holidayYears.get(year);
+    if (!days) {
+      const entries = this.spec.holidays ?? [];
+      days = new Set([...holidayDates(entries, year - 1), ...holidayDates(entries, year)].map(h => h.ymd).filter(ymd => Math.floor(ymd / 10_000) === year));
+      this.#holidayYears.set(year, days);
+    }
+    return days;
   }
 
   /** Whether the market is open for the minute starting at a UTC instant. */

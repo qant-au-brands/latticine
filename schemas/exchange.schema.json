@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Latticine exchange",
+  "description": "A market's trading hours: its time zone, when its trading day starts, the weekdays it trades, daily pauses, holidays and early closes. One file per exchange in exchanges/, named after its id. Your own copies live in ~/.latticine/exchanges/ (or LATTICINE_HOME) and replace a shipped file with the same id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "timezone", "dayStart", "weekdays"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {
+      "description": "Lower case words joined by hyphens.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "timezone": {
+      "description": "A time zone name from the IANA database, such as America/New_York. Daylight saving follows it.",
+      "type": "string"
+    },
+    "dayStart": {
+      "description": "The local time each trading day starts. A day that starts in the evening is named by the date it ends on.",
+      "$ref": "#/$defs/clock"
+    },
+    "weekdays": {
+      "description": "The days that trade, named by the date each trading day ends on.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]}
+    },
+    "breaks": {
+      "description": "Daily pauses in local time. A pause may run past midnight.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": {"from": {"$ref": "#/$defs/clock"}, "to": {"$ref": "#/$defs/clock"}}
+      }
+    },
+    "holidays": {
+      "description": "Trading days that do not trade.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/holiday"}
+    },
+    "earlyCloses": {
+      "description": "Days that close early, at a local time, until the next trading day starts.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "time"],
+        "properties": {"date": {"$ref": "#/$defs/date"}, "time": {"$ref": "#/$defs/clock"}}
+      }
+    },
+    "symbols": {
+      "description": "Regular expressions, matched against a file's symbol ignoring case, for files whose instrument is not set up. The first exchange that matches is the file's default.",
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  },
+  "$defs": {
+    "clock": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+    "date": {
+      "description": "\"MM-DD\" every year, or \"YYYY-MM-DD\" once.",
+      "type": "string",
+      "pattern": "^([0-9]{4}-)?[0-9]{2}-[0-9]{2}$"
+    },
+    "holiday": {
+      "oneOf": [
+        {"$ref": "#/$defs/date"},
+        {
+          "description": "The same date every year. With weekend \"next\", a date on a Saturday or Sunday is kept on the next weekday not already a holiday.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["date"],
+          "properties": {
+            "name": {"type": "string"},
+            "date": {"type": "string", "pattern": "^[0-9]{2}-[0-9]{2}$"},
+            "weekend": {"enum": ["next", "none"]}
+          }
+        },
+        {
+          "description": "Days from Easter Sunday: -2 is Good Friday, 1 is Easter Monday.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["easter"],
+          "properties": {
+            "name": {"type": "string"},
+            "easter": {"type": "integer", "minimum": -60, "maximum": 60}
+          }
+        },
+        {
+          "description": "The nth weekday of a month; nth -1 is the last.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["month", "weekday", "nth"],
+          "properties": {
+            "name": {"type": "string"},
+            "month": {"type": "integer", "minimum": 1, "maximum": 12},
+            "weekday": {"enum": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]},
+            "nth": {"enum": [1, 2, 3, 4, 5, -1]}
+          }
+        }
+      ]
+    }
+  }
+}

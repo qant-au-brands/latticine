@@ -12,13 +12,15 @@ broker, supply market data or recommend what to trade.
 It runs on your own machine. Today it has a chart workbench, two analyses (the event study and
 the seasonality grid) and the trade simulator that later analyses will run rules through:
 
-- Pick a bar file, a trading calendar and a timeframe, and open it as a chart. Each chart and
+- Pick a bar file, an exchange and a timeframe, and open it as a chart. Each chart and
   study has its own tab, closed on its own, and the open tabs come back when you reload.
-- Calendars are data (`calendars/*.json`): a time zone, the time the trading day starts,
-  trading weekdays, daily pauses, holidays and early closes. A file gets the calendar that
-  matches its symbol unless you pick another.
-- Bars are rebuilt from one-minute data into M5 to D1, counted from the start of each
-  trading day in the calendar's own time zone, so an H4 bar or a daily bar means the same
+- Exchanges and instruments are data (`exchanges/*.json`, `instruments/*.json`): an
+  exchange's time zone, the time its trading day starts, trading weekdays, daily pauses,
+  holidays (dates, or rules such as Easter offsets) and early closes; an instrument's
+  exchange, tick size and tick value. A file gets its instrument's exchange unless you pick
+  another. Your own copies are kept apart from the shipped ones (see `docs/markets.md`).
+- Bars are rebuilt from shorter bars (down to one second) into anything from S5 to D1,
+  counted from the start of each trading day in the exchange's own time zone, so an H4 bar or a daily bar means the same
   thing in summer and winter.
 - Candles, with technical indicators drawn over the price or in panes beneath it. Scroll
   to zoom, drag to pan, double-click to return to the latest bars.
@@ -121,11 +123,12 @@ npm run typecheck
 ```
 
 It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other folders
-(separated by `:` on macOS and Linux, `;` on Windows). `LATTICINE_PORT` changes the port. The
-server only listens on 127.0.0.1.
+(separated by `:` on macOS and Linux, `;` on Windows). `LATTICINE_PORT` changes the port, and
+`LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`).
+The server only listens on 127.0.0.1, and refuses requests addressed to any other name.
 
 Bar files are comma separated with a header row, one bar per row, times in UTC and each bar
-labelled by the minute it opens:
+labelled by the minute (or second) it opens:
 
 ```
 <TICKER>,<DTYYYYMMDD>,<TIME>,<OPEN>,<HIGH>,<LOW>,<CLOSE>,<VOL>
@@ -136,15 +139,16 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 
 | Path | What it holds |
 |---|---|
-| `packages/core` | Bars, time zones, calendars, the CSV importer and resampling |
+| `packages/core` | Bars, time zones, exchange hours and holiday rules, instruments, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
 | `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), the trade simulator (`src/sim/`), and the signal types (rules not yet evaluated) |
-| `packages/server` | The local HTTP server: data files, calendars, bars, the indicator list, expression series, event studies and seasonality grids |
+| `packages/server` | The local HTTP server: data files, exchanges, instruments, settings, bars, the indicator list, expression series, event studies and seasonality grids |
 | `packages/ui` | The React interface, charts drawn with uPlot |
-| `calendars` | Trading calendars as JSON |
+| `exchanges` | Exchange hours as JSON |
+| `instruments` | Instruments as JSON: exchange, tick size and value, contract size |
 | `profiles` | Execution profiles for the simulator as JSON: price basis, the rule for ambiguous bars, forced exits and costs |
-| `docs` | The expression language, the indicators and the planned signals, the event study, the seasonality grid and the simulator |
-| `schemas` | JSON Schema for the indicator descriptor files and the execution profiles |
+| `docs` | The expression language, the indicators and the planned signals, the event study, the seasonality grid, the simulator, and exchanges and instruments |
+| `schemas` | JSON Schema for the indicator descriptor files, the execution profiles, the exchanges and the instruments |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
 | `vendor` | Third-party libraries kept in the repo unchanged (see below) |

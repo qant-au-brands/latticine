@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {Calendar, type CalendarSpec, defaultCalendarFor, inferTimeframe, parseBarsCsv, resample, shutThroughout, tzOffsetMs} from '../src/index.ts';
 
 const repo = new URL('../../../', import.meta.url);
-const spec = (id: string) => JSON.parse(readFileSync(new URL(`calendars/${id}.json`, repo), 'utf8')) as CalendarSpec;
+const spec = (id: string) => JSON.parse(readFileSync(new URL(`exchanges/${id}.json`, repo), 'utf8')) as CalendarSpec;
 const fixture = (name: string) => readFileSync(new URL(`fixtures/bars/${name}`, repo), 'utf8');
 
 const fx = new Calendar(spec('fx-new-york'));

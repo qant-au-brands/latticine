@@ -1,6 +1,9 @@
 export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
 
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
 const QUARTER_HOUR_MS = 15 * MINUTE_MS;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

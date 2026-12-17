@@ -3,46 +3,44 @@ import path from 'node:path';
 import {
   Calendar,
   type CalendarSpec,
-  defaultCalendarFor,
+  defaultExchangeFor,
   inferTimeframe,
   type ParsedFile,
   parseBarsCsv,
   type Timeframe,
 } from '@latticine/core';
+import type {Markets} from './markets.ts';
 
 export interface DatasetInfo {
   id: string;
   symbol: string;
   file: string;
   bytes: number;
+  /** The exchange whose hours the file is read with unless another is picked. */
   defaultCalendar: string;
   /** The file's own timeframe; a chart can show this or anything longer. */
   baseTimeframe: Timeframe;
 }
 
-/** Reads the bar files in the data folders and the calendar files, and keeps parsed files in memory. */
+type Stored = Omit<DatasetInfo, 'defaultCalendar'> & {path: string};
+
+/**
+ * Reads the bar files in the data folders and keeps parsed files in memory. Exchanges come from
+ * `markets`, so a change to one there shows here at once.
+ */
 export class DataStore {
   readonly #dataDirs: string[];
-  readonly #calendarDir: string;
+  readonly #markets: Markets;
   readonly #parsed = new Map<string, Promise<ParsedFile>>();
-  #calendars: CalendarSpec[] = [];
-  #datasets = new Map<string, DatasetInfo & {path: string}>();
+  #datasets = new Map<string, Stored>();
 
-  constructor(dataDirs: string[], calendarDir: string) {
+  constructor(dataDirs: string[], markets: Markets) {
     this.#dataDirs = dataDirs;
-    this.#calendarDir = calendarDir;
+    this.#markets = markets;
   }
 
   async load(): Promise<void> {
-    const specs: CalendarSpec[] = [];
-    for (const name of (await readdir(this.#calendarDir)).filter(n => n.endsWith('.json')).sort()) {
-      const spec = JSON.parse(await readFile(path.join(this.#calendarDir, name), 'utf8')) as CalendarSpec;
-      new Calendar(spec); // fails early on a bad file
-      specs.push(spec);
-    }
-    this.#calendars = specs;
-
-    const datasets = new Map<string, DatasetInfo & {path: string}>();
+    const datasets = new Map<string, Stored>();
     for (const dir of this.#dataDirs) {
       for (const name of (await readdir(dir)).filter(n => /\.(csv|txt)$/i.test(n)).sort()) {
         const file = path.join(dir, name);
@@ -54,7 +52,6 @@ export class DataStore {
           symbol: symbol || id,
           file: name,
           bytes: (await stat(file)).size,
-          defaultCalendar: defaultCalendarFor(symbol || id, specs),
           baseTimeframe,
           path: file,
         });
@@ -63,21 +60,27 @@ export class DataStore {
     this.#datasets = datasets;
   }
 
+  #info({path: _path, ...stored}: Stored): DatasetInfo {
+    const instruments = this.#markets.instruments().map(e => e.spec);
+    return {...stored, defaultCalendar: defaultExchangeFor(stored.symbol, instruments, this.calendars())};
+  }
+
   datasets(): DatasetInfo[] {
-    return [...this.#datasets.values()].map(({path: _path, ...info}) => info);
+    return [...this.#datasets.values()].map(d => this.#info(d));
   }
 
   calendars(): CalendarSpec[] {
-    return this.#calendars;
+    return this.#markets.exchanges().map(e => e.spec);
   }
 
   calendar(id: string): Calendar | undefined {
-    const spec = this.#calendars.find(s => s.id === id);
+    const spec = this.calendars().find(s => s.id === id);
     return spec && new Calendar(spec);
   }
 
   dataset(id: string): DatasetInfo | undefined {
-    return this.#datasets.get(id);
+    const stored = this.#datasets.get(id);
+    return stored && this.#info(stored);
   }
 
   parsed(id: string): Promise<ParsedFile> {

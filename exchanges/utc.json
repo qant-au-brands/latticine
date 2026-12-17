@@ -1,8 +1,17 @@
 {
+  "$schema": "../schemas/exchange.schema.json",
   "id": "utc",
   "name": "UTC, every day",
   "description": "No sessions: every UTC calendar day is a trading day. For data with no calendar of its own.",
   "timezone": "UTC",
   "dayStart": "00:00",
-  "weekdays": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+  "weekdays": [
+    "sun",
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat"
+  ]
 }

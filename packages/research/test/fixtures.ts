@@ -5,7 +5,7 @@ import type {Source} from '../src/index.ts';
 const repo = new URL('../../../', import.meta.url);
 
 export function calendar(id: string): Calendar {
-  return new Calendar(JSON.parse(readFileSync(new URL(`calendars/${id}.json`, repo), 'utf8')) as CalendarSpec);
+  return new Calendar(JSON.parse(readFileSync(new URL(`exchanges/${id}.json`, repo), 'utf8')) as CalendarSpec);
 }
 
 export const CALENDAR_OF: Record<string, string> = {AUDUSD: 'fx-new-york', XAUUSD: 'metals-new-york'};

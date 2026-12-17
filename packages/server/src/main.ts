@@ -1,12 +1,14 @@
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {DataStore} from './data.ts';
 import {type EventStudyRequest, runEventStudy} from './event.ts';
 import {runSeasonality, type SeasonalityRequest} from './season.ts';
+import {Markets} from './markets.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
 
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
@@ -14,10 +16,29 @@ const dev = process.argv.includes('--dev');
 const host = '127.0.0.1';
 const port = Number(process.env.LATTICINE_PORT ?? 4810);
 const dataDirs = (process.env.LATTICINE_DATA ?? path.join(root, 'fixtures/bars')).split(path.delimiter).filter(Boolean);
+const home = process.env.LATTICINE_HOME ?? path.join(os.homedir(), '.latticine');
 const uiDist = path.join(root, 'packages/ui/dist');
 
-const store = new DataStore(dataDirs, path.join(root, 'calendars'));
+const markets = new Markets(root, home);
+await markets.load();
+const store = new DataStore(dataDirs, markets);
 await store.load();
+
+/**
+ * The server answers only to its own address. A page on another site can point a name it
+ * controls at 127.0.0.1 (DNS rebinding); the browser then sends that name as the Host, so a
+ * request whose Host is not ours is refused.
+ */
+let ownHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+
+/** Writes need JSON from a page served here: a form on another site cannot send JSON, and a script there is refused by its Origin. */
+function writeRefusal(req: http.IncomingMessage): string | null {
+  const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
+  if (type !== 'application/json') return 'send JSON (content-type: application/json)';
+  const origin = req.headers.origin;
+  if (origin !== undefined && !ownHosts.has(origin.replace(/^http:\/\//, ''))) return 'requests from another site are refused';
+  return null;
+}
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
@@ -33,8 +54,50 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   return JSON.parse(body);
 }
 
+/** Routes for one kind of market entry: GET lists them, PUT /<id> saves a user copy, DELETE /<id> removes it. */
+async function marketRoute(
+  rest: string,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  list: () => unknown,
+  put: (id: string, json: unknown) => Promise<string[]>,
+  reset: (id: string) => Promise<boolean>,
+): Promise<void> {
+  if (rest === '') {
+    if (req.method !== 'GET') return sendJson(res, 405, {error: 'GET only'});
+    return sendJson(res, 200, list());
+  }
+  const id = decodeURIComponent(rest.slice(1));
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id) || id.includes('..')) return sendJson(res, 400, {error: 'not a usable id'});
+  if (req.method === 'PUT') {
+    const faults = await put(id, await readBody(req));
+    return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, list());
+  }
+  if (req.method === 'DELETE') {
+    const existed = await reset(id);
+    return existed ? sendJson(res, 200, list()) : sendJson(res, 404, {error: `no saved copy of ${id}`});
+  }
+  return sendJson(res, 405, {error: 'PUT or DELETE only'});
+}
+
 async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const refusal = writeRefusal(req);
+    if (refusal) return sendJson(res, 403, {error: refusal});
+  }
+  const market = /^\/api\/(exchanges|instruments)(\/[^/]*)?$/.exec(url.pathname);
+  if (market) {
+    return market[1] === 'exchanges'
+      ? marketRoute(market[2] ?? '', req, res, () => markets.exchanges(), (id, json) => markets.putExchange(id, json), id => markets.resetExchange(id))
+      : marketRoute(market[2] ?? '', req, res, () => markets.instruments(), (id, json) => markets.putInstrument(id, json), id => markets.resetInstrument(id));
+  }
   switch (url.pathname) {
+    case '/api/settings': {
+      if (req.method === 'GET') return sendJson(res, 200, {settings: markets.settings(), home, data: dataDirs});
+      if (req.method !== 'PUT') return sendJson(res, 405, {error: 'GET or PUT only'});
+      const faults = await markets.putSettings(await readBody(req));
+      return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, {settings: markets.settings(), home, data: dataDirs});
+    }
     case '/api/indicators':
       return sendJson(res, 200, indicatorList());
     case '/api/series': {
@@ -54,8 +117,6 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
     }
     case '/api/datasets':
       return sendJson(res, 200, store.datasets());
-    case '/api/calendars':
-      return sendJson(res, 200, store.calendars());
     case '/api/bars': {
       const id = url.searchParams.get('dataset') ?? '';
       const dataset = store.dataset(id);
@@ -116,6 +177,11 @@ const vite = dev
   : null;
 
 const server = http.createServer((req, res) => {
+  if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {
+    res.writeHead(421, {'content-type': 'text/plain'});
+    res.end(`Latticine answers only at http://${[...ownHosts][0]}/`);
+    return;
+  }
   const url = new URL(req.url ?? '/', `http://${host}`);
   const handle = url.pathname.startsWith('/api/')
     ? api(url, req, res)
@@ -129,6 +195,10 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Latticine on http://${host}:${port}/ (${dev ? 'development' : 'built interface'})`);
+  // Port 0 asks for any free port (the tests do this), so the real one is read back.
+  const bound = (server.address() as {port: number}).port;
+  ownHosts = new Set([`127.0.0.1:${bound}`, `localhost:${bound}`]);
+  console.log(`Latticine on http://${host}:${bound}/ (${dev ? 'development' : 'built interface'})`);
   console.log(`data: ${dataDirs.join(', ')}`);
+  console.log(`your exchanges, instruments and settings: ${home}`);
 });

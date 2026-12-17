@@ -1,0 +1,22 @@
+{
+  "$schema": "../schemas/exchange.schema.json",
+  "id": "fx-new-york",
+  "name": "FX, New York 17:00 day",
+  "description": "Spot currency pairs. The trading day runs from 17:00 to 17:00 New York time, Sunday evening to Friday evening, and is named by the date it ends on.",
+  "timezone": "America/New_York",
+  "dayStart": "17:00",
+  "weekdays": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri"
+  ],
+  "holidays": [
+    "12-25",
+    "01-01"
+  ],
+  "symbols": [
+    "^(AUD|CAD|CHF|CNH|CZK|DKK|EUR|GBP|HKD|HUF|ILS|JPY|MXN|NOK|NZD|PLN|SEK|SGD|THB|TRY|USD|ZAR)(AUD|CAD|CHF|CNH|CZK|DKK|EUR|GBP|HKD|HUF|ILS|JPY|MXN|NOK|NZD|PLN|SEK|SGD|THB|TRY|USD|ZAR)$"
+  ]
+}

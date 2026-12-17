@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/instrument.schema.json",
+  "symbol": "XAUUSD",
+  "name": "Gold, US Dollar",
+  "description": "Spot gold, priced in US dollars per troy ounce.",
+  "exchange": "metals-new-york",
+  "kind": "metal",
+  "priceBasis": "bid",
+  "tickSize": 0.01,
+  "tickValue": 1,
+  "currency": "USD",
+  "contractSize": 100,
+  "digits": 2
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/instrument.schema.json",
+  "symbol": "AUDUSD",
+  "name": "Australian Dollar, US Dollar",
+  "description": "Spot Australian dollar, priced in US dollars.",
+  "exchange": "fx-new-york",
+  "kind": "fx",
+  "priceBasis": "bid",
+  "tickSize": 1e-05,
+  "tickValue": 1,
+  "currency": "USD",
+  "contractSize": 100000,
+  "digits": 5
+}
