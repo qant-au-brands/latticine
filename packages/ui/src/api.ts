@@ -183,6 +183,64 @@ export class ApiError extends Error {
   }
 }
 
+/** How a bar's path was built: from shorter bars all the way down, partly, or by the rule alone. */
+export type PathClass = 'data' | 'mixed' | 'rule';
+
+/** How the view orders the high and low of a bar with no shorter bars to go by. */
+export type ViewRule = 'shortest' | 'nearest' | 'highFirst' | 'lowFirst';
+
+export interface PathWaypoint {
+  /** UTC seconds; spaced evenly inside a shortest bar, where it is not known. */
+  t: number;
+  price: number;
+  kind: 'open' | 'high' | 'low' | 'close';
+  /** Whether this point's place in the order comes from the data or from the rule. */
+  from: 'data' | 'rule';
+  estimated: boolean;
+  timeframe: Timeframe;
+}
+
+export interface LevelUse {
+  timeframe: Timeframe;
+  source: string;
+  bars: number;
+  /** Of those, how many the next level down covered. */
+  covered: number;
+  /** Periods with the market open and no bar of this level. */
+  missing: number;
+}
+
+export interface BarPathResult {
+  dataset: string;
+  symbol: string;
+  calendar: string;
+  timezone: string;
+  timeframe: Timeframe;
+  rule: ViewRule;
+  bar: {t: number; close: number; o: number; h: number; l: number; c: number};
+  tickSize: number | null;
+  digits: number | null;
+  /** The shorter bars of each level inside the bar, coarsest first. */
+  levels: {timeframe: Timeframe; source: string; bars: {t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; v: number[]}}[];
+  path: {
+    class: PathClass;
+    waypoints: PathWaypoint[];
+    levels: LevelUse[];
+    finest: Timeframe;
+    ruled: number;
+    highFirst: boolean;
+    highFirstFrom: 'data' | 'rule';
+  };
+}
+
+export interface PathCoverage {
+  timeframe: Timeframe;
+  /** One letter a bar: d data, m mixed, r rule. */
+  classes: string;
+  counts: Record<PathClass, number>;
+  levels: {timeframe: Timeframe; source: string}[];
+}
+
 /** Where an exchange or instrument comes from: shipped, a changed copy of a shipped one, or your own. */
 export type Source = 'shipped' | 'changed' | 'user';
 
@@ -242,6 +300,9 @@ export const api = {
     if (range.to !== undefined) query.set('to', String(range.to));
     return get<BarsResponse>(`/api/bars?${query}`);
   },
+  barPath: (request: {dataset: string; calendar: string; timeframe: Timeframe; t: number; rule: ViewRule}) => post<BarPathResult>('/api/bar-path', request),
+  pathCoverage: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) =>
+    post<PathCoverage>('/api/path-coverage', {dataset, calendar, timeframe, ...range}),
   eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number}) =>
     post<EventStudyResult>('/api/event-study', request),
   seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}) =>

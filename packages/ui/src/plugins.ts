@@ -43,6 +43,74 @@ export function candlesPlugin(bars: Bars, up: string, down: string): uPlot.Plugi
   };
 }
 
+/** What the shading plugin draws: a colour for each bar (or none), and one bar picked out. */
+export interface Shading {
+  colourOf: ((i: number) => string | null) | null;
+  picked: number | null;
+  pickedColour: string;
+}
+
+/**
+ * Shades whole bars from top to bottom, behind everything else: each bar in the colour
+ * `colourOf` gives it, and the picked bar over that. It reads `shading()` at every draw, so a
+ * change needs only a redraw. Register it before the plugins that draw in `drawAxes`.
+ */
+export function shadingPlugin(n: number, shading: () => Shading): uPlot.Plugin {
+  return {
+    hooks: {
+      drawAxes: u => {
+        const {colourOf, picked, pickedColour} = shading();
+        if (!colourOf && picked === null) return;
+        const [i0, i1] = visible(u, n);
+        const {ctx, bbox} = u;
+        const fill = (i: number, colour: string) => {
+          const left = Math.round(u.valToPos(i - 0.5, 'x', true));
+          const right = Math.round(u.valToPos(i + 0.5, 'x', true));
+          ctx.fillStyle = colour;
+          ctx.fillRect(left, bbox.top, Math.max(1, right - left), bbox.height);
+        };
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
+        ctx.clip();
+        if (colourOf) {
+          for (let i = i0; i <= i1; i++) {
+            const colour = colourOf(i);
+            if (colour) fill(i, colour);
+          }
+        }
+        if (picked !== null && picked >= i0 && picked <= i1) fill(picked, pickedColour);
+        ctx.restore();
+      },
+    },
+  };
+}
+
+/** Calls `onPick` with the bar under a click that did not move the pointer (a drag pans instead). */
+export function pickPlugin(n: number, onPick: (i: number) => void): uPlot.Plugin {
+  const listeners = new AbortController();
+  return {
+    hooks: {
+      destroy: () => listeners.abort(),
+      ready: u => {
+        let down: {x: number; y: number} | null = null;
+        u.over.addEventListener('mousedown', e => (down = {x: e.clientX, y: e.clientY}), {signal: listeners.signal});
+        u.over.addEventListener(
+          'click',
+          e => {
+            const still = down && Math.abs(e.clientX - down.x) < 4 && Math.abs(e.clientY - down.y) < 4;
+            down = null;
+            if (!still) return;
+            const i = Math.round(u.posToVal(e.offsetX, 'x'));
+            if (i >= 0 && i < n) onPick(i);
+          },
+          {signal: listeners.signal},
+        );
+      },
+    },
+  };
+}
+
 /** Faint vertical lines where a new trading day starts, on intraday charts. */
 export function sessionLinesPlugin(days: number[], daily: boolean, colour: string): uPlot.Plugin {
   return {

@@ -25,6 +25,8 @@ export interface ChartDoc {
   /** For a large file, the first and last UTC date to read (yyyymmdd); the last few weeks when missing. */
   from?: number;
   to?: number;
+  /** Shade each bar by how its path was built. */
+  path?: boolean;
 }
 
 /** One open event study: what to run it on and with what settings. Its results are not stored. */

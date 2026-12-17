@@ -1,8 +1,8 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import uPlot from 'uplot';
 import {type CalendarSpec, ymdToMs} from '@latticine/core';
-import type {BarsResponse, SeriesOutput} from './api.ts';
-import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, sessionLinesPlugin} from './plugins.ts';
+import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
+import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
 import {useThemeVersion} from './theme.ts';
 
@@ -27,7 +27,17 @@ interface Props {
   data: BarsResponse;
   calendar: CalendarSpec | undefined;
   indicators: PlottedIndicator[];
+  /** How each bar's path was built, one letter a bar (d, m or r), to shade the bars by. */
+  classes?: string | null;
+  /** The bar whose path is shown, picked out on the chart. */
+  picked?: number | null;
+  /** A click on a bar. */
+  onPick?(i: number): void;
 }
+
+/** The colour token each path class is shaded with. */
+export const CLASS_TOKENS: Record<PathClass, string> = {data: '--path-data', mixed: '--path-mixed', rule: '--path-rule'};
+const CLASS_OF: Record<string, PathClass> = {d: 'data', m: 'mixed', r: 'rule'};
 
 const SEPARATE_PANE_HEIGHT = 130;
 const MIN_SEPARATE_HEIGHT = 80;
@@ -41,8 +51,11 @@ function priceDecimals(values: number[]): number {
   return Math.min(decimals, 6);
 }
 
-export function Chart({data, calendar, indicators}: Props) {
+export function Chart({data, calendar, indicators, classes = null, picked = null, onPick}: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const plotsRef = useRef<uPlot[]>([]);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
   const view = useRef<{key: BarsResponse; min: number; max: number} | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const bars = data.bars;
@@ -50,6 +63,20 @@ export function Chart({data, calendar, indicators}: Props) {
   const decimals = useMemo(() => priceDecimals(bars.c), [bars]);
   const timezone = calendar?.timezone ?? 'UTC';
   const themeVersion = useThemeVersion();
+
+  // Read by the shading plugin at every draw, so a new pick or new classes need only a redraw.
+  const shading = useRef<Shading>({colourOf: null, picked: null, pickedColour: ''});
+  const classColours = useMemo(
+    () => Object.fromEntries(Object.entries(CLASS_OF).map(([letter, cls]) => [letter, cssVar(CLASS_TOKENS[cls])])),
+    // themeVersion: the colours change with the theme.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [themeVersion],
+  );
+  shading.current = {
+    colourOf: classes && classes.length === n ? i => classColours[classes[i]!] ?? null : null,
+    picked,
+    pickedColour: cssVar('--path-picked'),
+  };
 
   const label = useMemo(() => {
     const time = new Intl.DateTimeFormat('en-GB', {timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
@@ -119,7 +146,7 @@ export function Chart({data, calendar, indicators}: Props) {
       cursor: {sync: {key: syncKey}, drag: {x: false, y: false}, points: {show: false}, bind: {dblclick: () => () => null}},
       scales: {x: {time: false}, y: {range: padded}},
       padding: [8, 0, last ? 0 : 4, 8],
-      plugins: [navigationPlugin(n, () => plots, INITIAL_BARS)],
+      plugins: [shadingPlugin(n, () => shading.current), navigationPlugin(n, () => plots, INITIAL_BARS), pickPlugin(n, i => onPickRef.current?.(i))],
       ...extra,
     });
 
@@ -188,6 +215,7 @@ export function Chart({data, calendar, indicators}: Props) {
       plots.forEach((u, i) => u.setSize({width, height: i === 0 ? priceHeight : paneHeight}));
     };
     layout();
+    plotsRef.current = plots;
     const observer = new ResizeObserver(layout);
     observer.observe(root);
 
@@ -200,8 +228,21 @@ export function Chart({data, calendar, indicators}: Props) {
       observer.disconnect();
       plots.forEach(u => u.destroy());
       panes.forEach(p => p.remove());
+      plotsRef.current = [];
     };
   }, [data, bars, indicators, n, decimals, timezone, themeVersion]);
+
+  // Redraw for new shading, and bring a picked bar that is off screen into view.
+  useEffect(() => {
+    const plots = plotsRef.current;
+    const first = plots[0];
+    if (!first) return;
+    const {min, max} = first.scales.x as {min: number; max: number};
+    if (picked !== null && (picked < min + 0.5 || picked > max - 0.5)) {
+      const span = max - min;
+      first.setScale('x', {min: picked - span / 2, max: picked + span / 2});
+    } else plots.forEach(u => u.redraw(false));
+  }, [classes, picked, classColours]);
 
   const i = cursor ?? n - 1;
   const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));
@@ -228,7 +269,7 @@ export function Chart({data, calendar, indicators}: Props) {
         )}
       </div>
       <div className="panes" ref={host} />
-      <p className="hint chart-hint">Scroll to zoom, drag to pan, double-click to return to the latest bars. Times are {timezone === 'UTC' ? 'UTC' : `${timezone} time`}.</p>
+      <p className="hint chart-hint">Scroll to zoom, drag to pan, double-click to return to the latest bars{onPick ? ', click a bar for the path inside it' : ''}. Times are {timezone === 'UTC' ? 'UTC' : `${timezone} time`}.</p>
     </div>
   );
 }

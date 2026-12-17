@@ -72,6 +72,38 @@ A shorter bar's open and close are known to the second. Inside the shortest bars
 the high and low are not known; they are placed a third and two thirds of the way through the
 bar and marked as estimated.
 
+## The View
+
+Click a bar on a chart (a click, not a drag) to open its path beside the chart:
+
+- the bar's span in the exchange's own time, its open, high, low and close, its range in ticks
+  when the instrument is set up, and its class;
+- a small chart of the path: one level's bars as candles, picked under **Bars Drawn** when
+  there are several, and the path through them, solid where the data set the order and dashed
+  where the rule did, with O, H, L and C marked. Pointing at it reads out each step: its time
+  (marked estimated inside a shortest bar), what it is, its price, and what set its order;
+- the rule for the shortest bars: Shortest, Nearest, High First or Low First;
+- **Previous** and **Next**, also on the left and right arrow keys; Escape closes it;
+- how the path was built, in sentences: the files and levels it came from, how many bars of
+  each level the next level down read, any period with the market open and no bar, which
+  extreme came first and whether the data or the rule says so, and how many shortest bars the
+  rule ordered.
+
+**Path** in a chart's toolbar shades every bar by its class, with the counts and the levels
+read through above the chart. It is kept with the tab. On the sample files, gold's H1 file
+comes out 2,001 `data` and 3,888 `rule`: the minute files start later than the hourly one, and
+the hours before them have nothing shorter. AUDUSD M5 read from its own M1 file is `data`
+throughout.
+
+## API
+
+| Route | Takes | Gives |
+|---|---|---|
+| `POST /api/bar-path` | `dataset`, `timeframe`, `t` (the bar's open, UTC seconds), and optionally `calendar` and `rule` | The bar, the instrument's tick and digits, the shorter bars of each level inside the bar, and the path: its class, waypoints, the levels used, the shortest timeframe reached, how many shortest bars the rule ordered, and which extreme came first |
+| `POST /api/path-coverage` | `dataset`, `timeframe`, and optionally `calendar`, `from` and `to` | The class of every bar on the chart, one letter a bar (`d`, `m` or `r`), the counts, and the levels there were to read |
+
+Both read the bars the chart reads, and both refuse a timeframe shorter than the file's own.
+
 ## Ticks Later
 
 A tick is a bar whose open, high, low and close are equal. It covers a bar exactly and never

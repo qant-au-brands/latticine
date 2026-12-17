@@ -1,7 +1,8 @@
 import {type KeyboardEvent, useEffect, useMemo, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
-import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type SeriesItem} from './api.ts';
-import {Chart, type PlottedIndicator} from './Chart.tsx';
+import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type PathCoverage, type SeriesItem} from './api.ts';
+import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
+import {Chart, CLASS_TOKENS, type PlottedIndicator} from './Chart.tsx';
 import {daySpan, fromInput, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 import {Select, type SelectOption} from './Select.tsx';
@@ -41,6 +42,8 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [catalogue, setCatalogue] = useState<IndicatorInfo[]>([]);
   const [results, setResults] = useState<Map<string, SeriesItem>>(new Map());
+  const [picked, setPicked] = useState<number | null>(null);
+  const [coverage, setCoverage] = useState<PathCoverage | null>(null);
 
   useEffect(() => {
     api.indicators().then(setCatalogue, e => setError(String(e.message ?? e)));
@@ -54,12 +57,32 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
     setError(null);
     api
       .bars(doc.dataset, doc.calendar, doc.timeframe, range)
-      .then(r => live && setData(r))
+      .then(r => {
+        if (!live) return;
+        setData(r);
+        setPicked(null);
+      })
       .catch(e => live && setError(String(e.message ?? e)));
     return () => {
       live = false;
     };
   }, [doc.dataset, doc.calendar, doc.timeframe, range]);
+
+  // How each bar's path was built, for shading the chart, read for the same bars.
+  useEffect(() => {
+    setCoverage(null);
+    if (!doc.path || !data) return;
+    let live = true;
+    api
+      .pathCoverage(doc.dataset, doc.calendar, doc.timeframe, range)
+      .then(r => live && setCoverage(r))
+      .catch(e => live && setError(String(e.message ?? e)));
+    return () => {
+      live = false;
+    };
+    // data: the bars the classes belong to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.path, data]);
 
   const info = (id: string) => catalogue.find(d => d.id === id);
   const requests = useMemo(
@@ -187,6 +210,15 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
           options={calendars.map(c => ({value: c.id, label: c.name, title: c.description}))}
         />
 
+        <button
+          className={doc.path ? 'on' : ''}
+          aria-pressed={!!doc.path}
+          onClick={() => set({path: !doc.path})}
+          title="Shade each bar by how the path inside it was built: from shorter bars, partly, or by the rule"
+        >
+          Path
+        </button>
+
         <Select label="Add Indicator" className="add-indicator" placeholder="Add Indicator…" value="" onChange={addIndicator} options={pickerOptions} />
       </div>
 
@@ -228,6 +260,24 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         </div>
       )}
 
+      {doc.path && (
+        <div className="path-legend">
+          {!coverage ? (
+            <span>Reading the shorter bars…</span>
+          ) : (
+            <>
+              {(['data', 'mixed', 'rule'] as const).map(cls => (
+                <span key={cls} className="path-legend-item">
+                  <span className="path-swatch" style={{background: `var(${CLASS_TOKENS[cls]})`}} />
+                  {CLASS_NAMES[cls]} {coverage.counts[cls].toLocaleString()}
+                </span>
+              ))}
+              <span>{coverage.levels.length ? `Read through ${coverage.levels.map(l => l.timeframe).join(', ')}` : `No shorter bars of ${dataset?.symbol ?? 'this symbol'}`}</span>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="chart-area">
         {error ? (
           <p className="error">{error}</p>
@@ -236,7 +286,19 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         ) : data.bars.t.length === 0 ? (
           <p className="muted">This file has no bars.</p>
         ) : (
-          <Chart data={data} calendar={calendar} indicators={plotted} />
+          <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={setPicked} />
+        )}
+        {data && picked !== null && picked < data.bars.t.length && (
+          <BarPathPanel
+            dataset={doc.dataset}
+            calendar={doc.calendar}
+            timeframe={doc.timeframe}
+            t={data.bars.t[picked]!}
+            hasPrevious={picked > 0}
+            hasNext={picked < data.bars.t.length - 1}
+            onStep={delta => setPicked(picked + delta)}
+            onClose={() => setPicked(null)}
+          />
         )}
       </div>
 

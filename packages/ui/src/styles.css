@@ -20,6 +20,10 @@
   --series-4: #1f9e5a;
   --series-5: #c0392b;
   --series-6: #5d6d7e;
+  --path-data: rgb(42 157 143 / 0.07);
+  --path-mixed: rgb(224 122 31 / 0.18);
+  --path-rule: rgb(209 73 91 / 0.12);
+  --path-picked: rgb(47 95 208 / 0.22);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
 }
@@ -47,6 +51,10 @@
     --series-4: #4cc38a;
     --series-5: #f0776a;
     --series-6: #a7b4c2;
+    --path-data: rgb(63 191 174 / 0.09);
+    --path-mixed: rgb(245 162 75 / 0.2);
+    --path-rule: rgb(239 107 123 / 0.15);
+    --path-picked: rgb(91 141 239 / 0.32);
   }
 }
 
@@ -72,6 +80,10 @@
   --series-4: #4cc38a;
   --series-5: #f0776a;
   --series-6: #a7b4c2;
+  --path-data: rgb(63 191 174 / 0.09);
+  --path-mixed: rgb(245 162 75 / 0.2);
+  --path-rule: rgb(239 107 123 / 0.15);
+  --path-picked: rgb(91 141 239 / 0.32);
 }
 
 * {
@@ -389,6 +401,134 @@ button.primary {
 
 .chart-hint {
   padding: 4px 12px 6px;
+}
+
+.toolbar > button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* How each bar's path was built: the legend under the toolbar, and the panel beside the chart. */
+.path-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.path-legend-item,
+.bar-path-class {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.path-legend-item {
+  color: var(--text);
+}
+
+.path-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  flex: none;
+}
+
+.bar-path {
+  width: 400px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  overflow-y: auto;
+  outline: none;
+}
+
+.bar-path-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bar-path h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.bar-path-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.bar-path-when,
+.bar-path-class {
+  font-size: 13px;
+}
+
+.bar-path-ohlc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-path-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bar-path-chart {
+  min-height: 230px;
+}
+
+.bar-path-readout {
+  min-height: 1.5em;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-path-why {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) {
+  .chart-area {
+    flex-direction: column;
+  }
+
+  .chart {
+    min-height: 0;
+  }
+
+  .bar-path {
+    width: auto;
+    max-height: 45vh;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
 }
 
 .status {
