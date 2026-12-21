@@ -74,7 +74,7 @@ starts with the analysis features, and each later task builds on the ones before
 | 11 | Robustness Checks | 11 | The checks that discard rules which fit the past by luck |
 | 12 | Review and Comparison | 5 | What passed, laid out to compare and judge |
 | 13 | Portfolio Analysis and Reporting | 8 | Several instruments and rule sets measured together |
-| 14 | Data Library | 5 | Versioned data sets, a faster store and more ways in |
+| 14 | Data Library | 5 | A binary store apart from the source files, versioned data sets and more ways in |
 | 15 | Bar Transforms and More Indicators | 7 | Other ways to build bars, and the rest of the indicator gap list |
 | 16 | Packaging and Guides | 5 | Easier to start and to contribute to |
 
@@ -280,12 +280,14 @@ steps are an outline.
 
 ### 14. Data Library
 
-Data files gain versions and a faster store, and more ways in.
+Import and analysis come apart: an import step reads a source file once into a binary store,
+and charts and analyses read the store. A file of any size can then be used, and a new or
+changed file is taken in by importing it. Data sets also gain versions, and more ways in.
 
 | Step | What it delivers |
 |---|---|
 | 14.1 | A manifest and versions for each data set (source, columns, types), so a result always names the version it used |
-| 14.2 | Columnar files on disk, read through an embedded query engine |
+| 14.2 | The binary store that import writes and analysis reads: columnar files behind an embedded query engine, or an embedded time-series database, MIT licensed and chosen by measuring them on large one-second files |
 | 14.3 | A documented upload route on 127.0.0.1, and a watched import folder |
 | 14.4 | A plug-in point for importers, with the CSV and columnar importers built on it |
 | 14.5 | Tick files as the finest level of the path inside a bar, used for the path only |
