@@ -150,7 +150,7 @@ The analysis side is fixed as a tested baseline that later work can be compared 
 | 5.3 | Tests of every server route and every helper tool |
 | 5.4 | Browser tests of each tab, the pickers, the bar path, Settings, and both themes |
 | 5.5 | Tests of the vendored libraries, and each library indicator through the registry against the same class run directly |
-| 5.6 | Continuous integration: typecheck, tests, build, audit and the browser tests |
+| 5.6 | The browser tests in continuous integration, beside the audit, typecheck, tests and build that run on every push today |
 | 5.7 | Docs brought up to date, a changelog, and version 0.1.0 |
 
 ### 6. Indicator and Condition Sweeps

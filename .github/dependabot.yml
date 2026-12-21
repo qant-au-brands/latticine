@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # npm version updates. Security updates need no entry here (they are switched on in the
+  # repository settings). The vendored libraries in vendor/ are not npm dependencies and are
+  # refreshed only by the scripts in scripts/.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Australia/Perth
+    open-pull-requests-limit: 3
+    ignore:
+      # Toolchain and framework majors are taken on purpose, as their own piece of work.
+      # Minors and patches still flow.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+    groups:
+      react:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Keeps the GitHub Actions, which are pinned by commit, on current releases.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
