@@ -1,0 +1,68 @@
+{
+  "about": "Long work on the server: the turns it takes, standing aside while other requests are answered, and stopping when its own request is closed.",
+  "tests": [
+    "packages/server/test/work.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "other requests never let in",
+      "file": "packages/server/src/work.ts",
+      "old": "    do await new Promise<void>(resolve => setImmediate(resolve));",
+      "new": "    do await undefined;"
+    },
+    {
+      "name": "a closed request never looked for",
+      "file": "packages/server/src/work.ts",
+      "old": "    if (gone()) throw new Abandoned();",
+      "new": "    if (false) throw new Abandoned();"
+    },
+    {
+      "name": "a turn taken at every step",
+      "file": "packages/server/src/work.ts",
+      "old": "    if (performance.now() - since < TURN_MS) return;",
+      "new": "    if (performance.now() - since < 0) return;"
+    },
+    {
+      "name": "a dropped study answered as a mistake in it",
+      "file": "packages/server/src/event.ts",
+      "old": "    if (e instanceof Abandoned) throw e;",
+      "new": "    if (false) throw e;"
+    },
+    {
+      "name": "a dropped grid answered as a mistake in it",
+      "file": "packages/server/src/season.ts",
+      "old": "    if (e instanceof Abandoned) throw e;",
+      "new": "    if (false) throw e;"
+    },
+    {
+      "name": "a chart that takes no turn between its lines",
+      "file": "packages/server/src/series.ts",
+      "old": "    await turn();",
+      "new": "    void turn;"
+    },
+    {
+      "name": "a dropped request that says nothing",
+      "file": "packages/server/src/main.ts",
+      "old": "if (error instanceof Abandoned) return console.log(`${req.method} ${req.url} stopped: the request was closed before its answer`);",
+      "new": "if (error instanceof Abandoned) return;"
+    },
+    {
+      "name": "long work that never stands aside for a request being answered",
+      "file": "packages/server/src/work.ts",
+      "old": "    while (waiting > 0 && performance.now() < until);",
+      "new": "    while (false);"
+    },
+    {
+      "name": "long work that stands aside for as long as a request takes",
+      "file": "packages/server/src/work.ts",
+      "old": "    while (waiting > 0 && performance.now() < until);",
+      "new": "    while (waiting > 0);"
+    },
+    {
+      "name": "a request that has become long work still stood aside for",
+      "file": "packages/server/src/work.ts",
+      "old": "      if (!state.closed) waiting--;",
+      "new": "      void state.closed;"
+    }
+  ]
+}

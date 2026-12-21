@@ -1,6 +1,7 @@
 import {type Timeframe, ymdToMs} from '@latticine/core';
-import {seasonality, type SeasonalityResult} from '@latticine/research';
+import {seasonalitySteps, type SeasonalityResult} from '@latticine/research';
 import type {DataStore, StudyRead} from './data.ts';
+import {Abandoned, finish, noTurns, type Turn} from './work.ts';
 
 export interface SeasonalityRequest {
   dataset: string;
@@ -23,7 +24,7 @@ function dayRange(from: number | undefined, to: number | undefined): {from?: num
 }
 
 /** Grids one data file by local time of day and weekday on the chosen calendar. */
-export async function runSeasonality(store: DataStore, request: SeasonalityRequest): Promise<(SeasonalityResult & {reads: StudyRead[]; ms: number}) | {error: string}> {
+export async function runSeasonality(store: DataStore, request: SeasonalityRequest, turn: Turn = noTurns): Promise<(SeasonalityResult & {reads: StudyRead[]; ms: number}) | {error: string}> {
   const dataset = store.dataset(request.dataset);
   if (!dataset) return {error: store.absent(request.dataset)};
   const calendar = store.calendar(request.calendar ?? dataset.defaultCalendar);
@@ -32,9 +33,10 @@ export async function runSeasonality(store: DataStore, request: SeasonalityReque
   const source = {symbol: dataset.symbol, bars: got.bars, timeframe: dataset.baseTimeframe, calendar};
   try {
     const started = performance.now();
-    const result = seasonality(source, {timeframe: request.timeframe, from: request.from, to: request.to, simulations: request.simulations, seed: request.seed});
+    const result = await finish(seasonalitySteps(source, {timeframe: request.timeframe, from: request.from, to: request.to, simulations: request.simulations, seed: request.seed}), turn);
     return {...result, reads: [{dataset: dataset.id, file: dataset.file, ...got.read}], ms: Math.round(performance.now() - started)};
   } catch (e) {
+    if (e instanceof Abandoned) throw e;
     return {error: (e as Error).message};
   }
 }

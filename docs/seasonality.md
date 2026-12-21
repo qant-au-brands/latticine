@@ -100,7 +100,9 @@ simulations may not pass 15,000,000 (about 120 MB held at once), so an M15 grid 
 25,800 simulations and an M30 grid near 51,200; a request over that is refused, with the most
 the grid can take.
 
-An H1 grid of a year takes about two seconds.
+An H1 grid of a year takes about two seconds. A grid is worked out in turns, with other
+requests answered between its simulations, and it stops when the page that asked for it is
+closed or reloaded.
 
 ## Determinism
 

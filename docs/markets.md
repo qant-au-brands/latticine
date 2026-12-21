@@ -130,4 +130,6 @@ nothing from anywhere else, and no other page can put it in a frame.
 A request the server cannot read is answered as the mistake it is, with the reason in `error`:
 400 for a body that is not JSON or not UTF-8, a field left out or of the wrong kind, or an
 address that cannot be read, and 413 for a body over 1,000,000 bytes. A 500 means a fault in
-the server itself, and only that is printed where the server runs.
+the server itself, and it is printed where the server runs. The one other thing printed there
+while it runs is a line for work that was stopped because its request was closed before the
+answer.

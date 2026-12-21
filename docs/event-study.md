@@ -94,6 +94,9 @@ prices as they are, and that time, times the simulations, may come to a minute. 
 study is refused before the first simulation, with the most simulations that would fit. A
 condition on the calendar or another instrument is worked out once, and neither cap applies.
 
+A study is worked out in turns, with other requests answered between its simulations, and it
+stops when the page that asked for it is closed or reloaded.
+
 ## Several Instruments
 
 Each instrument is reported on its own first. The pooled row then weights each instrument's

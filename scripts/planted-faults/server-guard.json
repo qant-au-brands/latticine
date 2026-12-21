@@ -73,8 +73,8 @@
     {
       "name": "the headers are set after the host is checked",
       "file": "packages/server/src/main.ts",
-      "old": "  secure(res);\n  if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {\n",
-      "new": "  if (ownHosts.has((req.headers.host ?? '').toLowerCase())) secure(res);\n  if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {\n"
+      "old": "  secure(res);\n  arrived(res);\n",
+      "new": "  if (ownHosts.has((req.headers.host ?? '').toLowerCase())) secure(res);\n  arrived(res);\n"
     },
     {
       "name": "a request from another site is answered",

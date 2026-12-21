@@ -1,7 +1,23 @@
 import {type Bars, Calendar} from '@latticine/core';
 import {describe, expect, it} from 'vitest';
-import {buildFrame, CONDITION_LIMIT, CONDITION_SECONDS, evaluate, eventStudy, expressionWork, type ExprContext, ExprError, INDICATOR_SECONDS, Rng, type Source, WORK_LIMIT} from '../src/index.ts';
-import {utc} from './fixtures.ts';
+import {
+  buildFrame,
+  CONDITION_LIMIT,
+  CONDITION_SECONDS,
+  evaluate,
+  eventStudy,
+  eventStudySteps,
+  expressionWork,
+  type ExprContext,
+  ExprError,
+  INDICATOR_SECONDS,
+  Rng,
+  seasonality,
+  seasonalitySteps,
+  type Source,
+  WORK_LIMIT,
+} from '../src/index.ts';
+import {sample, utc} from './fixtures.ts';
 
 // What one expression, and one study, may ask the program to work out. Each refusal here is
 // tested by something that would take seconds if it ran, so that a limit which has stopped
@@ -119,14 +135,15 @@ describe('the work an expression may ask for', () => {
   });
 });
 
+// For the studies: 1,500 hourly bars of a random walk, and another instrument that is 2 on one bar in four and 1 on the rest.
+const walk = Rng.fromSeed(31);
+let price = 100;
+const closes = Array.from({length: 1500}, () => (price *= Math.exp(walk.normal() * 0.001)));
+const test = hours(closes.map(c => c * 1.0002), closes.map(c => c * 0.9998));
+const flag = Array.from({length: 1500}, (_, i) => (Math.floor(i / 6) % 4 === 0 ? 2 : 1));
+const others = new Map([['FLAG', hours(flag, flag, 'FLAG')]]);
+
 describe('the work a study may ask of its condition', () => {
-  // 1,500 hourly bars of a random walk, and another instrument that is 2 on one bar in four and 1 on the rest.
-  const rng = Rng.fromSeed(31);
-  let price = 100;
-  const closes = Array.from({length: 1500}, () => (price *= Math.exp(rng.normal() * 0.001)));
-  const test = hours(closes.map(c => c * 1.0002), closes.map(c => c * 0.9998));
-  const flag = Array.from({length: 1500}, (_, i) => (Math.floor(i / 6) % 4 === 0 ? 2 : 1));
-  const others = new Map([['FLAG', hours(flag, flag, 'FLAG')]]);
   /** A clock that moves on each time it is read. On 1,500 bars an indicator reads it 25 times, so it takes 24 of the steps. */
   const clock = (step: (reads: number) => number) => {
     let t = 0;
@@ -169,5 +186,53 @@ describe('the work a study may ask of its condition', () => {
     // A condition on another instrument is worked out once, however long it takes.
     expect(eventStudy([test], {condition: 'RSI(14, FLAG) < 30', timeframe: 'H1', simulations: 999, now: clock(() => 10)}, others).test).toBe('shift');
     expect(CONDITION_SECONDS).toBe(60);
+  });
+});
+
+describe('work done a step at a time', () => {
+  /** Runs the steps to their end, counting the pauses between them. */
+  const run = <T>(steps: Generator<void, T>): {result: T; pauses: number} => {
+    let pauses = 0;
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return {result: step.value, pauses};
+      pauses++;
+    }
+  };
+
+  it('gives the same event study as the whole run, pausing once a simulation', () => {
+    const rebuilt = {condition: 'RSI(14) < 30', timeframe: 'H1', simulations: 99, seed: 3} as const;
+    const stepped = run(eventStudySteps([test], rebuilt));
+    expect(stepped.pauses).toBe(99);
+    expect(stepped.result.test).toBe('rebuilt');
+    expect(stepped.result).toEqual(eventStudy([test], rebuilt));
+
+    const shift = {condition: 'FLAG.close > 1.5', timeframe: 'H1', simulations: 199} as const;
+    const moved = run(eventStudySteps([test], shift, others));
+    expect(moved.pauses).toBe(199);
+    expect(moved.result.test).toBe('shift');
+    expect(moved.result).toEqual(eventStudy([test], shift, others));
+  });
+
+  it('has done nothing of an event study that is refused, and no more than it was asked of one that is stopped', () => {
+    // A refusal comes with the first step, before any simulation.
+    const refused = eventStudySteps([test], {condition: 'close', timeframe: 'H1'});
+    expect(() => refused.next()).toThrow('must be true or false');
+    // Three steps of 20,000 simulations are three simulations: far less than a second, where the whole run is many.
+    const long = eventStudySteps([test], {condition: 'RSI(14) < 30', timeframe: 'H1', simulations: 13_000});
+    const started = performance.now();
+    for (let k = 0; k < 3; k++) expect(long.next().done).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(long.return(undefined as never).done).toBe(true);
+  });
+
+  it('gives the same seasonality grid as the whole run, pausing once a simulation of each measure', () => {
+    const gold = sample('XAUUSD-H1-2025-11-to-2026-10');
+    const options = {timeframe: 'H1', simulations: 999, seed: 5} as const;
+    const stepped = run(seasonalitySteps(gold, options));
+    // Returns by sign flips, then range and volume by day blocks.
+    expect(stepped.result.measures.map(m => m.test)).toEqual(['sign flips', 'day blocks', 'day blocks']);
+    expect(stepped.pauses).toBe(3 * 999);
+    expect(stepped.result).toEqual(seasonality(gold, options));
   });
 });

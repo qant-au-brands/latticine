@@ -4,6 +4,7 @@ import {benjaminiHochberg, maxTAdjusted} from '../stats/multiple.ts';
 import {sortedQuantile} from '../stats/numerics.ts';
 import {twoSidedP} from '../stats/pvalue.ts';
 import {Rng, shuffle} from '../stats/rng.ts';
+import {type Steps, whole} from '../steps.ts';
 
 /**
  * Seasonality: a grid of local time of day against the weekday of the trading day, with each
@@ -229,7 +230,7 @@ function measured(values: Float64Array, layout: Layout, bars: SessionBars): Meas
  * volume: each trading day's values rotate by a random offset within the day, and whole days
  * swap weekday labels.
  */
-function simulate(m: Measured, R: number, C: number, tested: number[], test: MeasureResult['test'], simulations: number, seed: number, overall: number): Float64Array[] {
+function* simulate(m: Measured, R: number, C: number, tested: number[], test: MeasureResult['test'], simulations: number, seed: number, overall: number): Steps<Float64Array[]> {
   const G = R * C + R + C;
   const N = m.x.length;
   const nulls = tested.map(() => new Float64Array(simulations));
@@ -260,6 +261,7 @@ function simulate(m: Measured, R: number, C: number, tested: number[], test: Mea
       }
       const mean = total / N;
       tested.forEach((g, t) => (nulls[t]![b] = sums[g]! / counts[g]! - mean));
+      yield;
     }
     return nulls;
   }
@@ -296,11 +298,12 @@ function simulate(m: Measured, R: number, C: number, tested: number[], test: Mea
       }
     }
     tested.forEach((g, t) => (nulls[t]![b] = counts[g]! > 0 ? sums[g]! / counts[g]! - overall : NaN));
+    yield;
   }
   return nulls;
 }
 
-function judge(key: MeasureKey, values: Float64Array, layout: Layout, bars: SessionBars, simulations: number, seed: number): MeasureResult {
+function* judge(key: MeasureKey, values: Float64Array, layout: Layout, bars: SessionBars, simulations: number, seed: number): Steps<MeasureResult> {
   const meta = {
     return: {label: 'Return', unit: 'bp', test: 'sign flips'},
     range: {label: 'Range', unit: 'bp', test: 'day blocks'},
@@ -328,7 +331,7 @@ function judge(key: MeasureKey, values: Float64Array, layout: Layout, bars: Sess
   const tested: number[] = [];
   for (let g = 0; g < G; g++) if (counts[g]! >= MINIMUM_BARS) tested.push(g);
 
-  const nulls = simulate(m, R, C, tested, meta[key].test, simulations, seed, overall);
+  const nulls = yield* simulate(m, R, C, tested, meta[key].test, simulations, seed, overall);
   const finite = nulls.map(x => (x.every(Number.isFinite) ? x : x.filter(Number.isFinite)));
   const observed = tested.map(difference);
   const p = observed.map((d, t) => twoSidedP(d, finite[t]!));
@@ -378,6 +381,14 @@ function checkOptions(options: SeasonOptions, source: Source): {simulations: num
 }
 
 export function seasonality(source: Source, options: SeasonOptions): SeasonalityResult {
+  return whole(seasonalitySteps(source, options));
+}
+
+/**
+ * The grid as steps, with a pause after each simulation of each measure. Everything that can
+ * refuse it comes with the first step.
+ */
+export function* seasonalitySteps(source: Source, options: SeasonOptions): Steps<SeasonalityResult> {
   const {simulations, seed} = checkOptions(options, source);
   const calendar = source.calendar;
   const all = resample(source.bars, calendar, options.timeframe, source.timeframe).bars;
@@ -398,11 +409,11 @@ export function seasonality(source: Source, options: SeasonOptions): Seasonality
 
   const notes: string[] = [];
   const measures: MeasureResult[] = [
-    judge('return', Float64Array.from(keep, i => returns[i]!), layout, bars, simulations, seed),
-    judge('range', barRanges(bars), layout, bars, simulations, seed),
+    yield* judge('return', Float64Array.from(keep, i => returns[i]!), layout, bars, simulations, seed),
+    yield* judge('range', barRanges(bars), layout, bars, simulations, seed),
   ];
   const volume = relativeVolume(bars);
-  if (volume.some(Number.isFinite)) measures.push(judge('volume', volume, layout, bars, simulations, seed));
+  if (volume.some(Number.isFinite)) measures.push(yield* judge('volume', volume, layout, bars, simulations, seed));
   else notes.push(`${source.symbol} has no volume, so there is no volume grid.`);
 
   return {

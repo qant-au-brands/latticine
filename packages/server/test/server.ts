@@ -13,6 +13,8 @@ export interface TestServer {
   home: string;
   /** What the server has printed as errors and warnings since it started. */
   errors: () => string;
+  /** What it has printed that is neither, its start-up lines among them. */
+  printed: () => string;
   stop: () => Promise<void>;
 }
 
@@ -30,6 +32,8 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let errors = '';
+  let printed = '';
+  child.stdout!.on('data', chunk => (printed += chunk));
   const port = await new Promise<number>((resolve, reject) => {
     let out = '';
     const fail = (why: string) => reject(new Error(`${why}\n${out}`));
@@ -50,6 +54,7 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
     port,
     home,
     errors: () => errors,
+    printed: () => printed,
     stop: async () => {
       // A server that has already gone (a test may be about one that stops) has nothing to wait for.
       if (child.exitCode === null && child.signalCode === null) {

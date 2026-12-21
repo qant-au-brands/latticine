@@ -1,5 +1,5 @@
 {
-  "about": "What one expression may ask for: the count of its functions' work, the time its indicators have, and what a study multiplies by its simulations.",
+  "about": "What one expression may ask for: the count of its functions' work, the time its indicators have, what a study multiplies by its simulations, and the pauses long work is done in.",
   "tests": [
     "packages/research/test/work.test.ts"
   ],
@@ -75,6 +75,24 @@
       "file": "packages/research/src/event/study.ts",
       "old": "    if (took * simulations > allowed) took = Math.min(",
       "new": "    if (false) took = Math.min("
+    },
+    {
+      "name": "an event study with no pause between its simulations",
+      "file": "packages/research/src/event/study.ts",
+      "old": "    }\n    yield;\n  }\n",
+      "new": "    }\n  }\n"
+    },
+    {
+      "name": "a grid of returns with no pause between its simulations",
+      "file": "packages/research/src/season/grid.ts",
+      "old": "      tested.forEach((g, t) => (nulls[t]![b] = sums[g]! / counts[g]! - mean));\n      yield;\n",
+      "new": "      tested.forEach((g, t) => (nulls[t]![b] = sums[g]! / counts[g]! - mean));\n"
+    },
+    {
+      "name": "a grid by day blocks with no pause between its simulations",
+      "file": "packages/research/src/season/grid.ts",
+      "old": "    tested.forEach((g, t) => (nulls[t]![b] = counts[g]! > 0 ? sums[g]! / counts[g]! - overall : NaN));\n    yield;\n",
+      "new": "    tested.forEach((g, t) => (nulls[t]![b] = counts[g]! > 0 ? sums[g]! / counts[g]! - overall : NaN));\n"
     }
   ]
 }

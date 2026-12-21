@@ -7,6 +7,7 @@ import {benjaminiHochberg, bonferroni} from '../stats/multiple.ts';
 import {quantile} from '../stats/numerics.ts';
 import {twoSidedP} from '../stats/pvalue.ts';
 import {Rng} from '../stats/rng.ts';
+import {type Steps, whole} from '../steps.ts';
 import {barShapes, type BarShapes, minimumOffset, offsetFor, rebuildBars, shiftedMean, shockSign} from './nulls.ts';
 
 /**
@@ -249,6 +250,14 @@ function checkOptions(options: EventStudyOptions): {horizons: number[]; simulati
  * name (`XAUUSD.close`); the study's own sources are available to each other too.
  */
 export function eventStudy(sources: Source[], options: EventStudyOptions, others: Map<string, Source> = new Map()): EventStudyResult {
+  return whole(eventStudySteps(sources, options, others));
+}
+
+/**
+ * The study as steps, with a pause after each simulation. Everything that can refuse it comes
+ * with the first step, before any simulation.
+ */
+export function* eventStudySteps(sources: Source[], options: EventStudyOptions, others: Map<string, Source> = new Map()): Steps<EventStudyResult> {
   const {horizons, simulations, seed} = checkOptions(options);
   if (sources.length === 0) throw new Error('choose at least one instrument');
   const symbols = sources.map(s => s.symbol);
@@ -352,6 +361,7 @@ export function eventStudy(sources: Source[], options: EventStudyOptions, others
       });
       horizons.forEach((_, h) => (pooledRebuilt[h]![b] = weight ? sums[h]! / weight : NaN));
     }
+    yield;
   }
 
   const finite = (x: Float64Array) => x.filter(Number.isFinite);

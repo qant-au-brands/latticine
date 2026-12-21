@@ -11,6 +11,7 @@ import {Markets} from './markets.ts';
 import {type BarPathRequest, type CoverageRequest, runBarPath, runCoverage} from './path.ts';
 import {address, ClientError, readBody, shape, unescaped} from './request.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
+import {Abandoned, arrived, turns} from './work.ts';
 
 /** A fault at start-up is one line and an exit, not a stack trace: it is read by whoever typed the command. */
 function cannotStart(why: string): never {
@@ -163,20 +164,20 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
       const request = shape<SeriesRequest>(await readBody(req), {dataset: 'text', calendar: 'text', timeframe: 'text', items: 'list', 'from?': 'number', 'to?': 'number'});
       for (const item of request.items) shape(item, {uid: 'text', expr: 'text'}, 'each of "items"');
-      const result = await series(store, request);
+      const result = await series(store, request, turns(() => req.socket.destroyed, res));
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/event-study': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
       // The data files, the condition and the timeframe are checked by the study, with messages of its own.
       const request = shape<EventStudyRequest>(await readBody(req), {'horizons?': 'list', 'simulations?': 'number', 'seed?': 'number', 'from?': 'number', 'to?': 'number'});
-      const result = await runEventStudy(store, request);
+      const result = await runEventStudy(store, request, turns(() => req.socket.destroyed, res));
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/seasonality': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
       const request = shape<SeasonalityRequest>(await readBody(req), {dataset: 'text', timeframe: 'text', 'calendar?': 'text', 'from?': 'number', 'to?': 'number', 'simulations?': 'number', 'seed?': 'number'});
-      const result = await runSeasonality(store, request);
+      const result = await runSeasonality(store, request, turns(() => req.socket.destroyed, res));
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/bar-path': {
@@ -267,12 +268,15 @@ const vite = dev
 
 const server = http.createServer((req, res) => {
   secure(res);
+  arrived(res);
   if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {
     res.writeHead(421, {'content-type': 'text/plain'});
     res.end(`Latticine answers only at http://${[...ownHosts][0]}/`);
     return;
   }
   answer(req, res).catch(error => {
+    // Work whose request was closed has nobody to answer: it was dropped, and a line says so.
+    if (error instanceof Abandoned) return console.log(`${req.method} ${req.url} stopped: the request was closed before its answer`);
     // A mistake in the request is answered as one. Anything else is a fault here: it is printed, and answered as 500.
     const mistake = error instanceof ClientError;
     if (!mistake) console.error(error);

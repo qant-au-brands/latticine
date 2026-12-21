@@ -166,6 +166,13 @@ longest periods on minute bars, and the Range Expansion Index slows with the squ
 at any period: half a second on 18,000 bars, and past its 5 seconds on 90,000. A longer
 timeframe or fewer dates brings them back.
 
+**Long work is done in turns.** A chart of several lines, an event study and a seasonality grid
+let other requests be answered about every 25 milliseconds: between the lines of the chart, and
+between the simulations of the other two. The rest of the app stays in use while they run. When
+the page that asked is closed or reloaded before its answer, the work stops there and the server
+prints one line to say so. One line of a chart is still worked out in one go, which is why the
+two limits above are set where they are.
+
 ## What the Chart Draws
 
 | Kind | Drawn as |

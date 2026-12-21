@@ -44,6 +44,8 @@ CI runs the same five on every push to `main` and on every pull request.
 `npm run faults` makes each wrong change listed in `scripts/planted-faults/` in turn and
 requires a test to fail for it. A fault names a piece of the code by its text, so a change that
 moves that text needs the set changed with it; the run says which fault no longer applies.
+The whole run takes some minutes, so CI gives it a job of its own, and
+`npm run faults -- <set>` runs only the sets named.
 
 ## What a Change Needs
 

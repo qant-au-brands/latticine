@@ -3,6 +3,7 @@ import {buildFrame, evaluate, ExprError, type ExprContext, instrumentsIn, type S
 import {INDICATORS} from '@latticine/ta';
 import type {DataStore, ReadInfo} from './data.ts';
 import {instrument, otherSymbols} from './instruments.ts';
+import {noTurns, type Turn} from './work.ts';
 
 /** The indicator list for the chart's picker: everything the descriptor files declare. */
 export function indicatorList() {
@@ -43,7 +44,7 @@ const FRAMES_KEPT = 6;
  * names come from the data files: the one for that symbol whose timeframe fits the chart and
  * whose dates overlap the chart's the most, on its own default calendar.
  */
-export async function series(store: DataStore, request: SeriesRequest): Promise<{items: SeriesItem[]; read: ReadInfo} | {error: string}> {
+export async function series(store: DataStore, request: SeriesRequest, turn: Turn = noTurns): Promise<{items: SeriesItem[]; read: ReadInfo} | {error: string}> {
   const dataset = store.dataset(request.dataset);
   const calendar = store.calendar(request.calendar);
   if (!dataset) return {error: store.absent(request.dataset)};
@@ -73,6 +74,8 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
   const symbols = otherSymbols(store, [dataset.symbol]);
   const items: SeriesItem[] = [];
   for (const item of request.items) {
+    // Between the lines of a chart, each of which may take seconds.
+    await turn();
     try {
       for (const symbol of instrumentsIn(item.expr, symbols)) {
         if (!ctx.instruments!.has(symbol)) ctx.instruments!.set(symbol, await instrument(store, symbol, request.timeframe, parsed.bars.t[0] ?? 0, parsed.bars.t.at(-1) ?? 0));

@@ -34,8 +34,21 @@ jobs:
 
       - run: npm test
 
-      - name: Planted faults
-        # Each known wrong change is made in turn and a test must fail for it.
-        run: npm run faults
-
       - run: npm run build
+
+  faults:
+    # Each known wrong change is made in turn and a test must fail for it. A job of its own:
+    # it takes some minutes, and the build does not wait for it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Planted faults
+        run: npm run faults
