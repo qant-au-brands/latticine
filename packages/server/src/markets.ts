@@ -154,7 +154,13 @@ export class Markets {
     return this.#put(EXCHANGES, id, json);
   }
 
+  /** As putExchange, and the exchange the instrument names must be one that is here: nothing else would say so, and its files would fall back to another exchange without a word. */
   async putInstrument(id: string, json: unknown): Promise<string[]> {
+    const faults = instrumentFaults(json);
+    if (faults.length) return faults;
+    const exchange = (json as {exchange: string}).exchange;
+    const known = this.#exchanges.map(e => e.spec.id);
+    if (!known.includes(exchange)) return [`instrument.exchange: there is no exchange ${exchange} (there are ${known.join(', ')})`];
     return this.#put(INSTRUMENTS, id, json);
   }
 

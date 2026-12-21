@@ -87,12 +87,28 @@ describe('exchanges and instruments', () => {
     expect((await list('exchanges')).map(e => e.spec.id)).not.toContain('asx');
   });
 
+  it('refuses a clock time with minutes past 59, which was once saved and read as the next hour', async () => {
+    const utc = (await list('exchanges')).find(e => e.spec.id === 'utc')!.spec;
+    const bad = await send(server.port, 'PUT', '/api/exchanges/utc', {...utc, dayStart: '12:75'});
+    expect(bad.status).toBe(400);
+    expect((bad.json() as {faults: string[]}).faults).toEqual(['exchange.dayStart: must be a time from 00:00 to 23:59, "HH:MM"']);
+    expect(existsSync(path.join(server.home, 'exchanges/utc.json'))).toBe(false);
+  });
+
+  it('refuses an instrument that names an exchange that is not there', async () => {
+    const audusd = (await list('instruments')).find(e => e.spec.symbol === 'AUDUSD')!.spec;
+    const bad = await send(server.port, 'PUT', '/api/instruments/AUDUSD', {...audusd, exchange: 'nowhere'});
+    expect(bad.status).toBe(400);
+    expect((bad.json() as {faults: string[]}).faults).toEqual(['instrument.exchange: there is no exchange nowhere (there are fx-new-york, metals-new-york, utc)']);
+    expect(existsSync(path.join(server.home, 'instruments/AUDUSD.json'))).toBe(false);
+  });
+
   it('refuses an unsound entry and names each fault', async () => {
     const bad = await send(server.port, 'PUT', '/api/exchanges/broken', {id: 'broken', name: 'x', timezone: 'Mars/Olympus', dayStart: '9am', weekdays: []});
     expect(bad.status).toBe(400);
     expect((bad.json() as {faults: string[]}).faults).toEqual([
       'exchange.timezone: Mars/Olympus is not a time zone this system knows',
-      'exchange.dayStart: must be a time, "HH:MM"',
+      'exchange.dayStart: must be a time from 00:00 to 23:59, "HH:MM"',
       'exchange.weekdays: must list at least one weekday',
     ]);
     const shipped = (await list('exchanges')).find(e => e.spec.id === 'utc')!.spec;

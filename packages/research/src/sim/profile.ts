@@ -53,6 +53,7 @@ export function profileFaults(p: unknown, where = 'profile'): string[] {
   if (!isObject(p)) return [`${where}: not an object`];
 
   for (const k of Object.keys(p)) if (!FIELDS.has(k)) fault(`.${k}`, 'is not a known field');
+  if (p.$schema !== undefined && typeof p.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof p.id !== 'string' || !ID.test(p.id)) fault('.id', 'must be lower case words joined by hyphens');
   if (typeof p.name !== 'string' || !p.name) fault('.name', 'must be a name');
   if (p.description !== undefined && typeof p.description !== 'string') fault('.description', 'must be text');

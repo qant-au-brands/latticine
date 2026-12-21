@@ -4,6 +4,12 @@ Latticine reads bar files with an exchange's trading hours, and an instrument sa
 prices in a file are worth. Both are JSON files, checked against a schema when the server
 starts and whenever one is saved.
 
+The check the app runs is written by hand, and a test puts the same documents through it and
+through the schema: whatever the schema refuses, the app refuses. A few rules only the app can
+check (the time zone is one the system knows, a date is a day that exists, a symbol pattern is a
+regular expression, the exchange an instrument names is there), and each schema lists its own.
+Times are on a 24-hour clock, from `00:00` to `23:59`.
+
 ## Exchanges
 
 An exchange (`exchanges/<id>.json`, schema `schemas/exchange.schema.json`) is a market's hours,
@@ -43,7 +49,8 @@ December counts in the new year.
 
 ## Instruments
 
-An instrument (`instruments/<symbol>.json`, schema `schemas/instrument.schema.json`):
+An instrument (`instruments/<symbol>.json`, schema `schemas/instrument.schema.json`). Saving one
+whose exchange is not there is refused, with the exchanges there are named:
 
 | Field | What it holds |
 |---|---|

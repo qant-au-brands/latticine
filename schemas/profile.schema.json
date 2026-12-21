@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Latticine execution profile",
-  "description": "How the trade simulator fills orders: the basis of the data's prices, the rule for bars where the order of the high and low matters, forced exits at session edges, and costs per instrument. One file per profile in profiles/, named after its id.",
+  "description": "How the trade simulator fills orders: the basis of the data's prices, the rule for bars where the order of the high and low matters, forced exits at session edges, and costs per instrument. One file per profile in profiles/, named after its id. Checked when the file is read, beyond what this schema can state: each symbols pattern is a regular expression.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "prices", "ambiguity", "finerBars", "flat", "flatMinutesBefore", "costs"],

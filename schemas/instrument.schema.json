@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Latticine instrument",
-  "description": "What a symbol in the data files is: the exchange whose hours it trades in, and what its prices are and are worth. One file per instrument in instruments/, named after its symbol. Your own copies live in ~/.latticine/instruments/ (or LATTICINE_HOME) and replace a shipped file with the same symbol.",
+  "description": "What a symbol in the data files is: the exchange whose hours it trades in, and what its prices are and are worth. One file per instrument in instruments/, named after its symbol. Your own copies live in ~/.latticine/instruments/ (or LATTICINE_HOME) and replace a shipped file with the same symbol. Checked when the file is saved, beyond what this schema can state: the exchange it names exists.",
   "type": "object",
   "additionalProperties": false,
   "required": ["symbol", "name", "exchange", "kind", "priceBasis", "tickSize", "tickValue", "currency", "digits"],

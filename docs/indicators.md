@@ -53,7 +53,9 @@ check, and the chart draws them there.
 ## The Descriptor Files
 
 Each indicator is one file, `packages/ta/indicators/<id>.json`, checked against
-[`schemas/indicator.schema.json`](../schemas/indicator.schema.json) and by the tests. Adding a
+[`schemas/indicator.schema.json`](../schemas/indicator.schema.json) and by the tests. The app
+checks a file with rules written by hand, and a test holds those rules and the schema together:
+a field neither knows is refused wherever it sits, in a parameter and an output as well. Adding a
 file adds the indicator everywhere; no code changes. The server reads the files when it starts,
 so restart it to see a new or changed one.
 

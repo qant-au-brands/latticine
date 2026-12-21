@@ -63,7 +63,7 @@ export function parseClock(clock: string): number {
   const match = /^(\d{1,2}):(\d{2})$/.exec(clock);
   if (!match) throw new Error(`not a clock time (HH:MM): ${clock}`);
   const minutes = Number(match[1]) * 60 + Number(match[2]);
-  if (minutes > 24 * 60) throw new Error(`clock time out of range: ${clock}`);
+  if (Number(match[2]) > 59 || minutes > 24 * 60) throw new Error(`clock time out of range: ${clock}`);
   return minutes;
 }
 

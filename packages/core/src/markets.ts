@@ -41,7 +41,7 @@ export interface InstrumentSpec {
 const EXCHANGE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const SYMBOL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
 const CURRENCY = /^[A-Z]{3}$/;
-const CLOCK = /^\d\d:\d\d$/;
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^(\d{4}-)?\d\d-\d\d$/;
 
 const EXCHANGE_FIELDS = new Set(['$schema', 'id', 'name', 'description', 'timezone', 'dayStart', 'weekdays', 'breaks', 'holidays', 'earlyCloses', 'symbols']);
@@ -51,13 +51,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isPositive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 function clockFault(v: unknown): string | null {
-  if (typeof v !== 'string' || !CLOCK.test(v)) return 'must be a time, "HH:MM"';
-  try {
-    if (parseClock(v) >= 24 * 60) return 'must be before 24:00';
-  } catch {
-    return 'must be a time, "HH:MM"';
-  }
-  return null;
+  return typeof v === 'string' && CLOCK.test(v) ? null : 'must be a time from 00:00 to 23:59, "HH:MM"';
 }
 
 /** The schema's rules for an exchange, checked by hand. Returns the faults, each naming its path. */
@@ -67,6 +61,7 @@ export function exchangeFaults(x: unknown, where = 'exchange'): string[] {
   if (!isObject(x)) return [`${where}: not an object`];
 
   for (const k of Object.keys(x)) if (!EXCHANGE_FIELDS.has(k)) fault(`.${k}`, 'is not a known field');
+  if (x.$schema !== undefined && typeof x.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof x.id !== 'string' || !EXCHANGE_ID.test(x.id)) fault('.id', 'must be lower case words joined by hyphens');
   if (typeof x.name !== 'string' || !x.name.trim()) fault('.name', 'must be a name');
   if (x.description !== undefined && typeof x.description !== 'string') fault('.description', 'must be text');
@@ -136,6 +131,7 @@ export function instrumentFaults(x: unknown, where = 'instrument'): string[] {
   if (!isObject(x)) return [`${where}: not an object`];
 
   for (const k of Object.keys(x)) if (!INSTRUMENT_FIELDS.has(k)) fault(`.${k}`, 'is not a known field');
+  if (x.$schema !== undefined && typeof x.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof x.symbol !== 'string' || !SYMBOL.test(x.symbol)) fault('.symbol', 'must be letters and digits, up to 32');
   if (typeof x.name !== 'string' || !x.name.trim()) fault('.name', 'must be a name');
   if (x.description !== undefined && typeof x.description !== 'string') fault('.description', 'must be text');

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Latticine exchange",
-  "description": "A market's trading hours: its time zone, when its trading day starts, the weekdays it trades, daily pauses, holidays and early closes. One file per exchange in exchanges/, named after its id. Your own copies live in ~/.latticine/exchanges/ (or LATTICINE_HOME) and replace a shipped file with the same id.",
+  "description": "A market's trading hours: its time zone, when its trading day starts, the weekdays it trades, daily pauses, holidays and early closes. One file per exchange in exchanges/, named after its id. Your own copies live in ~/.latticine/exchanges/ (or LATTICINE_HOME) and replace a shipped file with the same id. Checked when the file is read, beyond what this schema can state: the time zone is one the system knows, each date is a day that exists, and each symbol pattern is a regular expression.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "timezone", "dayStart", "weekdays"],
@@ -63,9 +63,9 @@
   "$defs": {
     "clock": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
     "date": {
-      "description": "\"MM-DD\" every year, or \"YYYY-MM-DD\" once.",
+      "description": "\"MM-DD\" every year, or \"YYYY-MM-DD\" once. The day must exist: 02-30 is refused when the file is read.",
       "type": "string",
-      "pattern": "^([0-9]{4}-)?[0-9]{2}-[0-9]{2}$"
+      "pattern": "^([0-9]{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
     },
     "holiday": {
       "oneOf": [
@@ -77,7 +77,7 @@
           "required": ["date"],
           "properties": {
             "name": {"type": "string"},
-            "date": {"type": "string", "pattern": "^[0-9]{2}-[0-9]{2}$"},
+            "date": {"type": "string", "pattern": "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"},
             "weekend": {"enum": ["next", "none"]}
           }
         },

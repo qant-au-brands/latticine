@@ -73,6 +73,9 @@ export const CLASSES: Record<string, new (...args: never[]) => unknown> = Object
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
+const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
+const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
+const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'style', 'kind', 'lookAhead']);
 
 /** The schema's rules, checked by hand so no validator library is needed. Returns the faults found. */
 export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
@@ -82,6 +85,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const o = d as Record<string, unknown>;
   const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'construct', 'outputs']);
   for (const k of Object.keys(o)) if (!allowed.has(k)) fault(`.${k}`, 'is not a known field');
+  if (o.$schema !== undefined && typeof o.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
   if (typeof o.name !== 'string' || !o.name) fault('.name', 'must be a name');
   if (!INDICATOR_GROUPS.includes(o.group as IndicatorGroup)) fault('.group', `must be one of ${INDICATOR_GROUPS.join(', ')}`);
@@ -94,6 +98,9 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   else
     o.params.forEach((p: Record<string, unknown>, i) => {
       const at = `.params[${i}]`;
+      if (typeof p !== 'object' || p === null || Array.isArray(p)) return fault(at, 'must be an object');
+      const fields = p.type === 'choice' ? CHOICE_FIELDS : NUMBER_FIELDS;
+      for (const k of Object.keys(p)) if (!fields.has(k)) fault(`${at}.${k}`, 'is not a known field');
       if (typeof p.key !== 'string' || !KEY.test(p.key)) fault(`${at}.key`, 'must be a word of letters and digits');
       else if (keys.has(p.key)) fault(`${at}.key`, `${p.key} is used twice`);
       else keys.add(p.key);
@@ -118,8 +125,11 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
     } else if (Array.isArray(v)) v.forEach((x, i) => checkValue(x, `${at}[${i}]`));
     else if (v && typeof v === 'object') {
       const obj = v as Record<string, unknown>;
-      if ('$class' in obj) checkValue(obj.$class, `${at}.$class`);
-      else if ('$new' in obj) {
+      if ('$class' in obj) {
+        for (const k of Object.keys(obj)) if (k !== '$class') fault(`${at}.${k}`, 'is not a known field beside $class');
+        checkValue(obj.$class, `${at}.$class`);
+      } else if ('$new' in obj) {
+        for (const k of Object.keys(obj)) if (k !== '$new' && k !== 'args') fault(`${at}.${k}`, 'is not a known field beside $new and args');
         if (typeof obj.$new !== 'string' || !(obj.$new in CLASSES)) fault(`${at}.$new`, `${String(obj.$new)} is not a known class`);
         if (!Array.isArray(obj.args)) fault(`${at}.args`, 'must be a list');
         else obj.args.forEach((x, i) => checkValue(x, `${at}.args[${i}]`));
@@ -134,6 +144,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   else
     o.outputs.forEach((out: Record<string, unknown>, i) => {
       const at = `.outputs[${i}]`;
+      if (typeof out !== 'object' || out === null || Array.isArray(out)) return fault(at, 'must be an object');
+      for (const k of Object.keys(out)) if (!OUTPUT_FIELDS.has(k)) fault(`${at}.${k}`, 'is not a known field');
       if (typeof out.key !== 'string' || !KEY.test(out.key)) fault(`${at}.key`, 'must be a word of letters and digits');
       else if (out.key === 'reading') fault(`${at}.key`, "'reading' is added by itself for indicators that give one");
       else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
@@ -144,7 +156,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool' && out.kind !== 'signal') fault(`${at}.kind`, "must be 'number', 'bool' or 'signal'");
       if (out.lookAhead !== undefined && out.lookAhead !== 1) fault(`${at}.lookAhead`, 'can only be 1');
     });
-  if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown>) => x.from === undefined)) {
+  if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown> | null) => typeof x === 'object' && x !== null && x.from === undefined)) {
     fault('.outputs', 'an indicator with several outputs must say which field each reads');
   }
   return faults;
