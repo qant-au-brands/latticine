@@ -170,14 +170,22 @@ export const anythingLive = (state: BarState) => state.held !== null || state.en
 
 /**
  * Walks a bar from its open through both extremes, high first or low first, to its close.
+ *
  * With `turn`, a resting entry that fills at its level on the way to the first extreme turns
  * the walk: from the entry's price it goes to the other extreme, then the first, then the close.
+ *
+ * With `from`, the bar is a shorter bar in the replay of a longer one, and `from` is the price
+ * the path stood at before it: the close of the shorter bar before, which this bar need not
+ * open at when bars are missing between them. The walk starts there, and an order between
+ * `from` and the open fills at its own price, as it would inside a bar. Without `from` the bar
+ * is one of the run's own, and an order its open is already past fills at the open (a gap).
+ * Market orders belong to the run's own bars, so a walk with `from` is given none.
  */
-export function walkBar(start: BarState, o: number, h: number, l: number, c: number, highFirst: boolean, costs: FillCosts, turn = false): Walk {
+export function walkBar(start: BarState, o: number, h: number, l: number, c: number, highFirst: boolean, costs: FillCosts, turn = false, from?: number): Walk {
   let held = start.held;
   let entries = start.entries;
   const fills: PathFill[] = [];
-  const points: PathPoint[] = [{kind: 'open', price: o}];
+  const points: PathPoint[] = [];
   let value = 0;
 
   const open = (side: Side, size: number, price: number, stop: LevelSpec | undefined, target: LevelSpec | undefined, reason: FillReason, how: FillHow, slipped: boolean) => {
@@ -209,6 +217,28 @@ export function walkBar(start: BarState, o: number, h: number, l: number, c: num
     }
   };
 
+  let x = from ?? o;
+  /** Fills the nearest order between `x` and `q` at its own price and stops there; with none, goes on to `q`. */
+  const next = (q: number): Level | null => {
+    let best: Level | null = null;
+    for (const lv of levels({held, entries, market: null}, costs)) {
+      if (q > x && lv.up && lv.trigger > x && lv.trigger <= q && (!best || lv.trigger < best.trigger)) best = lv;
+      if (q < x && !lv.up && lv.trigger < x && lv.trigger >= q && (!best || lv.trigger > best.trigger)) best = lv;
+    }
+    if (!best) {
+      x = q;
+      return null;
+    }
+    x = best.trigger;
+    fill(best, atLevel(best, costs), 'touch');
+    settle(x);
+    return best;
+  };
+
+  // In a replay, from where the bar before left the price to this bar's open.
+  if (from !== undefined) while (next(o) !== null);
+  points.push({kind: 'open', price: o});
+
   const market = start.market;
   if (market) {
     if (market.exit && held) close(atData(held.side === 'short', o, true, costs), market.forced ? 'forced' : market.entry ? 'reverse' : 'market', 'open', true);
@@ -217,9 +247,8 @@ export function walkBar(start: BarState, o: number, h: number, l: number, c: num
       open(e.side, e.size, atData(e.side === 'long', o, true, costs), e.stop, e.target, 'market', 'open', true);
     }
   }
-  settle(o);
+  if (from === undefined) settle(o);
 
-  let x = o;
   type Leg = [PathPoint['kind'], number];
   const first: Leg = highFirst ? ['high', h] : ['low', l];
   const second: Leg = highFirst ? ['low', l] : ['high', h];
@@ -228,22 +257,12 @@ export function walkBar(start: BarState, o: number, h: number, l: number, c: num
   let mayTurn = turn;
   while (legs.length) {
     const [kind, q] = legs[0]!;
-    let best: Level | null = null;
-    for (const lv of levels({held, entries, market: null}, costs)) {
-      if (q > x && lv.up && lv.trigger > x && lv.trigger <= q && (!best || lv.trigger < best.trigger)) best = lv;
-      if (q < x && !lv.up && lv.trigger < x && lv.trigger >= q && (!best || lv.trigger > best.trigger)) best = lv;
-    }
-    if (!best) {
-      x = q;
+    const filled = next(q);
+    if (!filled) {
       points.push({kind, price: q});
       legs.shift();
       mayTurn = false;
-      continue;
-    }
-    x = best.trigger;
-    fill(best, atLevel(best, costs), 'touch');
-    settle(x);
-    if (mayTurn && best.kind === 'entry') {
+    } else if (mayTurn && filled.kind === 'entry') {
       legs.splice(0, 2, second, first);
       mayTurn = false;
     }
@@ -279,12 +298,15 @@ export function sameFills(a: Walk, b: Walk): boolean {
  *
  * A turned walk with the fills of a walk already listed is left out. So two walks back means
  * nothing turned, or turning changed nothing.
+ *
+ * `from` is as for `walkBar`. An entry filled between `from` and the open is filled before the
+ * bar starts, so the two plain walks are every way there is from it, and nothing turns.
  */
-export function walksOf(start: BarState, o: number, h: number, l: number, c: number, costs: FillCosts): Walk[] {
-  const walks = [walkBar(start, o, h, l, c, true, costs), walkBar(start, o, h, l, c, false, costs)];
+export function walksOf(start: BarState, o: number, h: number, l: number, c: number, costs: FillCosts, from?: number): Walk[] {
+  const walks = [walkBar(start, o, h, l, c, true, costs, false, from), walkBar(start, o, h, l, c, false, costs, false, from)];
   if (start.entries.length === 0) return walks;
   for (const highFirst of [true, false]) {
-    const turned = walkBar(start, o, h, l, c, highFirst, costs, true);
+    const turned = walkBar(start, o, h, l, c, highFirst, costs, true, from);
     if (!walks.some(w => sameFills(w, turned))) walks.push(turned);
   }
   return walks;

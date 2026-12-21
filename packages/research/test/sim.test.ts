@@ -292,6 +292,86 @@ describe('a gap through a stop', () => {
   });
 });
 
+describe('a gap in the shorter bars of a replay', () => {
+  // The hour is replayed through its minutes, and a minute is missing. An order between the
+  // close before the gap and the open after it fills at its own price, as it does in an hour
+  // that needs no replay; the rule for a gap is for the opens of the run's own bars.
+  const minutesOf = (rows: Row[]) => [{bars: barsOf(FX, rows) as Bars, timeframe: 'M1' as const, source: 'minutes'}];
+  const HOUR: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 102.5, 98.75, 102.25]];
+
+  it('a target across a missing minute fills at the target, in an hour that is replayed and in one that is not', () => {
+    // 11:01 closes at 101.5, there is no 11:02, and 11:03 opens at 102.5, past the target at 102.
+    const minutes: Row[] = [
+      [`${DAY} 11:00`, 100, 100.5, 99.5, 100.25],
+      [`${DAY} 11:01`, 100.25, 101.5, 100.25, 101.5],
+      [`${DAY} 11:03`, 102.5, 102.5, 102, 102.25],
+      [`${DAY} 11:04`, 102.25, 102.25, 98.75, 99],
+      [`${DAY} 11:05`, 99, 102.25, 99, 102.25],
+    ];
+    // The stop at 99 is in the hour too, so the hour is ambiguous and is replayed.
+    const replayed = run(FX, HOUR, {0: market('long', 99, 102)}, PLAIN, {levels: minutesOf(minutes)});
+    expect(replayed.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, byRule: 0});
+    expect(replayed.trades[0]!.exit).toMatchObject({t: at(FX, `${DAY} 11:03`), price: 102, reason: 'target', how: 'touch', decidedBy: 'finer bars', timeframe: 'M1'});
+    // With the stop out of the hour's reach, the hour is decided by its path: the same fill.
+    const plain = run(FX, HOUR, {0: market('long', 98, 102)}, PLAIN, {levels: minutesOf(minutes)});
+    expect(plain.counts.ambiguousBars).toBe(0);
+    expect(plain.trades[0]!.exit).toMatchObject({price: 102, reason: 'target', how: 'touch', decidedBy: 'path'});
+  });
+
+  it('a stop across a missing minute fills at the stop less slippage, not at the open after the gap', () => {
+    // 11:00 closes at 99.5, there is no 11:01, and 11:02 opens at 98.75, past the stop at 99.
+    const minutes: Row[] = [
+      [`${DAY} 11:00`, 100, 100.5, 99.5, 99.5],
+      [`${DAY} 11:02`, 98.75, 99, 98.75, 99],
+      [`${DAY} 11:03`, 99, 102.5, 99, 102.25],
+    ];
+    const r = run(FX, HOUR, {0: market('long', 99, 102)}, profileWith({}, {slippage: 0.25}), {levels: minutesOf(minutes)});
+    expect(r.trades[0]!.entry.price).toBe(100.25);
+    expect(r.trades[0]!.exit).toMatchObject({t: at(FX, `${DAY} 11:02`), price: 98.75, reason: 'stop', how: 'touch', decidedBy: 'finer bars'});
+  });
+
+  it('a resting entry across a missing minute fills at its own price, and its exits follow from there', () => {
+    // 11:00 closes at 100.75, there is no 11:01, and 11:02 opens at 101.5, past the buy stop at 101.
+    const hour: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 102.5, 99.5, 102]];
+    const minutes: Row[] = [
+      [`${DAY} 11:00`, 100, 100.75, 99.5, 100.75],
+      [`${DAY} 11:02`, 101.5, 102.5, 101.25, 102],
+    ];
+    const order = resting([{side: 'long', type: 'stop', price: 101, stop: {distance: 0.75}, target: {distance: 1.25}}]);
+    const r = run(FX, hour, {0: order}, PLAIN, {levels: minutesOf(minutes)});
+    expect(r.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, byRule: 0});
+    // The stop and the target are measured from 101, not from the open after the gap.
+    expect(r.trades[0]!.entry).toMatchObject({t: at(FX, `${DAY} 11:02`), price: 101, reason: 'stop', how: 'touch', decidedBy: 'finer bars'});
+    expect([r.trades[0]!.stop, r.trades[0]!.target]).toEqual([100.25, 102.25]);
+    expect(r.trades[0]!.exit).toMatchObject({price: 102.25, reason: 'target', how: 'touch'});
+  });
+
+  it('a gap at the hour’s own open still fills at that open, whatever the first minute there is', () => {
+    // The hour opens at 101.5, past the buy stop at 101. Its first minute is missing.
+    const hour: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 101.5, 103, 100, 102]];
+    const minutes: Row[] = [
+      [`${DAY} 11:01`, 101.75, 103, 101.75, 102.75],
+      [`${DAY} 11:02`, 102.75, 102.75, 100, 100.25],
+      [`${DAY} 11:03`, 100.25, 102, 100.25, 102],
+    ];
+    const order = resting([{side: 'long', type: 'stop', price: 101, stop: {price: 100.5}, target: {price: 102.5}}]);
+    const r = run(FX, hour, {0: order}, profileWith({}, {slippage: 0.25}), {levels: minutesOf(minutes)});
+    expect(r.trades[0]!.entry).toMatchObject({t: at(FX, `${DAY} 11:00`), price: 101.75, reason: 'stop', how: 'gap', decidedBy: 'path', timeframe: 'H1'});
+    expect(r.trades[0]!.exit).toMatchObject({t: at(FX, `${DAY} 11:01`), price: 102.5, reason: 'target', how: 'touch', decidedBy: 'finer bars'});
+  });
+
+  it('a run on the minutes themselves applies the rule for a gap at each of their opens', () => {
+    // The same minutes as the first case, as the bars of the run: 11:03 is one of its own opens.
+    const minutes: Row[] = [
+      [`${DAY} 11:00`, 100, 100.5, 99.5, 100.25],
+      [`${DAY} 11:01`, 100.25, 101.5, 100.25, 101.5],
+      [`${DAY} 11:03`, 102.5, 102.5, 102, 102.25],
+    ];
+    const r = run(FX, minutes, {0: market('long', 99, 102)}, PLAIN, {timeframe: 'M1'});
+    expect(r.trades[0]!.exit).toMatchObject({price: 102.5, reason: 'target', how: 'gap'});
+  });
+});
+
 describe('an exit at the end of the session', () => {
   const ROWS: Row[] = [
     [`${DAY} 13:00`, 100, 100.5, 99.5, 100],
@@ -364,6 +444,14 @@ describe('a holiday', () => {
     expect(t.exit).toMatchObject({bar: 5, price: 97.5, reason: 'stop', how: 'gap'});
     expect(t.financing).toBe(0.25);
     expect(r.counts.closedBars).toBe(2);
+  });
+
+  it('when the data ends on a stray quote, the trade closes at the last bar the exchange was open for', () => {
+    // The rows cut after the 15:00 quote, which comes after the early close.
+    const r = run(METALS, ROWS.slice(0, 4), {0: market('long')});
+    expect(r.trades[0]!.exit).toMatchObject({bar: 2, t: at(METALS, '2025-12-24 14:00'), price: 99, reason: 'end of data', how: 'close'});
+    expect([r.trades[0]!.bars, r.counts.closedBars]).toEqual([2, 1]);
+    expect(path(r).slice(-3)).toEqual(['2 open 99.5', '2 close 99', '2 exit 99']);
   });
 
   it('a market order decided on the last bar before the holiday fills at the first open after it', () => {

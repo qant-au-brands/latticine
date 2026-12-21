@@ -15,8 +15,9 @@ A level **covers** a bar when its bars opening inside the bar's period reach the
 and low, each within half a tick of the instrument (exactly, when the instrument is not set
 up). Data from two sources rarely agree to the last digit, so half a tick is as close as two
 prices that round to the same tick can be. A gap in the shorter bars is allowed as long as the
-extremes are there; the path crosses it straight to the next bar's open. When M1 does not
-cover a bar but S1 does, S1 is used.
+extremes are there; the path crosses it straight to the next bar's open, and the simulator
+fills an order lying in the gap at its own price (see [simulator.md](simulator.md)). When M1
+does not cover a bar but S1 does, S1 is used.
 
 ## Settling a Bar
 

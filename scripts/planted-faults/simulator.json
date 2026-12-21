@@ -26,8 +26,8 @@
     {
       "name": "shorter bars are walked high first and low first only",
       "file": "packages/research/src/sim/simulate.ts",
-      "old": "      const finer = walksOf(state, fo, fh, fl, fc, costs);",
-      "new": "      const finer = walksOf(state, fo, fh, fl, fc, costs).slice(0, 2);"
+      "old": "      const finer = walksOf(state, fo, fh, fl, fc, costs, x);",
+      "new": "      const finer = walksOf(state, fo, fh, fl, fc, costs, x).slice(0, 2);"
     },
     {
       "name": "a gap filled at the order's level, not at the open",
@@ -100,6 +100,24 @@
       "file": "packages/research/src/sim/path.ts",
       "old": "buy, slips: entry.type === 'stop', kind: 'entry', entry});",
       "new": "buy, slips: true, kind: 'entry', entry});"
+    },
+    {
+      "name": "at the end of the data the position is closed at the last row, open or shut",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "  const last = open.lastIndexOf(true);",
+      "new": "  const last = n - 1;"
+    },
+    {
+      "name": "the rule for a gap applied at the open of a shorter bar in a replay",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      const finer = walksOf(state, fo, fh, fl, fc, costs, x);",
+      "new": "      const finer = walksOf(state, fo, fh, fl, fc, costs);"
+    },
+    {
+      "name": "in a replay, an order the bar's own open is past waits for the first shorter bar",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "    if (from === undefined) {\n      // The run's own bar",
+      "new": "    if (from === undefined && state.market) {\n      // The run's own bar"
     }
   ]
 }

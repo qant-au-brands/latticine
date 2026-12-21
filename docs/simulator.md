@@ -55,7 +55,13 @@ decided, in order, by:
 1. **Shorter bars.** When the profile allows it, the run can be given any number of levels of
    shorter bars of the same instrument (M5, M1 and S1 under H1, say). The coarsest level that
    covers the bar, its bars reaching the bar's own high and low within half a tick, replays the
-   bar's period with the same live orders; a market order still fills at the bar's own open. A
+   bar's period with the same live orders. A market order, and any order the bar's open is
+   already past, still fills at the bar's own open. Each shorter bar is then walked from the
+   close of the one before it. Where shorter bars are missing between them, an order lying
+   between that close and the next open fills at its own price, timed at the bar after the gap,
+   just as it does when the bar needs no replay. The rule for a gap is for the opens of the
+   run's own bars, so a replay through minutes with gaps in them is not the same as a run on
+   those minutes, where every one of their opens is the run's own. A
    shorter bar that is itself ambiguous is settled the same way one level down, and only at the
    shortest level, or where nothing covers, does the rule decide. How the levels are chosen and
    checked is in [intrabar-path.md](intrabar-path.md).
@@ -114,7 +120,8 @@ shorter bars narrow it, down to the shortest level there is.
   `flatMinutesBefore` moves the exit that many minutes earlier. The position is closed at the
   close of the last bar that opens before that point, as a market fill with costs. Resting
   entries are cancelled there, and no entry fills between that point and the stop.
-- **End of data.** A position still open when the data ends is closed at the last close.
+- **End of data.** A position still open when the data ends is closed at the close of the last
+  bar the exchange was open for. A stray quote after it fills nothing, here as anywhere.
 
 ## Profiles
 
@@ -199,6 +206,18 @@ close fills at the next bar's open.
 | 11:00 opens at 101.5 | Long stop at 101 | In at the open plus slippage, 101.75 |
 | 12:00 100, 100.5, 99.75, 100.25; spread 0.5, no slippage | Short at market (sold at 100), stop 101 | Out at 101: the ask reaches 101 when the bid's high is 100.5. Gross -1, spread paid 0.5. On mid data only 0.25 of the spread is on the ask side, the stop is not reached, and the short is open at the end |
 
+### A Gap in the Shorter Bars of a Replay (FX, Monday 2 March 2026)
+
+The hour is 11:00 100, 102.5, 98.75, 102.25 unless a row gives another.
+
+| Shorter Bars | Orders | Expected |
+|---|---|---|
+| M1 11:00 100, 100.5, 99.5, 100.25; 11:01 100.25, 101.5, 100.25, 101.5; no 11:02; 11:03 102.5, 102.5, 102, 102.25; 11:04 102.25, 102.25, 98.75, 99; 11:05 99, 102.25, 99, 102.25 | Long at market, stop 99, target 102 | The hour is ambiguous and is replayed. The target lies between the 11:01 close and the 11:03 open: out at 102, at its level, timed 11:03, decided by shorter bars. With the stop at 98 the hour is decided by its path and the fill is the same, 102 |
+| M1 11:00 100, 100.5, 99.5, 99.5; no 11:01; 11:02 98.75, 99, 98.75, 99; 11:03 99, 102.5, 99, 102.25; slippage 0.25 | The same | Out at the stop less slippage, 98.75, at its level, timed 11:02; not at the 11:02 open less slippage |
+| Hour 100, 102.5, 99.5, 102. M1 11:00 100, 100.75, 99.5, 100.75; no 11:01; 11:02 101.5, 102.5, 101.25, 102 | Long stop at 101, stop 0.75 below the fill, target 1.25 above | In at 101, timed 11:02, so the stop is 100.25 and the target 102.25; out at the target. An entry filled across a gap is filled before its bar starts, so nothing turns there |
+| Hour 101.5, 103, 100, 102. M1 with no 11:00; 11:01 101.75, 103, 101.75, 102.75; 11:02 102.75, 102.75, 100, 100.25; 11:03 100.25, 102, 100.25, 102; slippage 0.25 | Long stop at 101, stop 100.5, target 102.5 | The hour's own open is past the entry: in at that open plus slippage, 101.75, timed 11:00 and decided by the path, whatever the first minute there is. Out at the target, 102.5, at 11:01 |
+| The M1 bars of the first row to 11:03, as the bars of the run | Long at market, stop 99, target 102 | 11:03 is one of the run's own opens: out at that open, 102.5, past the target |
+
 ### An Exit at the End of the Session (FX, Monday 2 March 2026)
 
 Bars at 13:00, 14:00, 15:00 and 16:00 on Monday, then 17:00 and 18:00, which start Tuesday's
@@ -225,6 +244,7 @@ at 97.5) and 19:00 on the 25th.
 | `weekEnd` | The same | Out there too: the next day does not trade |
 | `never`, financing 0.125 long | The same | The stray quotes fill nothing. The stop fills at the 18:00 open on the 25th, 97.5, past its level. Financing 0.25 (two days). 2 closed bars |
 | `never` | Long decided at the 13:00 close on the 24th | In at the 18:00 open on the 25th, 97.5 |
+| `never`, the data cut after the 15:00 quote | Long at 12:00, no stop | Closed where the data ends at the 13:00 bar's close, 99, timed 14:00: the last bar the exchange was open for, not the stray quote's 98 |
 
 ### The Gold Daily Break (Metals, Tuesday 3 March 2026)
 
@@ -283,12 +303,15 @@ None of the shipped exchanges pauses in the middle of its day, so the test build
 - **Planted faults.** `npm run faults -- simulator` makes each wrong change listed in
   `scripts/planted-faults/simulator.json` in turn, runs these tests against it, requires at
   least one to fail and names it, then puts the file back: always walking high first with no
-  ambiguity check; no turn at a resting entry; a rule that leaves the turned walks out;
+  ambiguity check; no turn at a resting entry, in the run's bars and in shorter ones; a rule
+  that leaves the turned walks out;
   filling a gap at the level instead of the open; letting closed bars fill;
   dropping the spread from a buy-side trigger, for an entry and for a short's exits; ignoring
   shorter bars; a forced exit at the next open instead of the bar's close; no commission;
   `everyStop` read as the day end; a cancel ignored; an exit ignored; a limit entry reached
-  from the side a stop entry is; and slippage on a limit entry. CI runs them on every push, so
+  from the side a stop entry is; slippage on a limit entry; the last row used at the end of
+  the data; the rule for a gap applied at the open of a shorter bar; and an order the bar's
+  own open is past left for the first shorter bar. CI runs them on every push, so
   a set that no longer matches the code fails the build.
 - **The profile.** The default loads. A test ties the check's required fields and allowed
   values to the schema's. Each broken field gives a fault naming its path. The first matching

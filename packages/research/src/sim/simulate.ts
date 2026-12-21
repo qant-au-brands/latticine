@@ -298,19 +298,22 @@ export function simulate(options: SimOptions): SimResult {
     ruled: number;
     /** The level that covered this bar, or null. */
     level: number | null;
+    /** The price the path stood at when the bar was done: its close, or the close of the last shorter bar read. */
+    at: number;
   }
 
   /**
    * Replays an ambiguous shorter bar (or the run's bar, at `start` 0) through the first level
    * from `start` that covers it, each of its bars settled the same way in turn; at the shortest
    * level, or where nothing covers, the rule decides. `step` is the bar's place in the random
-   * rule's sequence, and `walks` its walks, which differ.
+   * rule's sequence, and `walks` its walks, which differ. `from` is given for a shorter bar: the
+   * price the path stood at before it (see `walkBar`). Without it the bar is the run's own.
    */
-  const settle = (i: number, s: BarState, t: number, close: number, o: number, h: number, l: number, c: number, tf: Timeframe, start: number, step: number, walks: Walk[]): Settled => {
+  const settle = (i: number, s: BarState, t: number, close: number, o: number, h: number, l: number, c: number, tf: Timeframe, start: number, step: number, walks: Walk[], from?: number): Settled => {
     const cover = coverOf(levels, start, t, close, h, l, tolerance);
     if (!cover) {
       const w = ruleTakes(profile.ambiguity, walks, o, h, l, c, () => Rng.forStep(seed, step).nextF64());
-      return {...tag(w, i, t, 'rule', tf), end: w.end, ruled: 1, level: null};
+      return {...tag(w, i, t, 'rule', tf), end: w.end, ruled: 1, level: null, at: c};
     }
     const level = levels[cover.level]!;
     const fb = level.bars;
@@ -318,8 +321,11 @@ export function simulate(options: SimOptions): SimResult {
     let ruled = 0;
     const fills: TaggedFill[] = [];
     const points: Waypoint[] = [];
-    if (state.market) {
-      // A market order fills at this bar's own open, which the shorter bars may not start at.
+    // Where the path stands. The shorter bars are read from it, each from the close of the one before.
+    let x = from ?? o;
+    if (from === undefined) {
+      // The run's own bar: at its open, which the shorter bars may not start at, market orders
+      // fill and so does any order the open is already past. Shorter bars have no gap of their own.
       const atOpen = walkBar(state, o, o, o, o, true, costs);
       const tagged = tag(atOpen, i, t, 'path', tf);
       fills.push(...tagged.fills);
@@ -330,21 +336,22 @@ export function simulate(options: SimOptions): SimResult {
       if (!anythingLive(state)) break;
       if (!isLevelOpen(cover.level, j)) continue;
       const [fo, fh, fl, fc] = [fb.o[j]!, fb.h[j]!, fb.l[j]!, fb.c[j]!];
-      const finer = walksOf(state, fo, fh, fl, fc, costs);
+      const finer = walksOf(state, fo, fh, fl, fc, costs, x);
       let part: Settled;
       if (walksAgree(finer)) {
         const w = shortestHighFirst(fo, fh, fl, fc) ? finer[0]! : finer[1]!;
-        part = {...tag(w, i, fb.t[j]!, 'finer bars', level.timeframe), end: w.end, ruled: 0, level: null};
+        part = {...tag(w, i, fb.t[j]!, 'finer bars', level.timeframe), end: w.end, ruled: 0, level: null, at: fc};
       } else {
         const fclose = Math.min(fb.t[j]! + TIMEFRAME_SECONDS[level.timeframe], close);
-        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, finer);
+        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, finer, x);
       }
       fills.push(...part.fills);
       points.push(...part.points);
       ruled += part.ruled;
       state = part.end;
+      x = part.at;
     }
-    return {fills, points, end: state, ruled, level: cover.level};
+    return {fills, points, end: state, ruled, level: cover.level, at: x};
   };
 
   const closeAt = (i: number, price: number, reason: FillReason) => {
@@ -462,7 +469,9 @@ export function simulate(options: SimOptions): SimResult {
     instruct(i, decide(i, view()));
   }
 
-  if (state.held && n > 0) closeAt(n - 1, bars.c[n - 1]!, 'end of data');
+  // At the close of the last bar the exchange was open for: a bar it was shut for fills nothing.
+  const last = open.lastIndexOf(true);
+  if (state.held && last >= 0) closeAt(last, bars.c[last]!, 'end of data');
 
   counts.trades = trades.length;
   counts.ambiguousTrades = trades.filter(t => t.ambiguous).length;
