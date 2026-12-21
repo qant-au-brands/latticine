@@ -280,7 +280,9 @@ const server = http.createServer((req, res) => {
     // A mistake in the request is answered as one. Anything else is a fault here: it is printed, and answered as 500.
     const mistake = error instanceof ClientError;
     if (!mistake) console.error(error);
-    if (!res.headersSent) sendJson(res, mistake ? error.status : 500, {error: String(error?.message ?? error)});
+    // The answer carries the message of an error and nothing else of it. What is not an error has no message to give.
+    const message = error instanceof Error ? error.message : 'a fault in the server, printed where it runs';
+    if (!res.headersSent) sendJson(res, mistake ? error.status : 500, {error: message});
   });
 });
 
