@@ -79,3 +79,17 @@ The full histories have more: nine placeholder rows in all for AUDUSD (six more 
 line where two rows are joined with no line break between them. Apart from the placeholders,
 neither history has a duplicate or out-of-order timestamp or a bar whose high and low do not
 contain its open and close.
+
+## Generated Bars
+
+When a test or a trial needs more bars than these files hold, `scripts/generate-bars.ts` writes a
+file of any length in the same format:
+
+```sh
+npx tsx scripts/generate-bars.ts --out <file> --bars 5000000 --timeframe S1 --seed 1
+```
+
+The prices are a seeded random walk under the symbol `GENBAR`: they are not market data, and
+nothing in them can be predicted. The same options give the same file. With `--faults`, one row
+of each kind the importer must refuse is planted and listed with its line number. Generated
+files are written where you point them and are never kept in this folder.
