@@ -50,6 +50,9 @@ Built so far, at version 0.0.0 (the [README](README.md) has the detail):
   that never look ahead. The one exception is marked as such: the position of the perfect
   equity curve, a yardstick for measuring only, which reads the next bar.
 - Two analyses: the event study and the seasonality grid.
+- A binary store for bar data: each file is imported once, a block at a time, and charts and
+  analyses read the store, so a file of any size can be used and a new or changed file is
+  taken in when it is seen.
 - A trade simulator that follows a path through each bar, reads shorter bars to settle the
   order of the high and low, and counts what it could not settle. The path inside any bar
   can be seen on the chart.
@@ -280,14 +283,15 @@ steps are an outline.
 
 ### 14. Data Library
 
-Import and analysis come apart: an import step reads a source file once into a binary store,
-and charts and analyses read the store. A file of any size can then be used, and a new or
-changed file is taken in by importing it. Data sets also gain versions, and more ways in.
+Import and analysis are apart: a source file is read once into a binary store, and charts and
+analyses read the store, so a file of any size can be used and a new or changed file is taken
+in when it is seen ([docs/data-store.md](docs/data-store.md)). Still to come: versions a result
+can name, and more ways in.
 
 | Step | What it delivers |
 |---|---|
-| 14.1 | A manifest and versions for each data set (source, columns, types), so a result always names the version it used |
-| 14.2 | The binary store that import writes and analysis reads: columnar files behind an embedded query engine, or an embedded time-series database, MIT licensed and chosen by measuring them on large one-second files |
+| 14.1 | Versions for each data set, so a result always names the version it used. In place: a manifest for each data set (the source file with its size and SHA-256, the timeframe, the bar count and the import report). Still to come: versions kept side by side, with their columns and types |
+| 14.2 | In place: the binary store that import writes and analysis reads, as column files of our own, chosen by measuring three kinds of store on large one-second files |
 | 14.3 | A documented upload route on 127.0.0.1, and a watched import folder |
 | 14.4 | A plug-in point for importers, with the CSV and columnar importers built on it |
 | 14.5 | Tick files as the finest level of the path inside a bar, used for the path only |

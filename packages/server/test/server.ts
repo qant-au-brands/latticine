@@ -16,14 +16,15 @@ export interface TestServer {
 
 /**
  * Starts the real server on a free port, with a settings folder of its own: empty, or filled by
- * `prepare` before the server reads it.
+ * `prepare` before the server reads it. `env` sets or replaces environment variables, such as
+ * LATTICINE_DATA for a data folder of the test's own.
  */
-export async function startServer(prepare?: (home: string) => void): Promise<TestServer> {
+export async function startServer(prepare?: (home: string) => void, env: Record<string, string> = {}): Promise<TestServer> {
   const home = mkdtempSync(path.join(os.tmpdir(), 'latticine-home-'));
   prepare?.(home);
   const child: ChildProcess = spawn(process.execPath, ['--import', 'tsx', 'packages/server/src/main.ts'], {
     cwd: repo,
-    env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home},
+    env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home, LATTICINE_STORE: '', ...env},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const port = await new Promise<number>((resolve, reject) => {

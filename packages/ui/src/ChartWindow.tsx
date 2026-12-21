@@ -11,6 +11,10 @@ interface Props {
   doc: ChartDoc;
   datasets: DatasetInfo[];
   calendars: CalendarSpec[];
+  /** While the chart's file is being imported: how far that has got, 0 to 1. */
+  importing?: number;
+  /** Asks for the list of files again: a read that failed can mean the file changed. */
+  onListAgain?(): void;
   onChange(doc: ChartDoc): void;
 }
 
@@ -36,7 +40,7 @@ export function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefine
   return `${item.id.toUpperCase().replace(/-/g, '_')}(${args.join(', ')})`;
 }
 
-export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
+export function ChartWindow({doc, datasets, calendars, importing, onListAgain, onChange}: Props) {
   const [data, setData] = useState<BarsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -52,9 +56,15 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
   const large = datasets.find(d => d.id === doc.dataset)?.large ?? false;
   const range = useMemo(() => (large ? daySpan(doc.from, doc.to) : {}), [large, doc.from, doc.to]);
 
+  // A file that is still being imported has no bars to ask for; the chart is read when it is in.
+  const waiting = importing !== undefined;
   useEffect(() => {
     let live = true;
     setError(null);
+    if (waiting) {
+      setData(null);
+      return;
+    }
     api
       .bars(doc.dataset, doc.calendar, doc.timeframe, range)
       .then(r => {
@@ -62,11 +72,17 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         setData(r);
         setPicked(null);
       })
-      .catch(e => live && setError(String(e.message ?? e)));
+      .catch(e => {
+        if (!live) return;
+        setError(String(e.message ?? e));
+        onListAgain?.();
+      });
     return () => {
       live = false;
     };
-  }, [doc.dataset, doc.calendar, doc.timeframe, range]);
+    // onListAgain: only called, and the same in effect on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.dataset, doc.calendar, doc.timeframe, range, waiting]);
 
   // How each bar's path was built, for shading the chart, read for the same bars.
   useEffect(() => {
@@ -283,7 +299,11 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
       )}
 
       <div className="chart-area">
-        {error ? (
+        {waiting ? (
+          <p className="muted" role="status">
+            Importing, {Math.floor(importing * 100)}%. The chart opens when the file is in.
+          </p>
+        ) : error ? (
           <p className="error">{error}</p>
         ) : !data ? (
           <p className="muted">Loading…</p>

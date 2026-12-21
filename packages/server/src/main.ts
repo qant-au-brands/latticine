@@ -1,10 +1,9 @@
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {dataDirs, home, root, storeDir} from './config.ts';
 import {DataStore} from './data.ts';
 import {type EventStudyRequest, runEventStudy} from './event.ts';
 import {runSeasonality, type SeasonalityRequest} from './season.ts';
@@ -18,13 +17,10 @@ function cannotStart(why: string): never {
   process.exit(1);
 }
 
-const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 const dev = process.argv.includes('--dev');
 const host = '127.0.0.1';
 const port = Number(process.env.LATTICINE_PORT ?? 4810);
 if (!Number.isInteger(port) || port < 0 || port > 65535) cannotStart(`LATTICINE_PORT must be a port number from 0 to 65535, and it is "${process.env.LATTICINE_PORT}".`);
-const dataDirs = (process.env.LATTICINE_DATA ?? path.join(root, 'fixtures/bars')).split(path.delimiter).filter(Boolean);
-const home = process.env.LATTICINE_HOME ?? path.join(os.homedir(), '.latticine');
 const uiDist = path.join(root, 'packages/ui/dist');
 
 for (const dir of dataDirs) {
@@ -32,7 +28,11 @@ for (const dir of dataDirs) {
   if (!info?.isDirectory()) cannotStart(`Latticine could not start: the data folder ${path.resolve(dir)} is not there. Set LATTICINE_DATA to the folder your bar files are in.`);
 }
 const markets = new Markets(root, home);
-const store = new DataStore(dataDirs, markets);
+// A file is imported the first time it is seen and when it changes, so these lines are few after the first start.
+const store = new DataStore(dataDirs, markets, storeDir, {
+  imported: (file, result) =>
+    result instanceof Error ? console.warn(`could not import ${file}: ${result.message}`) : console.log(`imported ${file}: ${result.bars.toLocaleString('en')} bars`),
+});
 try {
   await markets.load();
   await store.load();
@@ -40,7 +40,7 @@ try {
   cannotStart(`Latticine could not start: ${(error as Error).message}`);
 }
 
-const settingsInfo = () => ({settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d)), skipped: markets.skipped()});
+const settingsInfo = () => ({settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d)), store: path.resolve(storeDir), skipped: markets.skipped()});
 
 /**
  * The server answers only to its own address. A page on another site can point a name it
@@ -103,6 +103,8 @@ async function marketRoute(
   return sendJson(res, 405, {error: 'PUT or DELETE only'});
 }
 
+const DATA_ROUTES = new Set(['/api/datasets', '/api/imports', '/api/bars', '/api/series', '/api/event-study', '/api/seasonality', '/api/bar-path', '/api/path-coverage']);
+
 async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const refusal = writeRefusal(req);
@@ -114,6 +116,8 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
       ? marketRoute(market[2] ?? '', req, res, () => markets.exchanges(), (id, json) => markets.putExchange(id, json), id => markets.resetExchange(id))
       : marketRoute(market[2] ?? '', req, res, () => markets.instruments(), (id, json) => markets.putInstrument(id, json), id => markets.resetInstrument(id));
   }
+  // Anything that reads bars looks at the data folders first, so a new or changed file is never served stale.
+  if (DATA_ROUTES.has(url.pathname)) await store.refresh();
   switch (url.pathname) {
     case '/api/settings': {
       if (req.method === 'GET') return sendJson(res, 200, settingsInfo());
@@ -150,12 +154,14 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
     }
     case '/api/datasets':
       return sendJson(res, 200, store.datasets());
+    case '/api/imports':
+      return sendJson(res, 200, store.imports());
     case '/api/bars': {
       const id = url.searchParams.get('dataset') ?? '';
       const dataset = store.dataset(id);
       const calendar = store.calendar(url.searchParams.get('calendar') ?? dataset?.defaultCalendar ?? '');
       const timeframe = (url.searchParams.get('timeframe') ?? 'H1') as Timeframe;
-      if (!dataset) return sendJson(res, 404, {error: `no dataset ${id}`});
+      if (!dataset) return sendJson(res, 404, {error: store.absent(id)});
       if (!calendar) return sendJson(res, 400, {error: 'unknown calendar'});
       if (!TIMEFRAMES.includes(timeframe)) return sendJson(res, 400, {error: `unknown timeframe ${timeframe}`});
       if (!atLeast(timeframe, dataset.baseTimeframe)) {
@@ -241,5 +247,6 @@ server.listen(port, host, () => {
   console.log(`Latticine on http://${host}:${bound}/ (${dev ? 'development' : 'built interface'})`);
   console.log(`data: ${dataDirs.join(', ')}`);
   console.log(`your exchanges, instruments and settings: ${home}`);
+  console.log(`imported bars: ${storeDir}`);
   for (const {file, reason} of markets.skipped()) console.warn(`left out, and the app started without it: ${file} (${reason})`);
 });

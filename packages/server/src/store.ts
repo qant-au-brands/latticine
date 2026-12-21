@@ -91,6 +91,14 @@ export class BarStore {
     }
   }
 
+  /** What is stored for a data set, when it was imported from this file as it is now (the same path, size and time changed), else null. */
+  async current(id: string, file: string, bytes: number, modified: number): Promise<Manifest | null> {
+    const manifest = await this.manifest(id);
+    if (!manifest) return null;
+    const {source} = manifest;
+    return source.path === file && source.bytes === bytes && source.modified === modified ? manifest : null;
+  }
+
   /**
    * Imports a source file as the data set `id`, in place of whatever was stored for it.
    * `progress` is told the bytes read so far and the size of the file. Imports of one data set

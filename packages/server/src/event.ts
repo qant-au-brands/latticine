@@ -27,7 +27,7 @@ export async function runEventStudy(store: DataStore, request: EventStudyRequest
   const sources: Source[] = [];
   for (const id of request.datasets) {
     const dataset = store.dataset(id);
-    if (!dataset) return {error: `no dataset ${id}`};
+    if (!dataset) return {error: store.absent(id)};
     if (!atLeast(request.timeframe, dataset.baseTimeframe)) return {error: `${dataset.file} holds ${dataset.baseTimeframe} bars, so it cannot be studied at ${request.timeframe}`};
     const calendar = store.calendar(dataset.defaultCalendar);
     if (!calendar) return {error: `no calendar ${dataset.defaultCalendar} for ${dataset.file}`};

@@ -107,7 +107,7 @@ function instrumentOf(markets: Markets, symbol: string) {
 
 function checked(store: DataStore, request: {dataset: string; calendar?: string; timeframe: Timeframe}): {dataset: DatasetInfo; calendar: Calendar} | {error: string} {
   const dataset = store.dataset(request.dataset);
-  if (!dataset) return {error: `no dataset ${request.dataset}`};
+  if (!dataset) return {error: store.absent(request.dataset)};
   const calendar = store.calendar(request.calendar ?? dataset.defaultCalendar);
   if (!calendar) return {error: `no calendar ${request.calendar}`};
   if (!TIMEFRAMES.includes(request.timeframe)) return {error: `unknown timeframe ${request.timeframe}`};

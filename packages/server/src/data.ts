@@ -1,27 +1,19 @@
-import {createReadStream} from 'node:fs';
-import {open, readdir, readFile, stat} from 'node:fs/promises';
+import {readdir, stat} from 'node:fs/promises';
 import path from 'node:path';
-import {
-  Calendar,
-  type CalendarSpec,
-  defaultExchangeFor,
-  inferTimeframe,
-  type ParsedFile,
-  parseBarsCsv,
-  type Timeframe,
-} from '@latticine/core';
+import {Calendar, type CalendarSpec, defaultExchangeFor, type ParsedFile, type Timeframe} from '@latticine/core';
 import type {Markets} from './markets.ts';
-import type {Range} from './store.ts';
+import {BarStore, type Manifest, type Range} from './store.ts';
 
 export type {Range} from './store.ts';
 
-/** A file estimated to hold more bars than this is read by date range, never whole. */
+/** A file of more bars than this is read by date range, never whole. */
 export const LARGE_FILE_BARS = 1_000_000;
 /** A large file opened with no dates shows this many days back from its last bar (about 30 trading days). */
 export const DEFAULT_RANGE_DAYS = 42;
-/** One index point every this many rows. */
-const INDEX_EVERY = 4096;
+/** A new or changed file smaller than this is imported at once (under a second); a larger one in the background. */
+export const BACKGROUND_BYTES = 64 * 1024 * 1024;
 
+/** A data file whose bars are in the store, ready to be read. */
 export interface DatasetInfo {
   id: string;
   symbol: string;
@@ -31,82 +23,200 @@ export interface DatasetInfo {
   defaultCalendar: string;
   /** The file's own timeframe; a chart can show this or anything longer. */
   baseTimeframe: Timeframe;
-  /** The first and last bar, UTC seconds, read from the file's head and tail (null when unreadable). */
+  /** The first and last bar, UTC seconds (null for a file with no bars). */
   first: number | null;
   last: number | null;
-  /** Bars in the file, estimated from its size and the length of its first rows. */
-  estimatedBars: number;
+  /** The bars the importer kept. Zero when none of the file's rows could be read. */
+  bars: number;
   /** Over LARGE_FILE_BARS: charts and studies read it by date range. */
   large: boolean;
 }
 
-type Stored = Omit<DatasetInfo, 'defaultCalendar'> & {path: string; header: string};
+/** A data file whose bars cannot be read yet: its import is running or waiting, or it failed. */
+export interface ImportState {
+  id: string;
+  file: string;
+  bytes: number;
+  state: 'importing' | 'failed';
+  /** While importing: the part of the file read so far, 0 to 1. */
+  progress?: number;
+  /** When the import failed: why. */
+  reason?: string;
+}
 
-interface Index {
-  /** Byte offset of every INDEX_EVERY-th data row, and that row's time. */
-  offsets: number[];
-  times: number[];
-  /** Byte length of the file when indexed. */
-  end: number;
+export interface DataStoreOptions {
+  largeBars?: number;
+  backgroundBytes?: number;
+  /** Told as an import reads its file: the bytes read and the size of the file. */
+  progress?: (file: string, done: number, total: number) => void;
+  /** Told when an import ends, with what was stored or why it failed. */
+  imported?: (file: string, result: Manifest | Error) => void;
+}
+
+/** A bar file in a data folder: its id (the file name without its ending), where it is, its size and when it was changed (milliseconds). */
+export interface SourceFile {
+  id: string;
+  name: string;
+  path: string;
+  bytes: number;
+  modified: number;
+}
+
+/** The bar files in the data folders, in the order they are listed. Of two files with one id, the one in the earlier folder is taken. */
+export async function sourceFiles(dataDirs: string[]): Promise<SourceFile[]> {
+  const files = new Map<string, SourceFile>();
+  for (const dir of dataDirs) {
+    const names = await readdir(dir).catch(() => [] as string[]);
+    for (const name of names.filter(n => /\.(csv|txt)$/i.test(n)).sort()) {
+      const id = name.replace(/\.(csv|txt)$/i, '');
+      if (files.has(id)) continue;
+      const file = path.join(dir, name);
+      const info = await stat(file).catch(() => null);
+      if (info?.isFile()) files.set(id, {id, name, path: file, bytes: info.size, modified: info.mtimeMs});
+    }
+  }
+  return [...files.values()];
+}
+
+interface Entry {
+  id: string;
+  file: string;
+  path: string;
+  /** The size of the source file and when it was changed (milliseconds), as last seen. */
+  bytes: number;
+  modified: number;
+  /** What the store holds for it, once it has been imported. */
+  manifest: Manifest | null;
+  /** Its import is running or waiting to run. */
+  importing: boolean;
+  progress: number;
+  /** Why its import failed. */
+  reason: string | null;
 }
 
 /**
- * Reads the bar files in the data folders. A file of ordinary size is parsed whole once and
- * kept in memory; a large one is indexed on first use (a byte offset every 4,096 rows) and
- * then read by date range, only the bytes the range needs. Exchanges come from `markets`, so a
- * change to one there shows here at once.
+ * The data files, read through the binary store. A source file is imported into the store the
+ * first time it is seen and again whenever its size or the time it was changed is different;
+ * charts and studies read the store, never the source. `refresh` looks at the data folders (one
+ * `stat` for each file), so a new, changed or removed file is taken in without a restart.
+ * Exchanges come from `markets`, so a change to one there shows here at once.
  */
 export class DataStore {
   readonly #dataDirs: string[];
   readonly #markets: Markets;
-  readonly #largeBars: number;
-  readonly #parsed = new Map<string, Promise<ParsedFile>>();
-  readonly #indexes = new Map<string, Promise<Index>>();
-  #datasets = new Map<string, Stored>();
-  /** Bytes read by range so far, so a test can see a range read only what it needs. */
-  bytesRead = 0;
+  readonly #store: BarStore;
+  readonly #options: DataStoreOptions;
+  #entries = new Map<string, Entry>();
+  #refreshing: Promise<void> | null = null;
+  /** The imports that run in the background, one after another. */
+  #queue: Promise<void> = Promise.resolve();
 
-  constructor(dataDirs: string[], markets: Markets, options: {largeBars?: number} = {}) {
+  constructor(dataDirs: string[], markets: Markets, storeDir: string, options: DataStoreOptions = {}) {
     this.#dataDirs = dataDirs;
     this.#markets = markets;
-    this.#largeBars = options.largeBars ?? LARGE_FILE_BARS;
+    this.#store = new BarStore(storeDir);
+    this.#options = options;
   }
 
+  /** At start-up: clears what an unfinished import left, then takes in the data folders. */
   async load(): Promise<void> {
-    const datasets = new Map<string, Stored>();
-    for (const dir of this.#dataDirs) {
-      for (const name of (await readdir(dir)).filter(n => /\.(csv|txt)$/i.test(n)).sort()) {
-        const file = path.join(dir, name);
-        const id = name.replace(/\.(csv|txt)$/i, '');
-        if (datasets.has(id)) continue;
-        const bytes = (await stat(file)).size;
-        const head = await readHead(file, bytes);
-        const estimatedBars = Math.round(Math.max(0, bytes - head.headerBytes) / head.rowBytes);
-        datasets.set(id, {
-          id,
-          symbol: head.symbol || id,
-          file: name,
-          bytes,
-          baseTimeframe: head.baseTimeframe,
-          first: head.first,
-          last: head.last,
-          estimatedBars,
-          large: estimatedBars > this.#largeBars,
-          path: file,
-          header: head.header,
-        });
-      }
+    await this.#store.clean();
+    await this.refresh();
+  }
+
+  /**
+   * Looks at the data folders again. When it resolves every file is listed, and every new or
+   * changed file under BACKGROUND_BYTES has been imported; a larger one is importing in the
+   * background. Calls made while one is running share it.
+   */
+  refresh(): Promise<void> {
+    this.#refreshing ??= this.#refresh().finally(() => (this.#refreshing = null));
+    return this.#refreshing;
+  }
+
+  async #refresh(): Promise<void> {
+    const entries = new Map<string, Entry>();
+    for (const {id, name, path: file, bytes, modified} of await sourceFiles(this.#dataDirs)) {
+      const known = this.#entries.get(id);
+      // An import already under way is left to finish; a file that changed under it is seen the next time.
+      const same = known?.path === file && (known.importing || (known.bytes === bytes && known.modified === modified));
+      entries.set(id, same ? known : await this.#take(id, name, file, bytes, modified));
     }
-    this.#datasets = datasets;
+    this.#entries = entries;
   }
 
-  #info({path: _path, header: _header, ...stored}: Stored): DatasetInfo {
+  /** A file seen for the first time, or changed: listed from the store when the store has it as it is now, else imported. */
+  async #take(id: string, name: string, file: string, bytes: number, modified: number): Promise<Entry> {
+    const entry: Entry = {id, file: name, path: file, bytes, modified, manifest: await this.#store.current(id, file, bytes, modified), importing: false, progress: 0, reason: null};
+    if (entry.manifest) return entry;
+    entry.importing = true;
+    const run = async (): Promise<void> => {
+      try {
+        entry.manifest = await this.#store.import(id, file, (done, total) => {
+          entry.progress = total > 0 ? done / total : 1;
+          this.#options.progress?.(name, done, total);
+        });
+        this.#options.imported?.(name, entry.manifest);
+      } catch (error) {
+        entry.reason = (error as Error).message;
+        this.#options.imported?.(name, error as Error);
+      }
+      entry.importing = false;
+    };
+    if (bytes < (this.#options.backgroundBytes ?? BACKGROUND_BYTES)) await run();
+    else this.#queue = this.#queue.then(run);
+    return entry;
+  }
+
+  /** Resolves once no import is running or waiting to run. */
+  async idle(): Promise<void> {
+    for (let queue = this.#queue; ; queue = this.#queue) {
+      await queue;
+      if (queue === this.#queue) return;
+    }
+  }
+
+  #info(entry: Entry, manifest: Manifest): DatasetInfo {
+    const symbol = manifest.symbol || entry.id;
     const instruments = this.#markets.instruments().map(e => e.spec);
-    return {...stored, defaultCalendar: defaultExchangeFor(stored.symbol, instruments, this.calendars())};
+    return {
+      id: entry.id,
+      symbol,
+      file: entry.file,
+      bytes: entry.bytes,
+      defaultCalendar: defaultExchangeFor(symbol, instruments, this.calendars()),
+      baseTimeframe: manifest.timeframe,
+      first: manifest.first,
+      last: manifest.last,
+      bars: manifest.bars,
+      large: manifest.bars > (this.#options.largeBars ?? LARGE_FILE_BARS),
+    };
   }
 
+  /** The data files whose bars can be read, as of the last `refresh`. */
   datasets(): DatasetInfo[] {
-    return [...this.#datasets.values()].map(d => this.#info(d));
+    return [...this.#entries.values()].flatMap(entry => (entry.manifest ? [this.#info(entry, entry.manifest)] : []));
+  }
+
+  dataset(id: string): DatasetInfo | undefined {
+    const entry = this.#entries.get(id);
+    return entry?.manifest ? this.#info(entry, entry.manifest) : undefined;
+  }
+
+  /** The data files whose bars cannot be read yet, as of the last `refresh`. */
+  imports(): ImportState[] {
+    return [...this.#entries.values()].flatMap(({id, file, bytes, manifest, progress, reason}): ImportState[] => {
+      if (manifest) return [];
+      return [reason === null ? {id, file, bytes, state: 'importing', progress} : {id, file, bytes, state: 'failed', reason}];
+    });
+  }
+
+  /** Why `dataset(id)` gave nothing: there is no such file, it is still being imported, or its import failed. */
+  absent(id: string): string {
+    const entry = this.#entries.get(id);
+    if (!entry) return `no dataset ${id}`;
+    if (entry.reason !== null) return `${entry.file} could not be imported: ${entry.reason}`;
+    return `${entry.file} is being imported (${Math.floor(entry.progress * 100)}%). It can be opened when that is done.`;
   }
 
   calendars(): CalendarSpec[] {
@@ -118,159 +228,26 @@ export class DataStore {
     return spec && new Calendar(spec);
   }
 
-  dataset(id: string): DatasetInfo | undefined {
-    const stored = this.#datasets.get(id);
-    return stored && this.#info(stored);
-  }
-
   /**
-   * A file's bars. An ordinary file comes whole, whatever the range. A large file comes for the
-   * range only, and for the last DEFAULT_RANGE_DAYS days when none is given; its report then
-   * counts the rows read, not the whole file.
+   * A file's bars, from the store. An ordinary file comes whole, whatever the range. A large
+   * file comes for the range only, and for the last DEFAULT_RANGE_DAYS days when none is given.
+   * The report is the importer's for the whole file, but for `bars`, `first` and `last`, which
+   * count what was read.
    */
-  bars(id: string, range: Range = {}): Promise<ParsedFile> {
-    const entry = this.#datasets.get(id);
-    if (!entry) return Promise.reject(new Error(`no dataset ${id}`));
-    if (!entry.large) return this.#whole(entry);
-    return this.#range(entry, this.rangeFor(id, range));
+  async bars(id: string, range: Range = {}): Promise<ParsedFile> {
+    const entry = this.#entries.get(id);
+    if (!entry?.manifest) throw new Error(this.absent(id));
+    const {manifest} = entry;
+    const bars = await this.#store.read(id, this.rangeFor(id, range));
+    return {symbol: manifest.symbol || id, bars, report: {...manifest.report, bars: bars.t.length, first: bars.t[0] ?? null, last: bars.t.at(-1) ?? null}};
   }
 
-  /** The range a request reads from a large file: the one given, or the last DEFAULT_RANGE_DAYS days. */
+  /** The range a request reads: for a large file the one given, or the last DEFAULT_RANGE_DAYS days; for any other, all of it. */
   rangeFor(id: string, range: Range = {}): Range {
-    const entry = this.#datasets.get(id);
-    if (!entry?.large) return {};
+    const info = this.dataset(id);
+    if (!info?.large) return {};
     if (range.from !== undefined || range.to !== undefined) return range;
-    const last = entry.last ?? 0;
+    const last = info.last ?? 0;
     return {from: last - DEFAULT_RANGE_DAYS * 86_400, to: last};
-  }
-
-  #whole(entry: Stored): Promise<ParsedFile> {
-    let parsed = this.#parsed.get(entry.id);
-    if (!parsed) {
-      parsed = readFile(entry.path, 'utf8').then(parseBarsCsv);
-      parsed.catch(() => this.#parsed.delete(entry.id));
-      this.#parsed.set(entry.id, parsed);
-    }
-    return parsed;
-  }
-
-  async #range(entry: Stored, range: Range): Promise<ParsedFile> {
-    let index = this.#indexes.get(entry.id);
-    if (!index) {
-      index = buildIndex(entry);
-      index.catch(() => this.#indexes.delete(entry.id));
-      this.#indexes.set(entry.id, index);
-    }
-    const {offsets, times, end} = await index;
-    const from = range.from ?? -Infinity;
-    const to = range.to ?? Infinity;
-    // The last index point at or before `from`, and the first after `to`.
-    let lo = 0;
-    while (lo + 1 < times.length && times[lo + 1]! <= from) lo++;
-    let hi = lo;
-    while (hi < times.length && times[hi]! <= to) hi++;
-    const start = offsets[lo] ?? end;
-    const stop = hi < offsets.length ? offsets[hi]! : end;
-    const text = await readSpan(entry.path, start, stop);
-    this.bytesRead += stop - start;
-    const parsed = parseBarsCsv(`${entry.header}\n${text}`);
-    const keep = parsed.bars.t.map(t => t >= from && t <= to);
-    const bars = {t: [] as number[], o: [] as number[], h: [] as number[], l: [] as number[], c: [] as number[], v: [] as number[]};
-    for (let i = 0; i < keep.length; i++) {
-      if (!keep[i]) continue;
-      for (const k of ['t', 'o', 'h', 'l', 'c', 'v'] as const) bars[k].push(parsed.bars[k][i]!);
-    }
-    return {
-      symbol: parsed.symbol || entry.symbol,
-      bars,
-      report: {...parsed.report, bars: bars.t.length, first: bars.t[0] ?? null, last: bars.t.at(-1) ?? null},
-    };
-  }
-}
-
-async function readSpan(file: string, start: number, stop: number): Promise<string> {
-  const handle = await open(file, 'r');
-  try {
-    const buffer = Buffer.alloc(Math.max(0, stop - start));
-    await handle.read(buffer, 0, buffer.length, start);
-    return buffer.toString('utf8');
-  } finally {
-    await handle.close();
-  }
-}
-
-/** One pass over the file, noting where every INDEX_EVERY-th data row starts and its time. */
-async function buildIndex(entry: Stored): Promise<Index> {
-  const offsets: number[] = [];
-  const times: number[] = [];
-  let position = 0; // byte offset of the start of `pending`
-  let pending: Buffer = Buffer.alloc(0);
-  let row = -1; // the header is row -1
-  for await (const chunk of createReadStream(entry.path, {highWaterMark: 1 << 20}) as AsyncIterable<Buffer>) {
-    pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
-    let lineStart = 0;
-    for (let nl = pending.indexOf(10, lineStart); nl !== -1; nl = pending.indexOf(10, lineStart)) {
-      if (row >= 0 && row % INDEX_EVERY === 0) {
-        const t = rowTime(entry.header, pending.subarray(lineStart, nl).toString('utf8'));
-        if (t !== null) {
-          if (times.length && t < times.at(-1)!) throw new Error(`${entry.file} is not in time order near byte ${position + lineStart}, so it cannot be read by range`);
-          offsets.push(position + lineStart);
-          times.push(t);
-        }
-      }
-      if (nl > lineStart || row < 0) row++;
-      lineStart = nl + 1;
-    }
-    position += lineStart;
-    pending = pending.subarray(lineStart);
-  }
-  return {offsets, times, end: position + pending.length};
-}
-
-function rowTime(header: string, line: string): number | null {
-  try {
-    return parseBarsCsv(`${header}\n${line}`).bars.t[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * What the start and end of a bar file say about it, read without loading it: the header, the
- * symbol, the timeframe, the first and last bar, and the average length of a row.
- */
-async function readHead(
-  file: string,
-  bytes: number,
-): Promise<{header: string; headerBytes: number; rowBytes: number; symbol: string; baseTimeframe: Timeframe; first: number | null; last: number | null}> {
-  const handle = await open(file, 'r');
-  try {
-    const head = Buffer.alloc(Math.min(8192, bytes));
-    await handle.read(head, 0, head.length, 0);
-    const lines = head.toString('utf8').split('\n');
-    if (head.length < bytes) lines.pop(); // the last line may be cut short
-    const header = (lines[0] ?? '').replace(/\r$/, '');
-    const headerBytes = Buffer.byteLength(lines[0] ?? '') + 1;
-    const dataLines = lines.slice(1).filter(l => l.trim() !== '');
-    const rowBytes = dataLines.length ? (Buffer.byteLength(dataLines.join('\n')) + 1) / dataLines.length : 64;
-    let parsed;
-    try {
-      parsed = parseBarsCsv(lines.join('\n'));
-    } catch {
-      return {header, headerBytes, rowBytes, symbol: '', baseTimeframe: 'M1', first: null, last: null};
-    }
-    const tail = Buffer.alloc(Math.min(8192, bytes));
-    await handle.read(tail, 0, tail.length, bytes - tail.length);
-    const tailLines = tail.toString('utf8').split('\n');
-    if (tail.length < bytes) tailLines.shift(); // the first line may be cut short
-    let last: number | null = null;
-    try {
-      last = parseBarsCsv([header, ...tailLines].join('\n')).report.last;
-    } catch {
-      last = null;
-    }
-    return {header, headerBytes, rowBytes, symbol: parsed.symbol, baseTimeframe: inferTimeframe(parsed.bars.t), first: parsed.report.first, last};
-  } finally {
-    await handle.close();
   }
 }

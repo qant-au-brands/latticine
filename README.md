@@ -131,28 +131,32 @@ Node 22 or later.
 npm install
 npm start          # builds the interface, then serves it on http://127.0.0.1:4810/
 npm run dev        # the same server with the interface reloading as you edit
+npm run import     # imports new or changed bar files into the store ahead of time
 npm test
 npm run typecheck
 ```
 
 It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other folders
 (separated by `:` on macOS and Linux, `;` on Windows). `LATTICINE_PORT` changes the port, and
-`LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`).
+`LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`),
+and `LATTICINE_STORE` the folder for imported bars (`store` inside the settings folder).
 A port already in use, or a data folder that is not there, is answered in one line. A damaged
 file in the settings folder is left out and named, and the app starts without it.
 The server only listens on 127.0.0.1, and refuses requests addressed to any name but
 `127.0.0.1` or `localhost`.
 
-A file of more than about a million bars (under twelve days of one-second bars in a market
-that trades around the clock) is indexed on first use and read by date range, and its chart
-shows From and To dates (the last 42 days, about 30 trading days, until you pick others). The
-range you ask for is read into memory in one piece, so a very wide range on a very large file
-is slow and can fail. The [roadmap](ROADMAP.md#14-data-library) lifts that limit by separating
-import from analysis: a source file is imported once into a binary store, and analysis reads
-the store.
+Import and analysis are apart. A bar file is read through the importer once, a block at a time,
+into a binary store, and charts and analyses read the store, so a file of any size can be used.
+The data folders are looked at again on every request that reads bars, so a file that is new,
+has changed or has been taken away shows without a restart. A file under 64 MB is imported at
+once; a larger one in the background, with its progress shown, or ahead of time with
+`npm run import`. The store can be deleted at any time and is built again from the bar files.
+See [docs/data-store.md](docs/data-store.md).
 
-Bar files are listed when the server starts, and a file is kept once it has been read. Restart
-the server to pick up a new file or one that has changed.
+A file of more than a million bars (under twelve days of one-second bars in a market that
+trades around the clock) is read by date range, and its chart shows From and To dates (the last
+42 days, about 30 trading days, until you pick others). The range you ask for is read into
+memory in one piece, so a very wide range on a very large file is slow and can fail.
 
 Bar files are comma separated with a header row, one bar per row, times in UTC and each bar
 labelled by the minute (or second) it opens:
@@ -169,7 +173,7 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 | `packages/core` | Bars, time zones, exchange hours and holiday rules, instruments, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
 | `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), the trade simulator (`src/sim/`), and the signal types (rules not yet evaluated) |
-| `packages/server` | The local HTTP server: data files, exchanges, instruments, settings, bars, the indicator list, expression series, event studies, seasonality grids, and bar paths and their coverage |
+| `packages/server` | The local HTTP server: data files and the binary store they are imported into, exchanges, instruments, settings, bars, the indicator list, expression series, event studies, seasonality grids, and bar paths and their coverage |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `exchanges` | Exchange hours as JSON |
 | `instruments` | Instruments as JSON: exchange, tick size and value, contract size |

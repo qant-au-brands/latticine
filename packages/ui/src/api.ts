@@ -11,9 +11,22 @@ export interface DatasetInfo {
   /** First and last bar, UTC seconds. */
   first: number | null;
   last: number | null;
-  estimatedBars: number;
+  /** The bars the importer kept; zero when no row of the file could be read. */
+  bars: number;
   /** Too big to read whole: charts and studies read a date range of it. */
   large: boolean;
+}
+
+/** A data file whose bars cannot be read yet: it is being imported into the store, or its import failed. */
+export interface ImportState {
+  id: string;
+  file: string;
+  bytes: number;
+  state: 'importing' | 'failed';
+  /** While importing: the part of the file read so far, 0 to 1. */
+  progress?: number;
+  /** When the import failed: why. */
+  reason?: string;
 }
 
 export interface BarsResponse {
@@ -255,6 +268,8 @@ export interface SettingsInfo {
   home: string;
   /** The folders data files are read from. */
   data: string[];
+  /** The folder the bars imported from them are kept in. */
+  store: string;
   /** Files in those settings folders that could not be read, each with the reason. The app started without them. */
   skipped: {file: string; reason: string}[];
 }
@@ -284,6 +299,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   datasets: () => get<DatasetInfo[]>('/api/datasets'),
+  imports: () => get<ImportState[]>('/api/imports'),
   calendars: () => get<{spec: CalendarSpec}[]>('/api/exchanges').then(list => list.map(e => e.spec)),
   exchanges: () => get<Entry<ExchangeSpec>[]>('/api/exchanges'),
   putExchange: (spec: ExchangeSpec) => send<Entry<ExchangeSpec>[]>('PUT', `/api/exchanges/${encodeURIComponent(spec.id)}`, spec),

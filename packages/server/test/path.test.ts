@@ -18,7 +18,7 @@ let store: DataStore;
 beforeAll(async () => {
   markets = new Markets(repo, path.join(temp, 'home'));
   await markets.load();
-  store = new DataStore([fixtures], markets);
+  store = new DataStore([fixtures], markets, path.join(temp, 'store'));
   await store.load();
 });
 
@@ -132,7 +132,7 @@ describe('a large file of seconds, read by range', () => {
     // Another feed's minutes for the first ten, a hundredth higher.
     const other = [header, ...minutes.slice(1, 11).map(line => line.replace(/(\d\.\d{5})/g, v => (Number(v) + 0.01).toFixed(5)))];
     writeFileSync(path.join(dir, 'TESTFX-M1-other.csv'), `${other.join('\n')}\n`);
-    seconds = new DataStore([dir], markets, {largeBars: 1000});
+    seconds = new DataStore([dir], markets, path.join(temp, 'store-seconds'), {largeBars: 1000});
     await seconds.load();
   });
 
@@ -180,7 +180,7 @@ describe('the tick size', () => {
     const m1 = [header, line(start, 0.65, 0.6501 + 0.000004, 0.649, 0.65), line(start + 60, 0.65, 0.6501 + 0.000006, 0.649, 0.65)];
     writeFileSync(path.join(dir, 'AUDUSD-S1-tick.csv'), `${s1.join('\n')}\n`);
     writeFileSync(path.join(dir, 'AUDUSD-M1-tick.csv'), `${m1.join('\n')}\n`);
-    const ticks = new DataStore([dir], markets);
+    const ticks = new DataStore([dir], markets, path.join(temp, 'store-ticks'));
     await ticks.load();
     const r = ok<CoverageResult>(await runCoverage(ticks, markets, {dataset: 'AUDUSD-M1-tick', timeframe: 'M1'}));
     expect(r.classes).toBe('dr');

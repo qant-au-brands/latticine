@@ -95,4 +95,6 @@ npx tsx scripts/generate-bars.ts --out <file> --bars 5000000 --timeframe S1 --se
 The prices are a seeded random walk under the symbol `GENBAR`: they are not market data, and
 nothing in them can be predicted. The same options give the same file. With `--faults`, one row
 of each kind the importer must refuse is planted and listed with its line number. Generated
-files are written where you point them and are never kept in this folder.
+files are written where you point them and are never kept in this folder. A file put in a data
+folder is imported when it is next looked for; `npm run import` imports a large one ahead of
+time (see [docs/data-store.md](../../docs/data-store.md)).

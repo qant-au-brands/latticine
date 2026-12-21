@@ -127,8 +127,15 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
                       <code>{dir}</code>
                     </dd>
                   ))}
+                  <dt>Imported Bars</dt>
+                  <dd>
+                    <code>{info.store}</code>
+                  </dd>
                 </dl>
-                <p className="hint">Set by LATTICINE_HOME and LATTICINE_DATA when the server starts.</p>
+                <p className="hint">
+                  Set by LATTICINE_HOME, LATTICINE_DATA and LATTICINE_STORE when the server starts. A data file is imported the first time it is seen and again when it changes; the imported bars can be deleted at
+                  any time and are built again from the data files.
+                </p>
 
                 {info.skipped.length > 0 && (
                   <>

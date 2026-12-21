@@ -1,8 +1,9 @@
 import {useEffect, useState} from 'react';
 import type {CalendarSpec} from '@latticine/core';
-import {api, type DatasetInfo} from './api.ts';
+import {api, type DatasetInfo, type ImportState} from './api.ts';
 import {ChartWindow} from './ChartWindow.tsx';
 import {EventWindow} from './EventWindow.tsx';
+import {ImportList} from './ImportList.tsx';
 import {type Doc, loadDocs, type NewDoc, newUid, saveDocs} from './model.ts';
 import {NewChartDialog} from './NewChartDialog.tsx';
 import {SeasonWindow} from './SeasonWindow.tsx';
@@ -11,23 +12,47 @@ import {applyTheme} from './theme.ts';
 
 export function App() {
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
+  const [imports, setImports] = useState<ImportState[]>([]);
   const [calendars, setCalendars] = useState<CalendarSpec[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [{docs, active}, setState] = useState(loadDocs);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generation, setGeneration] = useState(0);
+  const [listing, setListing] = useState(0);
+  const listAgain = () => setListing(n => n + 1);
 
-  // The files and exchanges, again whenever an exchange or instrument is saved, since a file's
-  // default exchange can change with them.
+  // The exchanges, again whenever one is saved.
   useEffect(() => {
-    Promise.all([api.datasets(), api.calendars()])
-      .then(([d, c]) => {
-        setDatasets(d);
-        setCalendars(c);
-      })
-      .catch(e => setError(String(e.message ?? e)));
+    api.calendars().then(setCalendars, e => setError(String(e.message ?? e)));
   }, [generation]);
+
+  // The files: again whenever an exchange or instrument is saved, since a file's default
+  // exchange can change with them, and whenever the list is asked for again, since the server
+  // looks at the data folders each time and a file can have been added, changed or taken away.
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.datasets(), api.imports()])
+      .then(([d, i]) => {
+        if (!live) return;
+        setDatasets(d);
+        setImports(i);
+      })
+      .catch(e => live && setError(String(e.message ?? e)));
+    return () => {
+      live = false;
+    };
+  }, [generation, listing]);
+
+  // While a file is being imported the list is asked for every second, to show how far it has
+  // got and to open what waits for it. The same while there is no file at all, so the first one
+  // put in the data folder shows up.
+  const watching = imports.some(i => i.state === 'importing') || (datasets.length === 0 && error === null);
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(listAgain, 1000);
+    return () => clearInterval(timer);
+  }, [watching]);
 
   useEffect(() => {
     api.settings().then(
@@ -37,6 +62,16 @@ export function App() {
   }, []);
 
   useEffect(() => saveDocs(docs, active), [docs, active]);
+
+  const openDialog = () => {
+    listAgain();
+    setDialogOpen(true);
+  };
+  /** How far the import of a file has got (0 to 1), when it is being imported. */
+  const importing = (id: string) => {
+    const state = imports.find(i => i.id === id);
+    return state?.state === 'importing' ? (state.progress ?? 0) : undefined;
+  };
 
   const open = (doc: NewDoc) => {
     const created = {...doc, uid: newUid()} as Doc;
@@ -68,7 +103,7 @@ export function App() {
       <header className="topbar">
         <span className="brand">Latticine</span>
         <div className="topbar-actions">
-          <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
+          <button className="primary" onClick={openDialog} disabled={datasets.length === 0}>
             New
           </button>
           <button onClick={() => setSettingsOpen(true)}>Settings</button>
@@ -107,7 +142,7 @@ export function App() {
         {error && <p className="error">Could not reach the Latticine server: {error}</p>}
         {current ? (
           current.kind === 'chart' ? (
-            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} importing={importing(current.dataset)} onListAgain={listAgain} onChange={update} />
           ) : current.kind === 'season' ? (
             <SeasonWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
           ) : (
@@ -117,7 +152,7 @@ export function App() {
           !error && (
             <div className="empty">
               <p>Nothing open. Open a chart, an event study over one or more files, or a seasonality grid.</p>
-              <button className="primary" onClick={() => setDialogOpen(true)} disabled={datasets.length === 0}>
+              <button className="primary" onClick={openDialog} disabled={datasets.length === 0}>
                 New
               </button>
               {datasets.length > 0 && (
@@ -125,12 +160,13 @@ export function App() {
                   {datasets.length} data file{datasets.length === 1 ? '' : 's'} available.
                 </p>
               )}
+              <ImportList imports={imports} />
             </div>
           )
         )}
       </main>
 
-      {dialogOpen && <NewChartDialog datasets={datasets} calendars={calendars} onOpen={open} onCancel={() => setDialogOpen(false)} />}
+      {dialogOpen && <NewChartDialog datasets={datasets} imports={imports} calendars={calendars} onOpen={open} onCancel={() => setDialogOpen(false)} />}
       {settingsOpen && <SettingsDialog datasets={datasets} onChanged={() => setGeneration(g => g + 1)} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

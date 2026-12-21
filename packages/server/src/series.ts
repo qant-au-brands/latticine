@@ -42,7 +42,7 @@ const frames = new Map<string, Promise<ExprContext['frame']>>();
 export async function series(store: DataStore, request: SeriesRequest): Promise<{items: SeriesItem[]} | {error: string}> {
   const dataset = store.dataset(request.dataset);
   const calendar = store.calendar(request.calendar);
-  if (!dataset) return {error: `no dataset ${request.dataset}`};
+  if (!dataset) return {error: store.absent(request.dataset)};
   if (!calendar) return {error: 'unknown calendar'};
   if (!TIMEFRAMES.includes(request.timeframe) || !atLeast(request.timeframe, dataset.baseTimeframe)) return {error: `cannot show ${dataset.file} as ${request.timeframe}`};
 

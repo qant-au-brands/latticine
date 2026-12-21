@@ -25,7 +25,7 @@ function dayRange(from: number | undefined, to: number | undefined): {from?: num
 /** Grids one data file by local time of day and weekday on the chosen calendar. */
 export async function runSeasonality(store: DataStore, request: SeasonalityRequest): Promise<(SeasonalityResult & {ms: number}) | {error: string}> {
   const dataset = store.dataset(request.dataset);
-  if (!dataset) return {error: `no dataset ${request.dataset}`};
+  if (!dataset) return {error: store.absent(request.dataset)};
   const calendar = store.calendar(request.calendar ?? dataset.defaultCalendar);
   if (!calendar) return {error: `no calendar ${request.calendar}`};
   const source = {symbol: dataset.symbol, bars: (await store.bars(dataset.id, dayRange(request.from, request.to))).bars, timeframe: dataset.baseTimeframe, calendar};

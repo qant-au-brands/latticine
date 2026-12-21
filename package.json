@@ -15,6 +15,7 @@
     "dev": "tsx packages/server/src/main.ts --dev",
     "build": "vite build --config packages/ui/vite.config.ts",
     "start": "npm run build && tsx packages/server/src/main.ts",
+    "import": "tsx packages/server/src/import.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

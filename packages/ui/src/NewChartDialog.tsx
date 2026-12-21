@@ -1,17 +1,22 @@
 import {useEffect, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAMES} from '@latticine/core';
-import type {DatasetInfo} from './api.ts';
+import type {DatasetInfo, ImportState} from './api.ts';
+import {ImportList} from './ImportList.tsx';
 import {type NewDoc, SEASON_TIMEFRAMES} from './model.ts';
 import {Select} from './Select.tsx';
 
 interface Props {
   datasets: DatasetInfo[];
+  /** The files that cannot be opened yet, listed under the ones that can. */
+  imports: ImportState[];
   calendars: CalendarSpec[];
   onOpen(doc: NewDoc): void;
   onCancel(): void;
 }
 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
+/** A file's own timeframe, or that none of its rows could be read, in which case it has none. */
+const barsOf = (d: DatasetInfo) => (d.bars === 0 ? 'no bars could be read' : d.baseTimeframe);
 
 /** The longest of the files' own timeframes: the shortest every one of them can show. */
 const baseOf = (infos: (DatasetInfo | undefined)[]): Timeframe =>
@@ -26,7 +31,7 @@ const defaultTimeframe = (infos: (DatasetInfo | undefined)[]): Timeframe => {
 type Kind = 'chart' | 'event' | 'season';
 
 /** A new tab: a chart of one file, an event study over one or more, or a seasonality grid of one. */
-export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
+export function NewChartDialog({datasets, imports, calendars, onOpen, onCancel}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<Kind>('chart');
   const [dataset, setDataset] = useState(datasets[0]?.id ?? '');
@@ -104,7 +109,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
                 autoFocus
                 value={dataset}
                 onChange={pickDataset}
-                options={datasets.map(d => ({value: d.id, label: d.symbol, hint: `${d.file}, ${d.baseTimeframe}, ${megabytes(d.bytes)}`, keywords: d.file}))}
+                options={datasets.map(d => ({value: d.id, label: d.symbol, hint: `${d.file}, ${barsOf(d)}, ${megabytes(d.bytes)}`, keywords: d.file}))}
               />
             </div>
 
@@ -126,12 +131,14 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
             {datasets.map(d => (
               <label key={d.id} className="check">
                 <input type="checkbox" checked={chosen.includes(d.id)} onChange={e => toggle(d.id, e.target.checked)} />
-                {d.symbol} <span className="muted">({d.file}, {d.baseTimeframe})</span>
+                {d.symbol} <span className="muted">({d.file}, {barsOf(d)})</span>
               </label>
             ))}
             <p className="hint">Each instrument is studied on its own file&rsquo;s default exchange, then pooled.</p>
           </fieldset>
         )}
+
+        <ImportList imports={imports} />
 
         <div className="field">
           <span>Timeframe</span>
