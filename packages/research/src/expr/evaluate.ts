@@ -42,6 +42,10 @@ export interface ExprResult {
    * known sooner, as false, when one side of an `and` already is; its true values wait this long.
    */
   warmup: number;
+  /** The steps its functions took, as counted before they ran; see {@link WORK_LIMIT}. */
+  work: number;
+  /** The milliseconds its indicators ran for, by the context's clock; see {@link INDICATOR_SECONDS}. */
+  indicatorMs: number;
 }
 
 /** Everything an expression can read. */
@@ -52,6 +56,8 @@ export interface ExprContext {
   source: Source;
   /** Other instruments, by symbol, for `XAUUSD.close` and `ATR(24, XAUUSD)`. */
   instruments?: Map<string, Source>;
+  /** The clock the indicators' allowance is read from, in milliseconds; the machine's when left out. */
+  now?: () => number;
 }
 
 /** Bars of an instrument and timeframe, with how they line up on the frame. */
@@ -77,12 +83,81 @@ const PRICE_NAMES: Record<string, (b: SessionBars, i: number) => number> = {
 };
 const SHORT: Record<string, string> = {O: 'open', H: 'high', L: 'low', C: 'close', V: 'volume'};
 
+/**
+ * The most steps the functions of one expression may take. A function that works on a window
+ * reads it again on every bar, so its work is the bars times the period (times the period again
+ * for distCorrel), and without a limit one line can hold the program for minutes. The weights
+ * were measured on 89,548 minute bars so that a thousand million steps is about a second: this
+ * is about five seconds.
+ */
+export const WORK_LIMIT = 5_000_000_000;
+
+/**
+ * The seconds the indicators of one expression may run for between them. They have no count of
+ * steps, most coming from a library, so they are timed instead and stopped past this.
+ */
+export const INDICATOR_SECONDS = 5;
+
 /** Parses and evaluates an expression on the context's frame. */
 export function evaluate(text: string, ctx: ExprContext): ExprResult {
   const ev = new Evaluator(ctx);
-  const value = ev.eval(parse(text));
+  const tree = parse(text);
+  // Counted on the whole expression before any of it is worked out, so a refusal costs nothing.
+  const work = plannedWork(tree, ctx.frame.bars.t.length);
+  const value = ev.eval(tree);
   if (value.type !== 'series') throw new ExprError(value.type === 'bars' ? `${value.scope.label} is bars, not a series: pick a field such as ${value.scope.label}.close` : `${value.name} needs a field after it`, 0);
-  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices, warmup: ev.warmup};
+  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices, warmup: ev.warmup, work, indicatorMs: ev.indicatorMs};
+}
+
+/** The steps the functions of an expression take on that many bars; throws where they pass {@link WORK_LIMIT}. */
+export function expressionWork(text: string, bars: number): number {
+  return plannedWork(parse(text), bars);
+}
+
+const millions = (steps: number) => Math.ceil(steps / 1e6).toLocaleString('en');
+
+function plannedWork(node: Node, bars: number, done = {steps: 0}): number {
+  switch (node.type) {
+    case 'field':
+    case 'shift':
+    case 'unary':
+      plannedWork(node.of, bars, done);
+      break;
+    case 'binary':
+      plannedWork(node.left, bars, done);
+      plannedWork(node.right, bars, done);
+      break;
+    case 'call': {
+      for (const arg of node.args) plannedWork(arg.value, bars, done);
+      const spec = FUNCTIONS[node.name.toLowerCase()];
+      if (!spec?.work) break;
+      const fixed = Object.entries(spec.whole ?? {});
+      const params = fixed.map(([i, w]) => (node.args[Number(i)] ? written(compared(node.args[Number(i)]!)) : w.default));
+      // A fault in the numbers is reported as itself, where the function is worked out.
+      if (!params.every((v, k) => Number.isInteger(v) && v >= fixed[k]![1].min && v <= fixed[k]![1].max)) break;
+      const steps = spec.work(params, bars);
+      const room = WORK_LIMIT - done.steps;
+      if (steps > room) {
+        // The longest period that fits in what is left, found by halving; the period is the first of the numbers.
+        let fits = fixed[0]![1].min - 1;
+        let over = params[0]!;
+        while (over - fits > 1) {
+          const middle = Math.floor((fits + over) / 2);
+          if (spec.work([middle, ...params.slice(1)], bars) <= room) fits = middle;
+          else over = middle;
+        }
+        const taken = done.steps ? ` on top of ${millions(done.steps)} million` : '';
+        const advice = fits >= fixed[0]![1].min ? `use a period of at most ${fits}` : 'use shorter periods';
+        throw new ExprError(
+          `${node.name} over ${params[0]} bars is too much work on ${bars.toLocaleString('en')} bars (about ${millions(steps)} million steps${taken}, where one expression may take ${millions(WORK_LIMIT)} million); ${advice}, a longer timeframe or fewer dates`,
+          node.at,
+        );
+      }
+      done.steps += steps;
+      break;
+    }
+  }
+  return done.steps;
 }
 
 /** Columns computed from the frame instrument's own prices. */
@@ -96,6 +171,8 @@ class Evaluator {
   readsOwnPrices = false;
   /** The latest first value of any series evaluated (one with no values at all aside). */
   warmup = 0;
+  /** The milliseconds the indicators evaluated so far have run for. */
+  indicatorMs = 0;
 
   constructor(ctx: ExprContext) {
     this.#ctx = ctx;
@@ -295,7 +372,7 @@ class Evaluator {
     const whole = (i: number, fallback: number, min: number, max: number, what: string) => {
       const n = nodes[i];
       if (!n) return fallback;
-      const v = n.type === 'number' ? n.value : n.type === 'unary' && n.op === '-' && n.of.type === 'number' ? -n.of.value : NaN;
+      const v = written(n);
       if (!Number.isInteger(v) || v < min || v > max) throw new ExprError(`${name}'s ${what} must be a whole number from ${min} to ${max}, written out`, n.at);
       return v;
     };
@@ -384,7 +461,7 @@ class Evaluator {
       const bars = scope?.bars ?? this.#ctx.frame.bars;
       const own = new Map(def.outputs.map(o => [o.key, new Float64Array(bars.t.length).fill(NaN)]));
       const step = def.create(params);
-      for (let i = 0; i < bars.t.length; i++) store(own, i, i - 1, step(barAt(bars, i)));
+      this.#timed(node, bars.t.length, i => store(own, i, i - 1, step(barAt(bars, i))));
       for (const o of def.outputs) values.set(o.key, scope?.index ? gather(own.get(o.key)!, scope.index) : own.get(o.key)!);
       onAxis = !scope || this.#isAxisInstrument(scope);
     } else {
@@ -395,12 +472,12 @@ class Evaluator {
       const series = inputValue.outputs[0]!;
       const step = def.createSeries(params);
       let before = -1;
-      for (let i = 0; i < this.#n; i++) {
+      this.#timed(node, this.#n, i => {
         const v = series.values[i]!;
-        if (Number.isNaN(v)) continue;
+        if (Number.isNaN(v)) return;
         store(values, i, before, step(v));
         before = i;
-      }
+      });
       onAxis = inputValue.pane === 'price';
     }
     return {
@@ -408,6 +485,19 @@ class Evaluator {
       outputs: def.outputs.map(o => ({key: o.key, label: o.key === 'value' ? label : `${label}.${o.key}`, kind: o.kind, style: o.style, values: values.get(o.key)!})),
       pane: def.pane === 'price' && onAxis ? 'price' : 'separate',
     };
+  }
+
+  /** Steps an indicator through its inputs, and stops it once the indicators of this expression have run too long between them. */
+  #timed(node: Extract<Node, {type: 'call'}>, count: number, step: (i: number) => void): void {
+    const now = this.#ctx.now ?? (() => performance.now());
+    const started = now();
+    for (let i = 0; i < count; i++) {
+      if ((i & 63) === 63 && this.indicatorMs + (now() - started) > INDICATOR_SECONDS * 1000) {
+        throw new ExprError(`${node.name} was stopped: the indicators of one expression may run for ${INDICATOR_SECONDS} s between them; use a shorter period, a longer timeframe or fewer dates`, node.at);
+      }
+      step(i);
+    }
+    this.indicatorMs += now() - started;
   }
 
   #constant(node: Node, param: IndicatorDef['params'][number], def: IndicatorDef): ParamValue {
@@ -478,6 +568,11 @@ class Evaluator {
   }
 }
 
+/** A number written out, as a period must be, with or without a minus sign: its value, or NaN for anything else. */
+function written(n: Node): number {
+  return n.type === 'number' ? n.value : n.type === 'unary' && n.op === '-' && n.of.type === 'number' ? -n.of.value : NaN;
+}
+
 /** An argument written `name = value` where no such name is taken reads as the comparison `name == value`. */
 function compared(arg: Arg): Node {
   return arg.name ? {type: 'binary', op: '==', left: {type: 'name', name: arg.name, at: arg.value.at}, right: arg.value, at: arg.value.at} : arg.value;
@@ -495,6 +590,12 @@ interface FunctionSpec {
   scaleFrom?: number[];
   /** A rule across the whole numbers, such as a lag shorter than the period: the fault, or undefined. */
   check?(whole: number[]): string | undefined;
+  /**
+   * The steps it takes on that many bars, beyond one pass over them, when that grows with its
+   * period; the period is the first of the whole numbers. Left out by a function that makes one
+   * pass whatever it is given. See {@link WORK_LIMIT}.
+   */
+  work?(whole: number[], bars: number): number;
   run(inputs: SeriesOutput[], whole: number[], n: number): {values: Float64Array; kind?: SeriesKind};
 }
 
@@ -548,9 +649,19 @@ function roundTo(v: number, decimals: number): number {
 /** The longest window distCorrel takes: its cost on each bar grows with the square of the window. */
 const DISTANCE_MAX = 1000;
 
+/**
+ * The steps a function takes when each bar costs `each` of them for every value in its window.
+ * The weights are what the gold minute sample measured from a fresh start, rounded up: 3 for a
+ * window read twice, 7 for partialCorrel's three pairs, 12 for the pair counts kendall carries.
+ */
+const perValue =
+  (each: number) =>
+  ([p]: number[], bars: number) =>
+    each * p! * bars;
+
 /** A measure of two series over a rolling window: name(a, b, period). */
-function correlation(usage: string, measure: (a: Float64Array, b: Float64Array) => number, max = 100000): FunctionSpec {
-  return {min: 3, max: 3, usage, whole: {2: {default: 2, min: 2, max, what: 'period'}}, run: ([a, b], [p], n) => ({values: matched([a!, b!], p!, n, measure)})};
+function correlation(usage: string, measure: (a: Float64Array, b: Float64Array) => number, max = 100000, work = perValue(3)): FunctionSpec {
+  return {min: 3, max: 3, usage, whole: {2: {default: 2, min: 2, max, what: 'period'}}, work, run: ([a, b], [p], n) => ({values: matched([a!, b!], p!, n, measure)})};
 }
 const math1 = (f: (x: number) => number): FunctionSpec => ({min: 1, max: 1, usage: 'f(x)', run: ([x], _, n) => ({values: each([x!], n, f)})});
 const PERIOD = {default: 1, min: 1, max: 100000, what: 'period'};
@@ -635,23 +746,27 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   },
   // How series move together, over the last bars on which every input has a value; see stats/correlation.ts for each measure.
   correl: correlation('correl(a, b, period): the Pearson correlation of a and b over the period', pearson),
-  spearman: correlation('spearman(a, b, period): the rank correlation of a and b over the period', spearman),
+  // It sorts both windows on every bar.
+  spearman: correlation('spearman(a, b, period): the rank correlation of a and b over the period', spearman, 100000, ([p], bars) => 30 * p! * Math.log2(p!) * bars),
   kendall: {
     min: 3,
     max: 3,
     usage: "kendall(a, b, period): Kendall's tau-b of a and b over the period",
     whole: {2: {...PERIOD, min: 2}},
+    work: perValue(12),
     run: ([a, b], [p], n) => {
       const {at, packed} = pack([a!, b!], n);
       return {values: unpack(rollingKendall(packed[0]!, packed[1]!, p!), at, n)};
     },
   },
-  distcorrel: correlation('distCorrel(a, b, period): the distance correlation of a and b over the period, from 0 to 1', distanceCorrelation, DISTANCE_MAX),
+  // Every pair of values in the window, on every bar.
+  distcorrel: correlation('distCorrel(a, b, period): the distance correlation of a and b over the period, from 0 to 1', distanceCorrelation, DISTANCE_MAX, ([p], bars) => 3 * p! * p! * bars),
   partialcorrel: {
     min: 4,
     max: 4,
     usage: 'partialCorrel(a, b, c, period): the correlation of a and b over the period with c held fixed',
     whole: {3: {...PERIOD, min: 3}},
+    work: perValue(7),
     run: ([a, b, c], [p], n) => ({values: matched([a!, b!, c!], p!, n, partialCorrelation)}),
   },
   autocorrel: {
@@ -660,6 +775,7 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
     usage: 'autoCorrel(x, period) or autoCorrel(x, period, lag): x against itself lag bars back (1 by default), over the period',
     whole: {1: {...PERIOD, min: 2}, 2: {default: 1, min: 1, max: 100000, what: 'lag'}},
     check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),
+    work: perValue(3),
     run: ([x], [p, lag], n) => ({values: matched([x!], p!, n, w => autocorrelation(w, lag!))}),
   },
   trendcorrel: {
@@ -667,6 +783,8 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
     max: 2,
     usage: 'trendCorrel(x, period): the correlation of x with a straight rising line over the period',
     whole: {1: {...PERIOD, min: 2}},
+    // More than twice the weight of the others like it: as the first thing a fresh program is asked for, a long one ran three times slower than it does later.
+    work: perValue(7),
     run: ([x], [p], n) => ({values: matched([x!], p!, n, trendCorrelation)}),
   },
   rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),

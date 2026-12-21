@@ -85,6 +85,15 @@ Rebuilding is slower: each simulation evaluates the condition again on every bar
 capped at 20 million bar evaluations, summed over the instruments, with a message saying how
 many simulations would fit.
 
+The condition has a cap of its own, because it is worked out again for every simulation and
+what one expression may ask for once
+([expressions.md](expressions.md#how-much-work-one-expression-may-ask-for)) is far too much to
+ask for a thousand times. Its correlation functions are counted: their steps each time, times
+the simulations, may come to 10,000 million, about ten seconds. Its indicators are timed on the
+prices as they are, and that time, times the simulations, may come to a minute. Past either the
+study is refused before the first simulation, with the most simulations that would fit. A
+condition on the calendar or another instrument is worked out once, and neither cap applies.
+
 ## Several Instruments
 
 Each instrument is reported on its own first. The pooled row then weights each instrument's

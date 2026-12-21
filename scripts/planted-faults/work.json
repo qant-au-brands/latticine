@@ -1,0 +1,80 @@
+{
+  "about": "What one expression may ask for: the count of its functions' work, the time its indicators have, and what a study multiplies by its simulations.",
+  "tests": [
+    "packages/research/test/work.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "the work of a function never refused",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      if (steps > room) {",
+      "new": "      if (steps > Infinity) {"
+    },
+    {
+      "name": "the work of the functions before it forgotten",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      done.steps += steps;",
+      "new": "      done.steps = 0;"
+    },
+    {
+      "name": "the work inside an argument not counted",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      for (const arg of node.args) plannedWork(arg.value, bars, done);",
+      "new": "      for (const arg of node.args) void arg;"
+    },
+    {
+      "name": "distCorrel counted by its period, not by the square",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "([p], bars) => 3 * p! * p! * bars)",
+      "new": "([p], bars) => 3 * p! * bars)"
+    },
+    {
+      "name": "a window counted without its length",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    each * p! * bars;",
+      "new": "    each * bars;"
+    },
+    {
+      "name": "the longest period that fits, one too long",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "        const advice = fits >= fixed[0]![1].min ? `use a period of at most ${fits}`",
+      "new": "        const advice = fits >= fixed[0]![1].min ? `use a period of at most ${fits + 1}`"
+    },
+    {
+      "name": "the indicators never stopped",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "> INDICATOR_SECONDS * 1000) {",
+      "new": "> Infinity) {"
+    },
+    {
+      "name": "each indicator given the whole allowance",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "this.indicatorMs + (now() - started) > ",
+      "new": "(now() - started) > "
+    },
+    {
+      "name": "the time an indicator took not kept",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    this.indicatorMs += now() - started;",
+      "new": "    this.indicatorMs += 0;"
+    },
+    {
+      "name": "a condition's functions not counted once a simulation",
+      "file": "packages/research/src/event/study.ts",
+      "old": "    if (each * simulations > CONDITION_LIMIT) {",
+      "new": "    if (each > CONDITION_LIMIT) {"
+    },
+    {
+      "name": "a condition's indicators not timed once a simulation",
+      "file": "packages/research/src/event/study.ts",
+      "old": "    if (took * simulations > allowed) {\n      const most",
+      "new": "    if (took > allowed) {\n      const most"
+    },
+    {
+      "name": "a condition's indicators not timed a second time",
+      "file": "packages/research/src/event/study.ts",
+      "old": "    if (took * simulations > allowed) took = Math.min(",
+      "new": "    if (false) took = Math.min("
+    }
+  ]
+}

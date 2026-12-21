@@ -142,6 +142,30 @@ Past either it is refused with a message that names the limit and the place. Bot
 beyond anything typed by hand; they are there so that a generated expression fails with a
 reason.
 
+### How Much Work One Expression May Ask For
+
+Everything is worked out by the one program that also serves the page, so a line that took
+minutes would hold every open tab for as long. Two limits keep one expression to a few seconds.
+
+**The correlation functions are counted before they start.** Each reads its whole window again
+on every bar, so its work is the bars times the period, and times the period again for
+`distCorrel`. The count is weighted so that a thousand million steps is about a second on a
+recent desktop machine, and the functions of one expression may take 5,000 million between
+them. An expression that asks for more is refused at once, at the function that goes past, with
+a message that gives the count and the longest period that would fit. On three months of minute
+bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of 136 fits. The
+longest periods there are about 18,600 for `correl`, `rsquared`, `covar`, `beta` and
+`autoCorrel`, 8,000 for `partialCorrel` and `trendCorrel`, 4,650 for `kendall` and 236 for
+`spearman`. Fewer bars leave room for longer periods: a longer timeframe, or fewer dates. `sum`
+and `count` carry their total from bar to bar and take none of it, whatever the period.
+
+**The indicators are timed.** They have no count of steps, so the indicators of one expression
+may run for 5 seconds between them, and the one running then is stopped with a message. Nearly
+all finish in a small part of that. A few whose work grows with their period do not at their
+longest periods on minute bars, and the Range Expansion Index slows with the square of the bars
+at any period: half a second on 18,000 bars, and past its 5 seconds on 90,000. A longer
+timeframe or fewer dates brings them back.
+
 ## What the Chart Draws
 
 | Kind | Drawn as |

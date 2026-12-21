@@ -11,6 +11,9 @@ file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatil
 every indicator it has. The one class left out is `Period`, a rolling window helper that `highest` and `lowest`
 already cover.
 
+On a chart or in an expression, the indicators of one line may run for 5 seconds between them:
+see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
+
 **Our own**, in `packages/ta/src/own/`, sit beside the library on its base classes:
 
 - `SessionVWAP`: volume-weighted average price, restarted at the start of each trading day in

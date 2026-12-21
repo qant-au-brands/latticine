@@ -31,6 +31,8 @@ export interface EventStudyOptions {
   /** Simulated draws behind each p-value, 19 to 20,000. 999 unless given. */
   simulations?: number;
   seed?: number;
+  /** The clock the condition's indicators are timed by, in milliseconds; the machine's when left out. */
+  now?: () => number;
 }
 
 export interface Summary {
@@ -96,6 +98,21 @@ export interface EventStudyResult {
 
 /** The most bar evaluations the rebuilt series may take, summed over instruments. */
 export const REBUILD_LIMIT = 20_000_000;
+
+/**
+ * The most steps the functions of a condition may take over a whole study. On rebuilt series the
+ * condition is worked out again for every simulation, so what one expression may take
+ * (`WORK_LIMIT`) is far too much to take a thousand times. This is about ten seconds, as long
+ * again as the dearest study takes without such functions.
+ */
+export const CONDITION_LIMIT = 10_000_000_000;
+
+/**
+ * The most seconds the indicators of a condition may take over a whole study. They have no count
+ * of steps, so on rebuilt series they go by the clock: how long they took on the prices as they
+ * are, times the simulations.
+ */
+export const CONDITION_SECONDS = 60;
 
 const BP = 10_000;
 const BINS = 40;
@@ -192,11 +209,11 @@ function measure(closes: ArrayLike<number>, sample: Sample, horizons: number[]):
 }
 
 /** One instrument's condition on its frame: true, false or unknown on each bar. */
-function conditionOn(text: string, ctx: ExprContext): {values: Float64Array; readsOwnPrices: boolean; warmup: number} {
+function conditionOn(text: string, ctx: ExprContext): {values: Float64Array; readsOwnPrices: boolean; warmup: number; work: number; indicatorMs: number} {
   const result = evaluate(text, ctx);
   const first = result.outputs[0]!;
   if (first.kind !== 'bool') throw new ExprError(`the condition must be true or false, such as RSI(14) < 30; this gives ${first.kind === 'number' ? 'numbers' : `a ${first.kind}`}`, 0);
-  return {values: first.values, readsOwnPrices: result.readsOwnPrices, warmup: result.warmup};
+  return {values: first.values, readsOwnPrices: result.readsOwnPrices, warmup: result.warmup, work: result.work, indicatorMs: result.indicatorMs};
 }
 
 interface Prepared {
@@ -209,6 +226,10 @@ interface Prepared {
   floor: number;
   measured: Measured;
   readsOwnPrices: boolean;
+  /** The steps the condition's functions take each time it is worked out on this instrument. */
+  work: number;
+  /** The milliseconds the condition's indicators ran for on this instrument's prices as they are. */
+  indicatorMs: number;
   rebuild?: {fit: ARFit; residuals: Float64Array; shapes: BarShapes};
 }
 
@@ -237,7 +258,7 @@ export function eventStudy(sources: Source[], options: EventStudyOptions, others
   const prepared: Prepared[] = sources.map(source => {
     const frame = buildFrame(source, {timeframe: options.timeframe});
     const instruments = new Map([...others, ...sources.map(s => [s.symbol, s] as const)].filter(([symbol]) => symbol !== source.symbol));
-    const ctx: ExprContext = {frame, source, instruments};
+    const ctx: ExprContext = {frame, source, instruments, ...(options.now ? {now: options.now} : {})};
     let condition: ReturnType<typeof conditionOn>;
     try {
       condition = conditionOn(options.condition, ctx);
@@ -252,7 +273,7 @@ export function eventStudy(sources: Source[], options: EventStudyOptions, others
     const warmup = Math.max(sample.warmup, condition.warmup);
     const floor = minimumOffset(longest, warmup);
     offsetFor(0, sample.index.length, floor); // throws when the sample is too short
-    return {source, frame, ctx, sample, warmup, floor, measured: measure(frame.bars.c, sample, horizons), readsOwnPrices: condition.readsOwnPrices};
+    return {source, frame, ctx, sample, warmup, floor, measured: measure(frame.bars.c, sample, horizons), readsOwnPrices: condition.readsOwnPrices, work: condition.work, indicatorMs: condition.indicatorMs};
   });
 
   const test = prepared.some(p => p.readsOwnPrices) ? 'rebuilt' : 'shift';
@@ -260,6 +281,22 @@ export function eventStudy(sources: Source[], options: EventStudyOptions, others
     const work = prepared.reduce((s, p) => s + p.frame.bars.t.length, 0) * simulations;
     if (work > REBUILD_LIMIT) {
       throw new Error(`rebuilding ${simulations} series of ${work / simulations} bars is too much work at once; use at most ${Math.floor(REBUILD_LIMIT / (work / simulations))} simulations`);
+    }
+    // The condition is worked out again on every rebuilt series, so its own work is taken that many times.
+    const each = prepared.reduce((s, p) => s + p.work, 0);
+    if (each * simulations > CONDITION_LIMIT) {
+      const most = Math.floor(CONDITION_LIMIT / each);
+      const advice = most >= 19 ? `use at most ${most} simulations, or a shorter period` : 'use a shorter period, a longer timeframe or fewer dates';
+      throw new Error(`the condition's functions take about ${Math.ceil(each / 1e6).toLocaleString('en')} million steps each time it is worked out, too much for ${simulations} simulations; ${advice}`);
+    }
+    // Its indicators go by the clock. Before refusing they are timed once more, the first time through a program being its slowest.
+    const allowed = CONDITION_SECONDS * 1000;
+    let took = prepared.reduce((s, p) => s + p.indicatorMs, 0);
+    if (took * simulations > allowed) took = Math.min(took, prepared.reduce((s, p) => s + conditionOn(options.condition, p.ctx).indicatorMs, 0));
+    if (took * simulations > allowed) {
+      const most = Math.floor(allowed / took);
+      const advice = most >= 19 ? `use at most ${most} simulations, or a shorter period` : 'use a shorter period, a longer timeframe or fewer dates';
+      throw new Error(`the condition's indicators take about ${(took / 1000).toFixed(2)} s each time it is worked out, too long for ${simulations} simulations; ${advice}`);
     }
     for (const p of prepared) {
       const shapes = barShapes(p.frame.bars);
