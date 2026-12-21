@@ -9,6 +9,22 @@ function capital(part: string): string {
   return letter === letter.toLowerCase() && letter !== letter.toUpperCase() ? part.slice(0, at) + letter.toUpperCase() + part.slice(at + 1) : part;
 }
 
+const OPENERS = new Set(['(', '"', "'", '‘', '“', '[']);
+const CLOSERS = new Set(['.', ',', ':', ';', ')', ']', '"', '’', '”', "'"]);
+
+/**
+ * A word part without the punctuation around it. Scanned from each end, one character at a
+ * time, so a long run of punctuation costs one pass (a pattern anchored at the end would try
+ * again from every character of the run).
+ */
+function bare(part: string): string {
+  let from = 0;
+  let to = part.length;
+  while (from < to && OPENERS.has(part[from]!)) from++;
+  while (to > from && CLOSERS.has(part[to - 1]!)) to--;
+  return part.slice(from, to);
+}
+
 /**
  * A label in Title Case: each word starts with a capital, except the small words (a, an, and,
  * as, at, by, for, in, of, on, or, the, to, vs) between the first and the last; a word after a
@@ -30,7 +46,7 @@ export function titleCase(text: string): string {
           if (part === '-' || part === '/') return part;
           const afterColon = p === 0 && /:$/.test(tokens[k - 2] ?? '');
           const edge = (k === first && p === 0) || afterColon || (k === last && p === parts.length - 1);
-          const word = part.replace(/^[("'‘“[]+/, '').replace(/[.,:;)\]"'’”]+$/, '');
+          const word = bare(part);
           if (!edge && SMALL_WORDS.has(word)) return part;
           return capital(part);
         })

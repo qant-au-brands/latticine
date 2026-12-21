@@ -189,4 +189,12 @@ describe('Title Case', () => {
     expect(titleCase('Mean, events')).toBe('Mean, Events');
     expect(titleCase('the shift: a random filter')).toBe('The Shift: A Random Filter');
   });
+
+  it('takes a long run of punctuation in one pass', () => {
+    const run = ','.repeat(60_000);
+    const started = performance.now();
+    expect(titleCase(`mean ${run}x of events`)).toBe(`Mean ${run}x of Events`);
+    expect(titleCase(`(${run}the) end`)).toBe(`(${run}the) End`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
