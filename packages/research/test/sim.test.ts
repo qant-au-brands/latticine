@@ -157,6 +157,108 @@ describe('both sides reachable', () => {
   });
 });
 
+describe('a resting entry with its stop and its target both in the bar that fills it', () => {
+  // After the entry fills, the rest of the bar can run either way from the entry's price.
+  // The bar of the simulator page: up through 101 to 102, and down to 98.5.
+  const UP: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 102, 98.5, 101.5]];
+  const stopEntry = {0: resting([{side: 'long', type: 'stop', price: 101, stop: {price: 99}, target: {price: 101.75}}])};
+  // Its mirror for a limit: down through 99 to 98, and up to 101.5.
+  const DOWN: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 101.5, 98, 98.5]];
+  const limitEntry = {0: resting([{side: 'long', type: 'limit', price: 99, stop: {price: 98.25}, target: {price: 101}}])};
+  const minutesOf = (rows: Row[]) => [{bars: barsOf(FX, rows) as Bars, timeframe: 'M1' as const, source: 'minutes'}];
+
+  it('a buy stop: the bar is ambiguous, pessimistic takes the stop and optimistic the target', () => {
+    const worst = run(FX, UP, stopEntry);
+    expect(worst.trades[0]!.entry).toMatchObject({bar: 1, price: 101, reason: 'stop', decidedBy: 'rule'});
+    expect(worst.trades[0]!.exit).toMatchObject({bar: 1, price: 99, reason: 'stop', decidedBy: 'rule'});
+    expect([worst.trades[0]!.gross, worst.trades[0]!.ambiguous]).toEqual([-2, true]);
+    expect(worst.counts).toMatchObject({ambiguousBars: 1, byRule: 1, ambiguousTrades: 1});
+    // The path kept is the one the rule took: up to the entry, then down through the stop.
+    expect(path(worst)).toEqual(['1 open 100', '1 entry 101', '1 exit 99', '1 low 98.5', '1 high 102', '1 close 101.5']);
+    const best = run(FX, UP, stopEntry, profileWith({ambiguity: 'optimistic'}));
+    expect(best.trades[0]!.exit).toMatchObject({price: 101.75, reason: 'target', decidedBy: 'rule'});
+    expect(best.counts.ambiguousBars).toBe(1);
+  });
+
+  it('shortest and nearest keep to the two plain walks, which agree here, and the bar is still counted', () => {
+    for (const ambiguity of ['shortest', 'nearest'] as const) {
+      const r = run(FX, UP, stopEntry, profileWith({ambiguity}));
+      expect(r.trades[0]!.exit).toMatchObject({price: 101.75, reason: 'target', decidedBy: 'rule'});
+      expect(r.counts).toMatchObject({ambiguousBars: 1, byRule: 1});
+    }
+  });
+
+  it('random draws among all the walks, so both answers come up across seeds and a seed repeats', () => {
+    const reasonOf = (seed: number) => run(FX, UP, stopEntry, profileWith({ambiguity: 'random'}), {seed}).trades[0]!.exit.reason;
+    const reasons = Array.from({length: 40}, (_, s) => reasonOf(s + 1));
+    // Two of the three walks reach the target and one the stop.
+    expect(new Set(reasons)).toEqual(new Set(['stop', 'target']));
+    expect(Array.from({length: 40}, (_, s) => reasonOf(s + 1))).toEqual(reasons);
+  });
+
+  it('minute bars decide it either way, with no rule', () => {
+    const stopFirst: Row[] = [
+      [`${DAY} 11:00`, 100, 101.25, 99.75, 101],
+      [`${DAY} 11:01`, 101, 101.25, 98.5, 98.75],
+      [`${DAY} 11:02`, 98.75, 102, 98.75, 101.5],
+    ];
+    const down = run(FX, UP, stopEntry, PLAIN, {levels: minutesOf(stopFirst)});
+    expect(down.trades[0]!.entry).toMatchObject({price: 101, decidedBy: 'finer bars', timeframe: 'M1'});
+    expect(down.trades[0]!.exit).toMatchObject({bar: 1, t: at(FX, `${DAY} 11:01`), price: 99, reason: 'stop', decidedBy: 'finer bars', timeframe: 'M1'});
+    expect(down.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, mixed: 0, byRule: 0, ambiguousTrades: 0});
+    const targetFirst: Row[] = [
+      [`${DAY} 11:00`, 100, 102, 99.75, 101.9],
+      [`${DAY} 11:01`, 101.9, 101.9, 98.5, 98.75],
+      [`${DAY} 11:02`, 98.75, 101.5, 98.75, 101.5],
+    ];
+    const up = run(FX, UP, stopEntry, PLAIN, {levels: minutesOf(targetFirst)});
+    expect(up.trades[0]!.exit).toMatchObject({t: at(FX, `${DAY} 11:00`), price: 101.75, reason: 'target', decidedBy: 'finer bars'});
+    expect(up.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 1, byRule: 0});
+  });
+
+  it('a minute that fills the entry and holds both its exits is ambiguous itself, and the rule decides that minute', () => {
+    const oneMinute: Row[] = [
+      [`${DAY} 11:00`, 100, 100.75, 99.75, 100.5],
+      [`${DAY} 11:01`, 100.5, 102, 98.5, 101.5],
+      [`${DAY} 11:02`, 101.5, 101.75, 101.25, 101.5],
+    ];
+    const worst = run(FX, UP, stopEntry, PLAIN, {levels: minutesOf(oneMinute)});
+    expect(worst.trades[0]!.entry).toMatchObject({t: at(FX, `${DAY} 11:01`), price: 101, decidedBy: 'rule', timeframe: 'M1'});
+    expect(worst.trades[0]!.exit).toMatchObject({t: at(FX, `${DAY} 11:01`), price: 99, reason: 'stop', decidedBy: 'rule', timeframe: 'M1'});
+    expect(worst.counts).toMatchObject({ambiguousBars: 1, byFinerBars: 0, mixed: 1, byRule: 0, ambiguousTrades: 1});
+    const best = run(FX, UP, stopEntry, profileWith({ambiguity: 'optimistic'}), {levels: minutesOf(oneMinute)});
+    expect(best.trades[0]!.exit).toMatchObject({price: 101.75, reason: 'target', decidedBy: 'rule', timeframe: 'M1'});
+  });
+
+  it('a buy limit is the mirror: stopped under pessimistic, at its target under optimistic', () => {
+    const worst = run(FX, DOWN, limitEntry);
+    expect(worst.trades[0]!.entry).toMatchObject({bar: 1, price: 99, reason: 'limit', decidedBy: 'rule'});
+    expect(worst.trades[0]!.exit).toMatchObject({price: 98.25, reason: 'stop', decidedBy: 'rule'});
+    expect(worst.counts).toMatchObject({ambiguousBars: 1, byRule: 1, ambiguousTrades: 1});
+    const best = run(FX, DOWN, limitEntry, profileWith({ambiguity: 'optimistic'}));
+    expect(best.trades[0]!.exit).toMatchObject({price: 101, reason: 'target', decidedBy: 'rule'});
+    expect(best.trades[0]!.gross).toBe(2);
+  });
+
+  it('a short stop entry and a short limit entry are settled the same way', () => {
+    // The first bar turned over: a sell stop at 99 with its stop at 101 and its target at 98.25.
+    const sellStop = {0: resting([{side: 'short', type: 'stop', price: 99, stop: {price: 101}, target: {price: 98.25}}])};
+    expect(run(FX, DOWN, sellStop).trades[0]!.exit).toMatchObject({price: 101, reason: 'stop', decidedBy: 'rule'});
+    expect(run(FX, DOWN, sellStop, profileWith({ambiguity: 'optimistic'})).trades[0]!.exit).toMatchObject({price: 98.25, reason: 'target'});
+    // A sell limit at 101 with its stop at 101.75 and its target at 99.
+    const sellLimit = {0: resting([{side: 'short', type: 'limit', price: 101, stop: {price: 101.75}, target: {price: 99}}])};
+    expect(run(FX, UP, sellLimit).trades[0]!.exit).toMatchObject({price: 101.75, reason: 'stop', decidedBy: 'rule'});
+    expect(run(FX, UP, sellLimit, profileWith({ambiguity: 'optimistic'})).trades[0]!.exit).toMatchObject({price: 99, reason: 'target'});
+  });
+
+  it('with only one of the two in the bar, nothing is ambiguous', () => {
+    // The target is in the bar and the stop is below its low.
+    const r = run(FX, UP, {0: resting([{side: 'long', type: 'stop', price: 101, stop: {price: 98}, target: {price: 101.75}}])});
+    expect(r.trades[0]!.exit).toMatchObject({price: 101.75, reason: 'target', decidedBy: 'path'});
+    expect(r.counts.ambiguousBars).toBe(0);
+  });
+});
+
 describe('a gap through a stop', () => {
   const SLIP = profileWith({}, {slippage: 0.25});
   const held = (next: Row) => run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.5, 99.5, 100.25], next], {0: market('long', 98, 102)}, SLIP);
@@ -416,12 +518,14 @@ describe('flat at every stop', () => {
 });
 
 describe('the sample data', () => {
+  // Gold's H1 bars over the months its M1 file covers.
+  const m1 = sample('XAUUSD-M1-2026-08-to-2026-10');
+  const h1 = sample('XAUUSD-H1-2025-11-to-2026-10');
+  const all = resample(h1.bars, METALS, 'H1', 'H1').bars;
+  const from = all.t.findIndex(t => t >= m1.bars.t[0]!);
+  const bars: SessionBars = {t: all.t.slice(from), o: all.o.slice(from), h: all.h.slice(from), l: all.l.slice(from), c: all.c.slice(from), v: all.v.slice(from), d: all.d.slice(from)};
+
   it('M1 bars settle most ambiguous bars of gold H1, leaving the rule only minutes that span both levels, and the run repeats exactly', () => {
-    const m1 = sample('XAUUSD-M1-2026-08-to-2026-10');
-    const h1 = sample('XAUUSD-H1-2025-11-to-2026-10');
-    const all = resample(h1.bars, METALS, 'H1', 'H1').bars;
-    const from = all.t.findIndex(t => t >= m1.bars.t[0]!);
-    const bars: SessionBars = {t: all.t.slice(from), o: all.o.slice(from), h: all.h.slice(from), l: all.l.slice(from), c: all.c.slice(from), v: all.v.slice(from), d: all.d.slice(from)};
     // Random entries on about one bar in seven while flat, with a stop and target 0.4 of a bar's range away.
     const decide: SimOptions['decide'] = (i, position) => {
       if (position.side !== 'flat') return null;
@@ -458,6 +562,40 @@ describe('the sample data', () => {
     const first = alone.trades.findIndex(t => t.ambiguous);
     expect(first).toBeGreaterThan(0);
     expect(withM1.trades.slice(0, first)).toEqual(alone.trades.slice(0, first));
+    expect(simulate(options)).toEqual(alone);
+  });
+
+  it('with stop and limit entries, a bar that fills an entry and reaches both its exits is never decided by its path', () => {
+    // As above, but a third of the entries each are market, stop and limit orders. A resting
+    // entry sits a quarter of the bar's range from its close and waits two bars.
+    const decide: SimOptions['decide'] = (i, position) => {
+      if (position.side !== 'flat') return null;
+      const rng = Rng.forStep(11, i);
+      if (rng.nextF64() >= 0.15) return null;
+      const range = Math.max(bars.h[i]! - bars.l[i]!, 1.25);
+      const distance = 0.4 * range;
+      const side = rng.nextF64() < 0.5 ? 'long' : 'short';
+      const type = (['market', 'stop', 'limit'] as const)[Math.floor(rng.nextF64() * 3)]!;
+      if (type === 'market') return {kind: 'enter', orders: [{side, type, stop: {distance}, target: {distance}}]};
+      // A stop entry is beyond the close in the trade's direction; a limit entry is behind it.
+      const above = (type === 'stop') === (side === 'long');
+      const price = Math.round((bars.c[i]! + (above ? 0.25 : -0.25) * range) * 100) / 100;
+      return {kind: 'enter', orders: [{side, type, price, stop: {distance}, target: {distance}}], validBars: 2};
+    };
+    const options: SimOptions = {bars, calendar: METALS, timeframe: 'H1', symbol: 'XAUUSD', profile: PLAIN, decide};
+    const alone = simulate(options);
+    const withM1 = simulate({...options, levels: [{bars: m1.bars, timeframe: 'M1', source: 'XAUUSD-M1'}], tickSize: 0.01});
+
+    // An entry filled at its level inside a bar that also reaches its stop and its target.
+    const both = (r: SimResult) =>
+      r.trades.filter(t => t.entry.reason !== 'market' && t.entry.how === 'touch' && bars.h[t.entry.bar]! >= Math.max(t.stop!, t.target!) && bars.l[t.entry.bar]! <= Math.min(t.stop!, t.target!));
+    expect(both(alone).map(t => t.entry.decidedBy)).toEqual(both(alone).map(() => 'rule'));
+    expect(both(withM1).filter(t => t.entry.decidedBy === 'path')).toEqual([]);
+    expect([both(alone).length, alone.trades.filter(t => t.entry.reason !== 'market').length, alone.trades.length]).toEqual([31, 112, 192]);
+
+    // The figures docs/simulator.md gives for this run.
+    expect(alone.counts).toMatchObject({ambiguousBars: 77, byFinerBars: 0, mixed: 0, byRule: 77, byLevel: {}, trades: 192, ambiguousTrades: 76});
+    expect(withM1.counts).toMatchObject({ambiguousBars: 78, byFinerBars: 77, mixed: 1, byRule: 0, byLevel: {M1: 78}, trades: 189, ambiguousTrades: 1});
     expect(simulate(options)).toEqual(alone);
   });
 });

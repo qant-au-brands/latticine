@@ -3,9 +3,11 @@
  *
  * A bar gives its open, high, low and close, but not whether the high or the low came first.
  * The price is taken to run from the open to one extreme, to the other, to the close, and the
- * bar is walked both ways. Live orders fill where the walk reaches them. When both walks give
- * the same fills, the order did not matter; when they differ, the caller decides which walk
- * stands (from finer bars, or by the profile's rule).
+ * bar is walked both ways. Live orders fill where the walk reaches them. A resting entry that
+ * fills inside the bar adds a third way: from the entry's price the rest of the bar can run
+ * either way, so the walk is also taken turned at the entry (see `walksOf`). When every walk
+ * gives the same fills, the order did not matter; when they differ, the caller decides which
+ * walk stands (from finer bars, or by the profile's rule).
  *
  * Prices here are the data's own (the bid, or the mid). A buy fills at the data price plus
  * `buy` and a sell at the data price less `sell`, so a buy order is reached when the data
@@ -166,8 +168,12 @@ export function nearestHighFirst(o: number, h: number, l: number, c: number): bo
 /** Whether anything can fill in a bar with this state. */
 export const anythingLive = (state: BarState) => state.held !== null || state.entries.length > 0 || state.market !== null;
 
-/** Walks a bar from its open through both extremes, high first or low first, to its close. */
-export function walkBar(start: BarState, o: number, h: number, l: number, c: number, highFirst: boolean, costs: FillCosts): Walk {
+/**
+ * Walks a bar from its open through both extremes, high first or low first, to its close.
+ * With `turn`, a resting entry that fills at its level on the way to the first extreme turns
+ * the walk: from the entry's price it goes to the other extreme, then the first, then the close.
+ */
+export function walkBar(start: BarState, o: number, h: number, l: number, c: number, highFirst: boolean, costs: FillCosts, turn = false): Walk {
   let held = start.held;
   let entries = start.entries;
   const fills: PathFill[] = [];
@@ -214,31 +220,33 @@ export function walkBar(start: BarState, o: number, h: number, l: number, c: num
   settle(o);
 
   let x = o;
-  const legs: [PathPoint['kind'], number][] = highFirst
-    ? [
-        ['high', h],
-        ['low', l],
-        ['close', c],
-      ]
-    : [
-        ['low', l],
-        ['high', h],
-        ['close', c],
-      ];
-  for (const [kind, q] of legs) {
-    for (;;) {
-      let best: Level | null = null;
-      for (const lv of levels({held, entries, market: null}, costs)) {
-        if (q > x && lv.up && lv.trigger > x && lv.trigger <= q && (!best || lv.trigger < best.trigger)) best = lv;
-        if (q < x && !lv.up && lv.trigger < x && lv.trigger >= q && (!best || lv.trigger > best.trigger)) best = lv;
-      }
-      if (!best) break;
-      x = best.trigger;
-      fill(best, atLevel(best, costs), 'touch');
-      settle(x);
+  type Leg = [PathPoint['kind'], number];
+  const first: Leg = highFirst ? ['high', h] : ['low', l];
+  const second: Leg = highFirst ? ['low', l] : ['high', h];
+  const legs: Leg[] = [first, second, ['close', c]];
+  // A turned walk turns once, and only before it has reached its first extreme.
+  let mayTurn = turn;
+  while (legs.length) {
+    const [kind, q] = legs[0]!;
+    let best: Level | null = null;
+    for (const lv of levels({held, entries, market: null}, costs)) {
+      if (q > x && lv.up && lv.trigger > x && lv.trigger <= q && (!best || lv.trigger < best.trigger)) best = lv;
+      if (q < x && !lv.up && lv.trigger < x && lv.trigger >= q && (!best || lv.trigger > best.trigger)) best = lv;
     }
-    x = q;
-    points.push({kind, price: q});
+    if (!best) {
+      x = q;
+      points.push({kind, price: q});
+      legs.shift();
+      mayTurn = false;
+      continue;
+    }
+    x = best.trigger;
+    fill(best, atLevel(best, costs), 'touch');
+    settle(x);
+    if (mayTurn && best.kind === 'entry') {
+      legs.splice(0, 2, second, first);
+      mayTurn = false;
+    }
   }
 
   if (held) {
@@ -255,6 +263,48 @@ export function sameFills(a: Walk, b: Walk): boolean {
     const g = b.fills[k]!;
     return f.kind === g.kind && f.side === g.side && f.size === g.size && f.price === g.price && f.reason === g.reason && f.how === g.how;
   });
+}
+
+/**
+ * The walks of a bar to compare: high first, low first, and then each of the two turned at a
+ * resting entry it fills on the way to its first extreme.
+ *
+ * After an entry fills, the rest of the bar can run either way from the entry's price. The two
+ * plain walks hold one of those ways each time (on to the extreme the entry was reached on the
+ * way to); the turned walk holds the other, in which a buy stop filled on the way up is
+ * followed by the low before the high. An entry filled on the way to the second extreme is on
+ * the way to the first extreme of the other walk, whose turned walk is the same from the entry
+ * on, so it needs none of its own. Market entries, entries filled at the open and positions
+ * already open are at the start of the bar, where the two plain walks are every way there is.
+ *
+ * A turned walk with the fills of a walk already listed is left out. So two walks back means
+ * nothing turned, or turning changed nothing.
+ */
+export function walksOf(start: BarState, o: number, h: number, l: number, c: number, costs: FillCosts): Walk[] {
+  const walks = [walkBar(start, o, h, l, c, true, costs), walkBar(start, o, h, l, c, false, costs)];
+  if (start.entries.length === 0) return walks;
+  for (const highFirst of [true, false]) {
+    const turned = walkBar(start, o, h, l, c, highFirst, costs, true);
+    if (!walks.some(w => sameFills(w, turned))) walks.push(turned);
+  }
+  return walks;
+}
+
+/** Whether the walks of a bar (see `walksOf`) all give the same fills, so its path does not matter. */
+export const walksAgree = (walks: Walk[]) => walks.length === 2 && sameFills(walks[0]!, walks[1]!);
+
+/**
+ * The walk the rule takes among the walks of a bar (see `walksOf`). `shortest` and `nearest`
+ * are rules about the order of the extremes, so they choose between the two plain walks. The
+ * others choose among all of them: `pessimistic` and `optimistic` by the account's value, and
+ * on a tie the shorter plain walk, then the other, then the turned ones; `random` by its draw.
+ */
+export function ruleTakes(rule: AmbiguityRule, walks: Walk[], o: number, h: number, l: number, c: number, draw: () => number): Walk {
+  const [a, b] = [walks[0]!, walks[1]!];
+  if (walks.length === 2 || rule === 'shortest' || rule === 'nearest') return ruleTakesHighFirst(rule, a, b, o, h, l, c, draw) ? a : b;
+  if (rule === 'random') return walks[Math.min(walks.length - 1, Math.floor(draw() * walks.length))]!;
+  const order = shortestHighFirst(o, h, l, c) ? walks : [b, a, ...walks.slice(2)];
+  return order.reduce((best, w) => ((rule === 'pessimistic' ? w.value < best.value : w.value > best.value) ? w : best));
 }
 
 /** Whether the rule takes the high-first walk `a` over the low-first walk `b`. */

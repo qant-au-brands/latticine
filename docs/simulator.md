@@ -33,12 +33,24 @@ both ways, high first and low first.
   target fills at the open, which is better than its level.
 - **Along the path**, an order fills at its own price when the path reaches it. An entry's stop
   and target come alive as soon as it fills, so they can fill later in the same bar.
+- **After a resting entry fills**, the rest of the bar can run either way from the entry's
+  price. A buy stop above the open fills on the way up in both walks, and both then carry on
+  up, to its target. The price could as well have turned down from the entry, through its stop,
+  before making the high. So a walk that fills a resting entry at its level on the way to its
+  first extreme is taken a second time, **turned** at the entry: from the entry's price to the
+  other extreme, then the first, then the close. A buy limit below the open is the mirror: the
+  plain walks carry on down to its stop, and the turned walk goes up to its target first. An
+  entry filled on the way to the second extreme is on the way to the first in the other walk,
+  whose turned walk covers it. Market entries, entries filled at the open and positions already
+  open are in place from the start of the bar, where high first and low first are every way
+  there is.
 - One position is held at a time, so a bar holds at most one entry and one exit (two at the
   open when a market order reverses).
 
-When both walks give the same fills, the order of the extremes did not matter (only one side
-was in reach) and the bar is decided by its path. When they differ, the bar is **ambiguous** and
-is decided, in order, by:
+When every walk gives the same fills, the way the bar ran did not matter and the bar is decided
+by its path. When they differ, the bar is **ambiguous**. A bar that fills a resting entry at its
+level and reaches both that entry's stop and its target is always ambiguous. An ambiguous bar is
+decided, in order, by:
 
 1. **Shorter bars.** When the profile allows it, the run can be given any number of levels of
    shorter bars of the same instrument (M5, M1 and S1 under H1, say). The coarsest level that
@@ -58,15 +70,19 @@ is decided, in order, by:
      close as `shortest` does;
    - `random` draws from the run's seed and the bar's number, so a run repeats exactly.
 
-   `pessimistic` and `optimistic` fall back to `shortest` when both walks leave the account
-   the same.
+   `pessimistic`, `optimistic` and `random` choose among all the walks of the bar, the turned
+   ones included. `shortest` and `nearest` are rules about the order of the extremes, so they
+   choose between the two plain walks; a bar where only a turned walk differs is still counted
+   as ambiguous under them. When walks leave the account the same, `pessimistic` and
+   `optimistic` take the shorter plain walk before the other, and a plain walk before a turned
+   one.
 
 Every run counts its ambiguous bars and how each was settled: by shorter bars with no rule
 anywhere inside, **mixed** (shorter bars, but some shorter bar inside needed the rule), or by the
 rule alone; the level that covered each; and its ambiguous trades, those with a bar or a shorter
 bar decided by the rule anywhere from the entry's bar to the exit's.
 
-**Limit.** A real path can visit an extreme more than once. Two walks per bar cannot see that;
+**Limit.** A real path can visit an extreme more than once. The walks of a bar cannot see that;
 shorter bars narrow it, down to the shortest level there is.
 
 ## Prices and Costs
@@ -162,6 +178,18 @@ close fills at the next bar's open.
 | 11:00 100, 102, 98.5, 101.5 | Long stop at 101, stop 99 | Pessimistic: in at 101 and out at 99 in the same bar. Optimistic: in at 101 and still open at the close |
 | 11:00 100, 102, 98, 100.5 | Long stop at 101 and short stop at 99 together | Pessimistic: short at 99 (1.5 down at the close, against 0.5 down for the long). Optimistic: long at 101 |
 
+### A Resting Entry With Its Stop and Its Target in the Bar (FX, Monday 2 March 2026)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 11:00 100, 102, 98.5, 101.5 | Long stop at 101, stop 99, target 101.75 | High first and low first both give the target; turned at the entry, the walk goes down through the stop, so the bar is ambiguous. Pessimistic: in at 101 and out at the stop, 99, gross -2, decided by the rule; the path kept is open, entry, exit, low, high, close. Optimistic: out at the target, 101.75. Shortest and nearest: the target, as the two plain walks agree, and the bar is still counted |
+| The same, with M1 bars 11:00 100, 101.25, 99.75, 101; 11:01 101, 101.25, 98.5, 98.75; 11:02 98.75, 102, 98.75, 101.5 | The same | In at 101 at 11:00 and out at the stop, 99, at 11:01, both decided by shorter bars (M1); 0 decided by the rule. With M1 bars 11:00 100, 102, 99.75, 101.9; 11:01 101.9, 101.9, 98.5, 98.75; 11:02 98.75, 101.5, 98.75, 101.5, out at the target at 11:00 |
+| The same, with M1 bars 11:00 100, 100.75, 99.75, 100.5; 11:01 100.5, 102, 98.5, 101.5; 11:02 101.5, 101.75, 101.25, 101.5 | The same | The 11:01 minute fills the entry and holds both exits, so it is ambiguous itself and the rule decides that minute: out at the stop, 99, under pessimistic and at the target under optimistic; the bar is counted as mixed |
+| The same | Long stop at 101, stop 98, target 101.75 | Only the target is in the bar: out at 101.75, decided by the path, not ambiguous |
+| The same | Short limit at 101, stop 101.75, target 99 | Pessimistic: out at the stop, 101.75. Optimistic: out at the target, 99 |
+| 11:00 100, 101.5, 98, 98.5 | Long limit at 99, stop 98.25, target 101 | The mirror: both plain walks give the stop, and the turned walk the target. Pessimistic: out at 98.25. Optimistic: out at 101, gross 2 |
+| The same | Short stop at 99, stop 101, target 98.25 | Pessimistic: out at the stop, 101. Optimistic: out at the target, 98.25 |
+
 ### A Gap Through a Stop (FX, Slippage 0.25)
 
 | Bars | Orders | Expected |
@@ -255,7 +283,8 @@ None of the shipped exchanges pauses in the middle of its day, so the test build
 - **Planted faults.** `npm run faults -- simulator` makes each wrong change listed in
   `scripts/planted-faults/simulator.json` in turn, runs these tests against it, requires at
   least one to fail and names it, then puts the file back: always walking high first with no
-  ambiguity check; filling a gap at the level instead of the open; letting closed bars fill;
+  ambiguity check; no turn at a resting entry; a rule that leaves the turned walks out;
+  filling a gap at the level instead of the open; letting closed bars fill;
   dropping the spread from a buy-side trigger, for an entry and for a short's exits; ignoring
   shorter bars; a forced exit at the next open instead of the bar's close; no commission;
   `everyStop` read as the day end; a cancel ignored; an exit ignored; a limit entry reached
@@ -272,3 +301,18 @@ None of the shipped exchanges pauses in the middle of its day, so the test build
   minute (four of them at or just after the Sunday open). Up to the first ambiguous trade the
   two runs match trade for trade, and a second run gives an identical result. Each run takes a
   few milliseconds.
+
+  A second run makes a third of its entries each market, stop and limit orders, a resting entry
+  a quarter of the bar's range from its close and good for two bars: 192 trades alone, 112 of
+  them from resting entries. In 31 of those the entry's bar reaches both its stop and its
+  target, and none of the 31 is decided by its path. Alone, 77 bars are ambiguous and the rule
+  decides all 77, in 76 trades. With the M1 bars, 78 bars are ambiguous, 77 are settled by them
+  and 1 is mixed, leaving 1 ambiguous trade in 189.
+- **Against a walk of the true path.** `packages/research/test/sim-reference.test.ts` draws a
+  price that moves one unit a minute, builds minute bars and fifteen-minute bars from it, and
+  places market, stop and limit entries with a stop and a target one to three units from the
+  fill. A reference written in the test walks the minutes one at a time, so it never has to ask
+  which extreme came first. Given the minute bars, the simulator's trades on the fifteen-minute
+  bars are the reference's in 300 runs of 60 bars, with no rule used. Without them, in 2,000
+  runs of 12 bars, every trade up to the first one a rule decided is the reference's: a bar
+  the simulator calls decided by its path is never one the true path contradicts.

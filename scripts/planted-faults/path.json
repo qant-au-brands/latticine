@@ -14,8 +14,8 @@
     {
       "name": "no recursion: an ambiguous shorter bar goes straight to the rule",
       "file": "packages/research/src/sim/simulate.ts",
-      "old": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, fa, fz);",
-      "new": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, levels.length, stepBase[cover.level]! + j, fa, fz);"
+      "old": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, finer);",
+      "new": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, levels.length, stepBase[cover.level]! + j, finer);"
     },
     {
       "name": "tolerance ignored (always exact)",

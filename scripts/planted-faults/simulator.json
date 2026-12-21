@@ -1,14 +1,33 @@
 {
   "about": "Fills, costs, sessions and instructions in the trade simulator.",
   "tests": [
-    "packages/research/test/sim.test.ts"
+    "packages/research/test/sim.test.ts",
+    "packages/research/test/sim-reference.test.ts"
   ],
   "faults": [
     {
       "name": "always high first, with no check that the order of the extremes matters",
       "file": "packages/research/src/sim/simulate.ts",
-      "old": "      if (sameFills(a, b)) {\n        const w = shortestHighFirst(o, h, l, c) ? a : b;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));",
-      "new": "      if (a) {\n        const w = a;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));"
+      "old": "      if (walksAgree(walks)) {\n        const w = shortestHighFirst(o, h, l, c) ? walks[0]! : walks[1]!;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));",
+      "new": "      if (walks.length) {\n        const w = walks[0]!;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));"
+    },
+    {
+      "name": "no turn at a resting entry: a bar is walked high first and low first only",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "  if (start.entries.length === 0) return walks;",
+      "new": "  if (start.entries.length >= 0) return walks;"
+    },
+    {
+      "name": "the rule chooses between the two plain walks and leaves the turned ones out",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "  if (walks.length === 2 || rule === 'shortest' || rule === 'nearest') return",
+      "new": "  if (walks.length >= 2 || rule === 'shortest' || rule === 'nearest') return"
+    },
+    {
+      "name": "shorter bars are walked high first and low first only",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      const finer = walksOf(state, fo, fh, fl, fc, costs);",
+      "new": "      const finer = walksOf(state, fo, fh, fl, fc, costs).slice(0, 2);"
     },
     {
       "name": "a gap filled at the order's level, not at the open",

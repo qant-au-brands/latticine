@@ -56,10 +56,11 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   does not pass is drawn pale. See [docs/seasonality.md](docs/seasonality.md).
 - A trade simulator, one position at a time (in the research engine; it has no tab yet). Fills
   follow a path through each bar rather than a fixed open, high, low, close: each bar is walked
-  high first and low first, and where the two give different fills the bar is settled from
-  shorter bars of the same instrument when given, or else by a declared rule (against the
-  account by default), and counted. Each trade keeps the path it took. Costs, forced exits at session edges and the rule
-  come from a profile written as data (`profiles/`); the plain default has no costs. See
+  high first and low first, and turned at an entry that fills inside it, and where the walks
+  give different fills the bar is settled from shorter bars of the same instrument when given,
+  or else by a declared rule (against the account by default), and counted. Each trade keeps
+  the path it took. Costs, forced exits at session edges and the rule come from a profile
+  written as data (`profiles/`); the plain default has no costs. See
   [docs/simulator.md](docs/simulator.md), which sets out every hand-built case.
 - The path inside a bar: **Path** in the toolbar shades every bar by how its path was built,
   and a click on a bar then shows the order its high and low came in, read through every

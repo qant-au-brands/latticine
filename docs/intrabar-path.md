@@ -29,9 +29,11 @@ cover a bar but S1 does, S1 is used.
 So an H1 bar with M1 and S1 files is read as its sixty minutes, and each minute as its sixty
 seconds where the S1 file covers that minute.
 
-The simulator does the same with its orders, but stops going down as soon as the two walks of a
-bar (high first and low first) give the same fills, since the order inside it can then make no
-difference to the trade. See [simulator.md](simulator.md).
+The simulator does the same with its orders, but stops going down as soon as the walks of a
+bar give the same fills, since the way it ran can then make no difference to the trade. Its
+walks are high first and low first and, where a resting entry fills inside the bar, the same
+walk turned at the entry, which the view of a bar with no orders does not need. See
+[simulator.md](simulator.md).
 
 ## How a Path Was Built
 
@@ -62,6 +64,10 @@ Five rules for the simulator, set in the execution profile:
 | `shortest` | The bar closes below its open (the shorter way round); on an equal close, the high is nearer the open |
 | `nearest` | The high is nearer the open than the low; when both are as far, the bar closes below its open |
 | `random` | A draw from the run's seed and the bar's place, so a run repeats exactly |
+
+Where a bar has a turned walk too (see [simulator.md](simulator.md)), `pessimistic`,
+`optimistic` and `random` choose among all its walks, and `shortest` and `nearest` between the
+two plain ones.
 
 `pessimistic` and `optimistic` need orders to compare, so a view of a bar with no orders offers
 `shortest`, `nearest`, high first and low first.
