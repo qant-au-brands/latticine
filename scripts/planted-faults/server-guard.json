@@ -1,5 +1,5 @@
 {
-  "about": "What the server takes in: the body of a request, how it is limited, and how a mistake in one is answered.",
+  "about": "What the server takes in and what every answer carries: the body of a request, how a mistake in one is answered, the security headers, and requests from elsewhere.",
   "tests": [
     "packages/server/test/request.test.ts"
   ],
@@ -51,6 +51,42 @@
       "file": "packages/server/src/request.ts",
       "old": "    throw new ClientError(400, 'the address cannot be read');",
       "new": "    throw new Error('the address cannot be read');"
+    },
+    {
+      "name": "no content policy",
+      "file": "packages/server/src/main.ts",
+      "old": "  res.setHeader('Content-Security-Policy', dev ? DEV_POLICY : POLICY);\n",
+      "new": ""
+    },
+    {
+      "name": "the policy lets a page be framed",
+      "file": "packages/server/src/main.ts",
+      "old": "const POLICY = \"default-src 'self'; frame-ancestors 'none'; ",
+      "new": "const POLICY = \"default-src 'self'; "
+    },
+    {
+      "name": "framing not refused for older browsers",
+      "file": "packages/server/src/main.ts",
+      "old": "  res.setHeader('X-Frame-Options', 'DENY');\n",
+      "new": ""
+    },
+    {
+      "name": "the headers are set after the host is checked",
+      "file": "packages/server/src/main.ts",
+      "old": "  secure(res);\n  if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {\n",
+      "new": "  if (ownHosts.has((req.headers.host ?? '').toLowerCase())) secure(res);\n  if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {\n"
+    },
+    {
+      "name": "a request from another site is answered",
+      "file": "packages/server/src/main.ts",
+      "old": "  if (fromElsewhere(req)) return sendJson(res, 403,",
+      "new": "  if (false && fromElsewhere(req)) return sendJson(res, 403,"
+    },
+    {
+      "name": "another port of this machine is taken as the app",
+      "file": "packages/server/src/main.ts",
+      "old": "  return site === 'cross-site' || site === 'same-site';",
+      "new": "  return site === 'cross-site';"
     }
   ]
 }

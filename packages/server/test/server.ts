@@ -64,6 +64,7 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
 
 export interface Reply {
   status: number;
+  headers: http.IncomingHttpHeaders;
   body: string;
   json: () => unknown;
 }
@@ -77,7 +78,7 @@ export function request(port: number, method: string, url: string, headers: Reco
     const req = http.request({host: '127.0.0.1', port, method, path: url, headers: {host: `127.0.0.1:${port}`, ...headers}}, res => {
       let text = '';
       res.on('data', chunk => (text += chunk));
-      res.on('end', () => resolve({status: res.statusCode ?? 0, body: text, json: () => JSON.parse(text) as unknown}));
+      res.on('end', () => resolve({status: res.statusCode ?? 0, headers: res.headers, body: text, json: () => JSON.parse(text) as unknown}));
     });
     req.on('error', reject);
     if (body !== undefined) req.write(body);
@@ -101,7 +102,7 @@ export function sendParts(port: number, method: string, url: string, parts: Buff
     const req = http.request({host: '127.0.0.1', port, method, path: url, headers}, res => {
       let text = '';
       res.on('data', chunk => (text += chunk));
-      res.on('end', () => resolve({status: res.statusCode ?? 0, body: text, json: () => JSON.parse(text) as unknown}));
+      res.on('end', () => resolve({status: res.statusCode ?? 0, headers: res.headers, body: text, json: () => JSON.parse(text) as unknown}));
     });
     req.on('error', reject);
     req.setNoDelay(true);

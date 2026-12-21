@@ -60,6 +60,35 @@ const settingsInfo = () => ({
  */
 let ownHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 
+/**
+ * What every answer carries. The policy lets a page load scripts, styles and data from this
+ * server only and lets no page frame it, so another site cannot lay its own buttons over the
+ * app's. The rest stop a browser guessing a file's type, stop another site reading what is
+ * served here, and keep the address of a page out of the requests it makes.
+ */
+const POLICY = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+/** In development the pages come from the development server, which adds scripts and styles of its own to them and keeps a socket open. */
+const DEV_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+
+function secure(res: http.ServerResponse): void {
+  res.setHeader('Content-Security-Policy', dev ? DEV_POLICY : POLICY);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+}
+
+/**
+ * A browser says where a request comes from. One from another site, or from a page on another
+ * port of this machine, is not the app's: without this a page elsewhere could make the server
+ * read a large file, though it could not see the answer. A request that says nothing (a
+ * program that is not a browser) passes.
+ */
+function fromElsewhere(req: http.IncomingMessage): boolean {
+  const site = req.headers['sec-fetch-site'];
+  return site === 'cross-site' || site === 'same-site';
+}
+
 /** Writes need JSON from a page served here: a form on another site cannot send JSON, and a script there is refused by its Origin. */
 function writeRefusal(req: http.IncomingMessage): string | null {
   const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
@@ -108,6 +137,7 @@ async function marketRoute(
 const DATA_ROUTES = new Set(['/api/datasets', '/api/imports', '/api/bars', '/api/series', '/api/event-study', '/api/seasonality', '/api/bar-path', '/api/path-coverage']);
 
 async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  if (fromElsewhere(req)) return sendJson(res, 403, {error: 'requests from another site are refused'});
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const refusal = writeRefusal(req);
     if (refusal) return sendJson(res, 403, {error: refusal});
@@ -236,6 +266,7 @@ const vite = dev
   : null;
 
 const server = http.createServer((req, res) => {
+  secure(res);
   if (!ownHosts.has((req.headers.host ?? '').toLowerCase())) {
     res.writeHead(421, {'content-type': 'text/plain'});
     res.end(`Latticine answers only at http://${[...ownHosts][0]}/`);

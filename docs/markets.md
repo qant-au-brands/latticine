@@ -117,7 +117,15 @@ The server listens on 127.0.0.1 only and answers only requests addressed to
 `127.0.0.1:<port>` or `localhost:<port>`, so a web page that points a name of its own at your
 machine (DNS rebinding) is refused. Any request that changes something must be JSON, and one
 that carries an `Origin` must come from the app's own address, so another site can neither
-post a form to it nor script it.
+post a form to it nor script it. A request to `/api/` that a browser marks as coming from
+another site, or from another port of this machine, is refused with 403, reads included, so a
+page elsewhere cannot set the server to work. A program that is not a browser sends no such
+mark and is answered.
+
+Every answer carries a content policy (`default-src 'self'`, with `frame-ancestors 'none'`),
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+`Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`: the app loads
+nothing from anywhere else, and no other page can put it in a frame.
 
 A request the server cannot read is answered as the mistake it is, with the reason in `error`:
 400 for a body that is not JSON or not UTF-8, a field left out or of the wrong kind, or an

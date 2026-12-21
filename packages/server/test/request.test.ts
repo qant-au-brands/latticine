@@ -115,6 +115,53 @@ describe('a mistake in a request', () => {
   });
 });
 
+/** What every answer carries, so that no other site can frame the app, read what it serves or be told where a link came from. */
+const CARRIED = {
+  'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'cross-origin-resource-policy': 'same-origin',
+  'referrer-policy': 'no-referrer',
+};
+
+describe('what every answer carries', () => {
+  it('is on a page, a file of the page, a JSON answer and every refusal', async () => {
+    const page = await request(server.port, 'GET', '/');
+    const answers: [string, Reply, number | null][] = [
+      // The page answers 200 when the interface is built and 500 when it is not; the headers are there either way.
+      ['the page', page, null],
+      ['a JSON answer', await request(server.port, 'GET', '/api/datasets'), 200],
+      ['a route that is not there', await request(server.port, 'GET', '/api/nowhere'), 404],
+      ['a method a route does not take', await request(server.port, 'DELETE', '/api/series', json), 405],
+      ['a mistake in a request', await raw('POST', '/api/series', '{'), 400],
+      ['a write that is not JSON', await request(server.port, 'PUT', '/api/settings', {'content-type': 'text/plain'}, 'x'), 403],
+      ['another host name', await request(server.port, 'GET', '/', {host: `attacker.example:${server.port}`}), 421],
+      ['an address that cannot be read', await request(server.port, 'GET', '//['), 400],
+    ];
+    const asset = /\/assets\/[^"]+\.js/.exec(page.body)?.[0];
+    if (asset) answers.push(['a file of the page', await request(server.port, 'GET', asset), 200]);
+    for (const [name, reply, status] of answers) {
+      if (status !== null) expect(reply.status, name).toBe(status);
+      for (const [header, value] of Object.entries(CARRIED)) expect(reply.headers[header], `${header} on ${name}`).toBe(value);
+    }
+  });
+
+  it('refuses a request to the API that a browser says comes from elsewhere', async () => {
+    const from = (site: string | null, method = 'GET', url = '/api/datasets') => request(server.port, method, url, site === null ? {} : {'sec-fetch-site': site});
+    // Another site, and another port of this machine, are not the app.
+    for (const site of ['cross-site', 'same-site']) {
+      const reply = await from(site);
+      expect(reply.status, site).toBe(403);
+      expect(fault(reply), site).toBe('requests from another site are refused');
+      expect((await from(site, 'GET', `/api/bars?dataset=${DATASET}&timeframe=H1`)).status, site).toBe(403);
+    }
+    // The app's own pages, the address bar, and a program that is not a browser.
+    for (const site of ['same-origin', 'none', null]) expect((await from(site)).status, String(site)).toBe(200);
+    // A page of the app opened from a link on another site is still served: it cannot be framed, and it holds nothing of the user's.
+    expect((await from('cross-site', 'GET', '/')).status).toBe((await from(null, 'GET', '/')).status);
+  });
+});
+
 describe('a fault of the server itself', () => {
   it('still answers 500, with its message, and is printed', async () => {
     // The imported bars of every file are damaged behind the server: a column goes missing.
@@ -122,6 +169,7 @@ describe('a fault of the server itself', () => {
     for (const id of readdirSync(store)) rmSync(path.join(store, id, 'c.f64'), {force: true});
     const reply = await request(server.port, 'GET', `/api/bars?dataset=XAUUSD-D1-2003-05-to-2026-10&timeframe=D1`);
     expect(reply.status).toBe(500);
+    for (const [header, value] of Object.entries(CARRIED)) expect(reply.headers[header], header).toBe(value);
     expect(fault(reply)).toContain('c.f64');
     expect(server.errors()).toContain('ENOENT');
   });

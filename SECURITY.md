@@ -32,7 +32,12 @@ Please include:
 Latticine is a local tool. Its server listens on 127.0.0.1 only and answers only requests
 addressed to `127.0.0.1:<port>` or `localhost:<port>`. Any request that changes something
 must be JSON, and one that carries an `Origin` must come from the address the app is served
-on. There are no accounts and no sign-in: anyone who can reach the port on your machine can
+on. A request to `/api/` that a browser marks as coming from another site, or from another
+port of the same machine (`Sec-Fetch-Site`), is refused. Every answer carries a content
+policy that loads scripts, styles and data from the server itself only and lets no page
+frame the app, with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+`Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`. There are no
+accounts and no sign-in: anyone who can reach the port on your machine can
 use it. It is not built to be put on a network, or behind a proxy for other people to use,
 and a server run that way is outside this policy.
 
