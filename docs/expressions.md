@@ -136,6 +136,12 @@ with the next bar's direction. It is for measuring only; a rule must never read 
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.
 
+An expression may nest 100 levels deep (a bracket, a call, a sign, `not` or a power inside
+another) and may chain 500 operations, one inside the next, as `a + b + c` does for each `+`.
+Past either it is refused with a message that names the limit and the place. Both are far
+beyond anything typed by hand; they are there so that a generated expression fails with a
+reason.
+
 ## What the Chart Draws
 
 | Kind | Drawn as |

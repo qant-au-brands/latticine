@@ -118,3 +118,8 @@ The server listens on 127.0.0.1 only and answers only requests addressed to
 machine (DNS rebinding) is refused. Any request that changes something must be JSON, and one
 that carries an `Origin` must come from the app's own address, so another site can neither
 post a form to it nor script it.
+
+A request the server cannot read is answered as the mistake it is, with the reason in `error`:
+400 for a body that is not JSON or not UTF-8, a field left out or of the wrong kind, or an
+address that cannot be read, and 413 for a body over 1,000,000 bytes. A 500 means a fault in
+the server itself, and only that is printed where the server runs.

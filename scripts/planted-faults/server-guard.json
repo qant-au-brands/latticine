@@ -1,5 +1,5 @@
 {
-  "about": "What the server takes in: the body of a request and how it is limited.",
+  "about": "What the server takes in: the body of a request, how it is limited, and how a mistake in one is answered.",
   "tests": [
     "packages/server/test/request.test.ts"
   ],
@@ -21,6 +21,36 @@
       "file": "packages/server/src/request.ts",
       "old": "{fatal: true}",
       "new": "{fatal: false}"
+    },
+    {
+      "name": "a mistake in a request is answered as 500",
+      "file": "packages/server/src/main.ts",
+      "old": "sendJson(res, mistake ? error.status : 500,",
+      "new": "sendJson(res, 500,"
+    },
+    {
+      "name": "a mistake in a request is printed as a fault",
+      "file": "packages/server/src/main.ts",
+      "old": "    if (!mistake) console.error(error);",
+      "new": "    console.error(error);"
+    },
+    {
+      "name": "the items of a series request are not checked",
+      "file": "packages/server/src/main.ts",
+      "old": "      for (const item of request.items) shape(item, {uid: 'text', expr: 'text'}, 'each of \"items\"');\n",
+      "new": ""
+    },
+    {
+      "name": "an optional field is not checked when it is given",
+      "file": "packages/server/src/request.ts",
+      "old": "    if (!KINDS[kind].is(value)) throw",
+      "new": "    if (!optional && !KINDS[kind].is(value)) throw"
+    },
+    {
+      "name": "an address that cannot be read is a fault of the server",
+      "file": "packages/server/src/request.ts",
+      "old": "    throw new ClientError(400, 'the address cannot be read');",
+      "new": "    throw new Error('the address cannot be read');"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar, type Timeframe} from '@latticine/core';
 import {INDICATORS} from '@latticine/ta';
-import {buildFrame, evaluate, type ExprContext, FUNCTIONS, instrumentsIn, parse, SIGNAL, type Source, sourceAt} from '../src/index.ts';
+import {buildFrame, CHAIN_LIMIT, evaluate, type ExprContext, ExprError, FUNCTIONS, instrumentsIn, NEST_LIMIT, parse, SIGNAL, type Source, sourceAt} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -254,5 +254,56 @@ describe('expressions on the sample data', () => {
         expect(checked).toBeGreaterThan(50);
       });
     }
+  });
+});
+
+describe('an expression too deep to read', () => {
+  const ctx = context(hours([5, 7, 6, 9, 8, 10], [1, 3, 2, 4, 5, 6]));
+  const refusal = (text: string): ExprError => {
+    try {
+      evaluate(text, ctx);
+    } catch (e) {
+      // A stack fault is a RangeError with no position, which is what these once gave.
+      expect(e).toBeInstanceOf(ExprError);
+      return e as ExprError;
+    }
+    throw new Error('it was taken');
+  };
+  const nested = (open: string, close: string, n: number) => open.repeat(n) + '1' + close.repeat(n);
+  const chain = (term: string, op: string, n: number) => Array(n).fill(term).join(op);
+
+  it('names the limit on nesting, for brackets, calls, signs, nots and powers', () => {
+    const tooDeep = `the expression nests more than ${NEST_LIMIT} levels deep`;
+    for (const text of [nested('(', ')', 20_000), nested('abs(', ')', 20_000), nested('- ', '', 20_000), nested('not ', '', 20_000), chain('1', ' ^ ', 20_000)]) {
+      expect(refusal(text).message, text.slice(0, 12)).toBe(tooDeep);
+    }
+    // The position is the bracket, call or sign that goes one level too far.
+    expect(refusal(nested('(', ')', NEST_LIMIT + 1)).at).toBe(NEST_LIMIT);
+    expect(refusal(nested('abs(', ')', NEST_LIMIT + 1)).at).toBe(4 * NEST_LIMIT);
+  });
+
+  it('names the limit on a chain, for operators, shifts and fields', () => {
+    const tooLong = `the expression chains more than ${CHAIN_LIMIT} operations, one inside the next`;
+    for (const text of [chain('1', ' + ', 20_000), chain('close > 0', ' and ', 20_000), chain('1', ' * ', 20_000), 'close' + '[1]'.repeat(20_000)]) {
+      expect(refusal(text).message, text.slice(0, 12)).toBe(tooLong);
+    }
+    // The operator that makes the chain one too long: the 501st plus sign, after 501 terms.
+    expect(refusal(chain('1', ' + ', CHAIN_LIMIT + 2)).at).toBe(4 * (CHAIN_LIMIT + 1) - 2);
+  });
+
+  it('counts what is inside a bracket towards the chain it sits in', () => {
+    // 60 levels, each a chain of 10: inside both limits one by one, 600 operations deep together.
+    let text = chain('1', ' + ', 10);
+    for (let i = 1; i < 60; i++) text = `(${text}) + ${chain('1', ' + ', 10)}`;
+    expect(refusal(text).message).toContain('chains more than');
+    // The right-hand side counts as well as the left.
+    expect(refusal(`1 + (${chain('1', ' + ', CHAIN_LIMIT + 1)})`).message).toContain('chains more than');
+  });
+
+  it('takes an expression that is at the limits', () => {
+    expect(values(nested('(', ')', NEST_LIMIT), ctx)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(values(nested('abs(', ')', NEST_LIMIT), ctx)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(values(chain('1', ' + ', CHAIN_LIMIT + 1), ctx)).toEqual(Array(6).fill(CHAIN_LIMIT + 1));
+    expect(instrumentsIn(chain('1', ' + ', CHAIN_LIMIT + 1), ['TEST'])).toEqual([]);
   });
 });

@@ -11,6 +11,8 @@ export interface TestServer {
   base: string;
   port: number;
   home: string;
+  /** What the server has printed as errors and warnings since it started. */
+  errors: () => string;
   stop: () => Promise<void>;
 }
 
@@ -27,6 +29,7 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
     env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home, LATTICINE_STORE: '', LATTICINE_READ_BARS: '', ...env},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let errors = '';
   const port = await new Promise<number>((resolve, reject) => {
     let out = '';
     const fail = (why: string) => reject(new Error(`${why}\n${out}`));
@@ -35,7 +38,10 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
       const match = /Latticine on http:\/\/127\.0\.0\.1:(\d+)\//.exec(out);
       if (match) resolve(Number(match[1]));
     });
-    child.stderr!.on('data', chunk => (out += chunk));
+    child.stderr!.on('data', chunk => {
+      out += chunk;
+      errors += chunk;
+    });
     child.on('exit', code => fail(`the server exited (${code})`));
     setTimeout(() => fail('the server did not start in 20 s'), 20_000);
   });
@@ -43,10 +49,14 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
     base: `http://127.0.0.1:${port}`,
     port,
     home,
+    errors: () => errors,
     stop: async () => {
-      const exited = new Promise(resolve => child.once('exit', resolve));
-      child.kill();
-      await exited;
+      // A server that has already gone (a test may be about one that stops) has nothing to wait for.
+      if (child.exitCode === null && child.signalCode === null) {
+        const exited = new Promise(resolve => child.once('exit', resolve));
+        child.kill();
+        await exited;
+      }
       rmSync(home, {recursive: true, force: true});
     },
   };

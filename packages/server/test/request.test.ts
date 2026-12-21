@@ -1,7 +1,7 @@
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
-import {request, sendParts, startServer, type TestServer} from './server.ts';
+import {request, type Reply, send, sendParts, startServer, type TestServer} from './server.ts';
 
 let server: TestServer;
 let utc: Record<string, unknown>;
@@ -43,7 +43,8 @@ describe('the body of a request', () => {
   it('is limited by its bytes, not by its characters', async () => {
     // 600,000 two-byte letters are 1.2 MB, over the limit of 1,000,000 bytes.
     const over = await sendParts(server.port, 'PUT', '/api/exchanges/over', [body('over', 'é'.repeat(600_000))]);
-    expect(over.status).toBeGreaterThanOrEqual(400);
+    expect(over.status).toBe(413);
+    expect((over.json() as {error: string}).error).toBe('the request body is over the limit of 1,000,000 bytes');
     expect(existsSync(saved('over'))).toBe(false);
     // The server still answers, and takes a body just under the limit.
     const under = body('under', 'e'.repeat(998_000));
@@ -57,7 +58,71 @@ describe('the body of a request', () => {
     const bad = Buffer.from(good);
     bad[bad.indexOf('?')] = 0xe9; // "é" in Latin-1, which is not UTF-8 on its own
     const reply = await sendParts(server.port, 'PUT', '/api/exchanges/bytes', [bad]);
-    expect(reply.status).toBeGreaterThanOrEqual(400);
+    expect(reply.status).toBe(400);
+    expect((reply.json() as {error: string}).error).toBe('the request body is not UTF-8 text');
     expect(existsSync(saved('bytes'))).toBe(false);
+  });
+});
+
+const DATASET = 'AUDUSD-H1-2025-11-to-2026-10';
+const json = {'content-type': 'application/json'};
+const raw = (method: string, url: string, text: string) => request(server.port, method, url, {...json, origin: `http://127.0.0.1:${server.port}`}, text);
+const fault = (reply: Reply) => (reply.json() as {error: string}).error;
+
+describe('a mistake in a request', () => {
+  it('is answered as the mistake it is, and is not printed as a fault of the server', async () => {
+    const cases: [string, Promise<Reply>, number, string][] = [
+      ['a body that is not JSON', raw('POST', '/api/series', '{'), 400, 'the request body is not valid JSON'],
+      ['an empty body', raw('POST', '/api/series', ''), 400, 'the request body is not valid JSON'],
+      ['null to the event study', raw('POST', '/api/event-study', 'null'), 400, 'the request must be a JSON object'],
+      ['null to seasonality', raw('POST', '/api/seasonality', 'null'), 400, 'the request must be a JSON object'],
+      ['a list to the series', raw('POST', '/api/series', '[1]'), 400, 'the request must be a JSON object'],
+      ['no items', send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'utc', timeframe: 'H1'}), 400, 'the request needs "items"'],
+      ['items that are not a list', send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'utc', timeframe: 'H1', items: 'close'}), 400, '"items" in the request must be a list'],
+      ['an item that is null', send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'utc', timeframe: 'H1', items: [null]}), 400, 'each of "items" must be a JSON object'],
+      ['an item with no expression', send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'utc', timeframe: 'H1', items: [{uid: 'a'}]}), 400, 'each of "items" needs "expr"'],
+      ['dates that are not numbers', send(server.port, 'POST', '/api/event-study', {datasets: [DATASET], timeframe: 'H1', condition: 'close > open', from: 'soon'}), 400, '"from" in the request must be a number'],
+      ['horizons that are not a list', send(server.port, 'POST', '/api/event-study', {datasets: [DATASET], timeframe: 'H1', condition: 'close > open', horizons: 5}), 400, '"horizons" in the request must be a list'],
+      ['no data file for seasonality', send(server.port, 'POST', '/api/seasonality', {timeframe: 'H1'}), 400, 'the request needs "dataset"'],
+      ['no bar for the path', send(server.port, 'POST', '/api/bar-path', {dataset: DATASET, timeframe: 'H1'}), 400, 'the request needs "t"'],
+      ['a data file that is a number', send(server.port, 'POST', '/api/path-coverage', {dataset: 5, timeframe: 'H1'}), 400, '"dataset" in the request must be text'],
+      ['null as settings', raw('PUT', '/api/settings', 'null'), 400, ''],
+      ['null as an exchange', raw('PUT', '/api/exchanges/utc', 'null'), 400, ''],
+      ['a malformed escape in an id', raw('PUT', '/api/exchanges/%E0%A4%A', JSON.stringify(utc)), 400, 'the address holds a malformed escape'],
+      ['a malformed escape in a page address', request(server.port, 'GET', '/assets/%E0%A4%A'), 400, 'the address holds a malformed escape'],
+      ['an address that cannot be read', request(server.port, 'GET', '//['), 400, 'the address cannot be read'],
+    ];
+    for (const [name, sent, status, message] of cases) {
+      const reply = await sent;
+      expect(reply.status, name).toBe(status);
+      if (message) expect(fault(reply), name).toBe(message);
+    }
+    expect(existsSync(path.join(server.home, 'settings.json'))).toBe(false);
+    expect(existsSync(saved('utc'))).toBe(false);
+    // The server is still there, and nothing above was printed as an error.
+    expect((await request(server.port, 'GET', '/api/datasets')).status).toBe(200);
+    expect(server.errors()).toBe('');
+  });
+
+  it('names the limit for an expression nested too deep, where the stack once gave way', async () => {
+    const deep = '('.repeat(20_000) + 'close' + ')'.repeat(20_000);
+    const reply = await send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'utc', timeframe: 'H1', items: [{uid: 'a', expr: deep}, {uid: 'b', expr: 'close'}]});
+    expect(reply.status).toBe(200);
+    const items = (reply.json() as {items: {uid: string; error?: string; at?: number}[]}).items;
+    expect(items[0]).toEqual({uid: 'a', error: 'the expression nests more than 100 levels deep', at: 100});
+    expect(items[1]!.error).toBeUndefined();
+    expect(server.errors()).toBe('');
+  });
+});
+
+describe('a fault of the server itself', () => {
+  it('still answers 500, with its message, and is printed', async () => {
+    // The imported bars of every file are damaged behind the server: a column goes missing.
+    const store = path.join(server.home, 'store');
+    for (const id of readdirSync(store)) rmSync(path.join(store, id, 'c.f64'), {force: true});
+    const reply = await request(server.port, 'GET', `/api/bars?dataset=XAUUSD-D1-2003-05-to-2026-10&timeframe=D1`);
+    expect(reply.status).toBe(500);
+    expect(fault(reply)).toContain('c.f64');
+    expect(server.errors()).toContain('ENOENT');
   });
 });

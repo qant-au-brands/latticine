@@ -9,7 +9,7 @@ import {type EventStudyRequest, runEventStudy} from './event.ts';
 import {runSeasonality, type SeasonalityRequest} from './season.ts';
 import {Markets} from './markets.ts';
 import {type BarPathRequest, type CoverageRequest, runBarPath, runCoverage} from './path.ts';
-import {readBody} from './request.ts';
+import {address, ClientError, readBody, shape, unescaped} from './request.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
 
 /** A fault at start-up is one line and an exit, not a stack trace: it is read by whoever typed the command. */
@@ -92,7 +92,7 @@ async function marketRoute(
     if (req.method !== 'GET') return sendJson(res, 405, {error: 'GET only'});
     return sendJson(res, 200, list());
   }
-  const id = decodeURIComponent(rest.slice(1));
+  const id = unescaped(rest.slice(1));
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id) || id.includes('..')) return sendJson(res, 400, {error: 'not a usable id'});
   if (req.method === 'PUT') {
     const faults = await put(id, await readBody(req));
@@ -131,27 +131,34 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
       return sendJson(res, 200, indicatorList());
     case '/api/series': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
-      const result = await series(store, (await readBody(req)) as SeriesRequest);
+      const request = shape<SeriesRequest>(await readBody(req), {dataset: 'text', calendar: 'text', timeframe: 'text', items: 'list', 'from?': 'number', 'to?': 'number'});
+      for (const item of request.items) shape(item, {uid: 'text', expr: 'text'}, 'each of "items"');
+      const result = await series(store, request);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/event-study': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
-      const result = await runEventStudy(store, (await readBody(req)) as EventStudyRequest);
+      // The data files, the condition and the timeframe are checked by the study, with messages of its own.
+      const request = shape<EventStudyRequest>(await readBody(req), {'horizons?': 'list', 'simulations?': 'number', 'seed?': 'number', 'from?': 'number', 'to?': 'number'});
+      const result = await runEventStudy(store, request);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/seasonality': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
-      const result = await runSeasonality(store, (await readBody(req)) as SeasonalityRequest);
+      const request = shape<SeasonalityRequest>(await readBody(req), {dataset: 'text', timeframe: 'text', 'calendar?': 'text', 'from?': 'number', 'to?': 'number', 'simulations?': 'number', 'seed?': 'number'});
+      const result = await runSeasonality(store, request);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/bar-path': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
-      const result = await runBarPath(store, markets, (await readBody(req)) as BarPathRequest);
+      const request = shape<BarPathRequest>(await readBody(req), {dataset: 'text', timeframe: 'text', t: 'number', 'calendar?': 'text', 'rule?': 'text'});
+      const result = await runBarPath(store, markets, request);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/path-coverage': {
       if (req.method !== 'POST') return sendJson(res, 405, {error: 'POST only'});
-      const result = await runCoverage(store, markets, (await readBody(req)) as CoverageRequest);
+      const request = shape<CoverageRequest>(await readBody(req), {dataset: 'text', timeframe: 'text', 'calendar?': 'text', 'from?': 'number', 'to?': 'number'});
+      const result = await runCoverage(store, markets, request);
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
     case '/api/datasets':
@@ -197,7 +204,7 @@ const TYPES: Record<string, string> = {
 };
 
 async function serveStatic(url: URL, res: http.ServerResponse): Promise<void> {
-  const relative = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
+  const relative = path.normalize(unescaped(url.pathname)).replace(/^([/\\])+/, '');
   let file = path.join(uiDist, relative);
   if (!file.startsWith(uiDist)) return sendJson(res, 403, {error: 'forbidden'});
   const info = await stat(file).catch(() => null);
@@ -210,6 +217,14 @@ async function serveStatic(url: URL, res: http.ServerResponse): Promise<void> {
   }
   res.writeHead(200, {'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream'});
   createReadStream(file).pipe(res);
+}
+
+/** Answers one request. Whatever goes wrong in it, at any point, is caught by the caller. */
+async function answer(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const url = address(req.url, host);
+  if (url.pathname.startsWith('/api/')) return api(url, req, res);
+  if (vite) return new Promise<void>(resolve => vite.middlewares(req, res, () => resolve()));
+  return serveStatic(url, res);
 }
 
 const vite = dev
@@ -226,15 +241,11 @@ const server = http.createServer((req, res) => {
     res.end(`Latticine answers only at http://${[...ownHosts][0]}/`);
     return;
   }
-  const url = new URL(req.url ?? '/', `http://${host}`);
-  const handle = url.pathname.startsWith('/api/')
-    ? api(url, req, res)
-    : vite
-      ? new Promise<void>(resolve => vite.middlewares(req, res, () => resolve()))
-      : serveStatic(url, res);
-  handle.catch(error => {
-    console.error(error);
-    if (!res.headersSent) sendJson(res, 500, {error: String(error?.message ?? error)});
+  answer(req, res).catch(error => {
+    // A mistake in the request is answered as one. Anything else is a fault here: it is printed, and answered as 500.
+    const mistake = error instanceof ClientError;
+    if (!mistake) console.error(error);
+    if (!res.headersSent) sendJson(res, mistake ? error.status : 500, {error: String(error?.message ?? error)});
   });
 });
 

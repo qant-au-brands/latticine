@@ -1,0 +1,32 @@
+{
+  "about": "Reading an expression: how deep it may go.",
+  "tests": [
+    "packages/research/test/expr.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "no limit on nesting",
+      "file": "packages/research/src/expr/parse.ts",
+      "old": "    if (++level > NEST_LIMIT) throw",
+      "new": "    if (++level > Infinity) throw"
+    },
+    {
+      "name": "no limit on a chain",
+      "file": "packages/research/src/expr/parse.ts",
+      "old": "    if (depth > CHAIN_LIMIT) throw",
+      "new": "    if (depth > Infinity) throw"
+    },
+    {
+      "name": "the right-hand side is not counted",
+      "file": "packages/research/src/expr/parse.ts",
+      "old": "[node.left, node.right]",
+      "new": "[node.left]"
+    },
+    {
+      "name": "a sign does not go a level in",
+      "file": "packages/research/src/expr/parse.ts",
+      "old": "of: inside(at, unary), at});",
+      "new": "of: unary(), at});"
+    }
+  ]
+}

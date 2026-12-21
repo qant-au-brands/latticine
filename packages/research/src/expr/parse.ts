@@ -89,10 +89,37 @@ function tokenize(src: string): Token[] {
   return tokens;
 }
 
+/**
+ * How deep an expression may go. Reading one and working it out both descend a level for each
+ * bracket, call, sign or operator inside another, and without a limit a long enough expression
+ * ends in a stack fault with no position. On the server the stack gives way near 850 brackets
+ * and near 2,300 operators in a row; these are well inside that.
+ */
+export const NEST_LIMIT = 100;
+export const CHAIN_LIMIT = 500;
+
 /** Parses one expression. Errors carry the character position they were found at. */
 export function parse(src: string): Node {
   const tokens = tokenize(src);
   let p = 0;
+  let level = 0;
+  /** Reads what is inside a bracket, a call, a sign or a power, one level further in. */
+  const inside = <T>(at: number, read: () => T): T => {
+    if (++level > NEST_LIMIT) throw new ExprError(`the expression nests more than ${NEST_LIMIT} levels deep`, at);
+    const inner = read();
+    level--;
+    return inner;
+  };
+  /** How many operations deep each node built so far is; a name or a number is 0. */
+  const depths = new WeakMap<Node, number>();
+  const partsOf = (node: Node): Node[] =>
+    node.type === 'binary' ? [node.left, node.right] : node.type === 'call' ? node.args.map(arg => arg.value) : node.type === 'unary' || node.type === 'shift' || node.type === 'field' ? [node.of] : [];
+  const made = <T extends Node>(node: T): T => {
+    const depth = 1 + Math.max(0, ...partsOf(node).map(part => depths.get(part) ?? 0));
+    if (depth > CHAIN_LIMIT) throw new ExprError(`the expression chains more than ${CHAIN_LIMIT} operations, one inside the next`, node.at);
+    depths.set(node, depth);
+    return node;
+  };
   const peek = () => tokens[p]!;
   const next = () => tokens[p++]!;
   const isOp = (text: string) => peek().kind === 'op' && peek().text === text;
@@ -106,7 +133,7 @@ export function parse(src: string): Node {
     let left = and();
     while (isWord('or') || isOp('||')) {
       const at = next().at;
-      left = {type: 'binary', op: 'or', left, right: and(), at};
+      left = made({type: 'binary', op: 'or', left, right: and(), at});
     }
     return left;
   };
@@ -114,14 +141,14 @@ export function parse(src: string): Node {
     let left = not();
     while (isWord('and') || isOp('&&')) {
       const at = next().at;
-      left = {type: 'binary', op: 'and', left, right: not(), at};
+      left = made({type: 'binary', op: 'and', left, right: not(), at});
     }
     return left;
   };
   const not = (): Node => {
     if (isWord('not') || isOp('!')) {
       const at = next().at;
-      return {type: 'unary', op: 'not', of: not(), at};
+      return made({type: 'unary', op: 'not', of: inside(at, not), at});
     }
     return compare();
   };
@@ -130,7 +157,7 @@ export function parse(src: string): Node {
     const t = peek();
     if (t.kind === 'op' && t.text in COMPARISONS) {
       next();
-      return {type: 'binary', op: COMPARISONS[t.text]!, left, right: sum(), at: t.at};
+      return made({type: 'binary', op: COMPARISONS[t.text]!, left, right: sum(), at: t.at});
     }
     return left;
   };
@@ -138,7 +165,7 @@ export function parse(src: string): Node {
     let left = product();
     while (isOp('+') || isOp('-')) {
       const t = next();
-      left = {type: 'binary', op: t.text as BinaryOp, left, right: product(), at: t.at};
+      left = made({type: 'binary', op: t.text as BinaryOp, left, right: product(), at: t.at});
     }
     return left;
   };
@@ -146,14 +173,14 @@ export function parse(src: string): Node {
     let left = unary();
     while (isOp('*') || isOp('/') || isOp('%')) {
       const t = next();
-      left = {type: 'binary', op: t.text as BinaryOp, left, right: unary(), at: t.at};
+      left = made({type: 'binary', op: t.text as BinaryOp, left, right: unary(), at: t.at});
     }
     return left;
   };
   const unary = (): Node => {
     if (isOp('-')) {
       const at = next().at;
-      return {type: 'unary', op: '-', of: unary(), at};
+      return made({type: 'unary', op: '-', of: inside(at, unary), at});
     }
     return power();
   };
@@ -162,7 +189,7 @@ export function parse(src: string): Node {
     const base = postfix();
     if (!isOp('^')) return base;
     const at = next().at;
-    return {type: 'binary', op: '^', left: base, right: unary(), at};
+    return made({type: 'binary', op: '^', left: base, right: inside(at, unary), at});
   };
   const postfix = (): Node => {
     let node = primary();
@@ -174,12 +201,12 @@ export function parse(src: string): Node {
           throw new ExprError('bars back must be a whole number of 0 or more; a value from a later bar is not known yet', t.at);
         }
         expect(']');
-        node = {type: 'shift', of: node, bars: Number(t.text), at};
+        node = made({type: 'shift', of: node, bars: Number(t.text), at});
       } else if (isOp('.')) {
         const at = next().at;
         const t = next();
         if (t.kind !== 'ident') throw new ExprError('expected a field name after "."', t.at);
-        node = {type: 'field', of: node, field: t.text, at};
+        node = made({type: 'field', of: node, field: t.text, at});
       } else return node;
     }
   };
@@ -188,7 +215,7 @@ export function parse(src: string): Node {
     if (t.kind === 'number') return {type: 'number', value: Number(t.text), at: t.at};
     if (t.kind === 'string') return {type: 'column', name: t.text, at: t.at};
     if (t.kind === 'op' && t.text === '(') {
-      const inner = or();
+      const inner = inside(t.at, or);
       expect(')');
       return inner;
     }
@@ -201,12 +228,12 @@ export function parse(src: string): Node {
           if (peek().kind === 'ident' && tokens[p + 1]?.kind === 'op' && tokens[p + 1]!.text === '=') {
             const name = next().text;
             next();
-            args.push({name, value: or()});
-          } else args.push({value: or()});
+            args.push({name, value: inside(t.at, or)});
+          } else args.push({value: inside(t.at, or)});
         } while (isOp(',') && next());
       }
       expect(')');
-      return {type: 'call', name: t.text, args, at: t.at};
+      return made({type: 'call', name: t.text, args, at: t.at});
     }
     throw new ExprError(t.kind === 'end' ? 'the expression ends too soon' : `unexpected "${t.text}"`, t.at);
   };
