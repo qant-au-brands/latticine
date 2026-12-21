@@ -11,6 +11,9 @@ import {
   type Timeframe,
 } from '@latticine/core';
 import type {Markets} from './markets.ts';
+import type {Range} from './store.ts';
+
+export type {Range} from './store.ts';
 
 /** A file estimated to hold more bars than this is read by date range, never whole. */
 export const LARGE_FILE_BARS = 1_000_000;
@@ -35,12 +38,6 @@ export interface DatasetInfo {
   estimatedBars: number;
   /** Over LARGE_FILE_BARS: charts and studies read it by date range. */
   large: boolean;
-}
-
-/** A span of UTC seconds, both ends included. A missing end is open. */
-export interface Range {
-  from?: number;
-  to?: number;
 }
 
 type Stored = Omit<DatasetInfo, 'defaultCalendar'> & {path: string; header: string};
