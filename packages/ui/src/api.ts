@@ -44,6 +44,12 @@ export interface ReadInfo {
   limit: number;
 }
 
+/** What a study read of one of its files. */
+export interface StudyRead extends ReadInfo {
+  dataset: string;
+  file: string;
+}
+
 export interface BarsResponse {
   dataset: string;
   symbol: string;
@@ -141,6 +147,8 @@ export interface EventStudyResult {
   test: 'shift' | 'rebuilt';
   instruments: EventInstrument[];
   rows: EventRow[];
+  /** What was read of each file, in the order they were chosen. */
+  reads: StudyRead[];
   /** Milliseconds the server took. */
   ms: number;
 }
@@ -197,6 +205,8 @@ export interface SeasonalityResult {
   columns: SeasonColumn[];
   measures: SeasonMeasure[];
   notes: string[];
+  /** What was read of the file. */
+  reads: StudyRead[];
   ms: number;
 }
 
@@ -341,7 +351,7 @@ export const api = {
   barPath: (request: {dataset: string; calendar: string; timeframe: Timeframe; t: number; rule: ViewRule}) => post<BarPathResult>('/api/bar-path', request),
   pathCoverage: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) =>
     post<PathCoverage>('/api/path-coverage', {dataset, calendar, timeframe, ...range}),
-  eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number}) =>
+  eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number; from?: number; to?: number}) =>
     post<EventStudyResult>('/api/event-study', request),
   seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}) =>
     post<SeasonalityResult>('/api/seasonality', request),

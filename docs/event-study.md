@@ -117,6 +117,11 @@ to see how much the p-values move.
 - The shift for several instruments moves each by the same share of its own sample. When samples
   cover different dates or have different gaps, that is only approximately the same time.
 - The study runs on the server's request thread; very long runs will move to background jobs.
+- A file of more than a million bars is read by date range: the From and To dates of the tab,
+  or its last 42 days when both are empty. Any other file is read whole. One read gives at most
+  2,000,000 bars, the latest in the dates (see [the data store](data-store.md#the-limit-on-one-read)).
+  Every result states, for each file, the bars read and the first and last of them, and says
+  when its dates hold more bars than were read.
 
 ## Checks
 

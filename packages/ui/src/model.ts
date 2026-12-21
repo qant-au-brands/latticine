@@ -38,6 +38,9 @@ export interface EventDoc {
   timeframe: Timeframe;
   condition: string;
   horizons: number[];
+  /** The first and last day to read of a large file, yyyymmdd (UTC); its last weeks when both are missing. Other files are read whole. */
+  from?: number;
+  to?: number;
   simulations: number;
   seed: number;
 }
@@ -53,7 +56,7 @@ export interface SeasonDoc {
   /** The calendar whose local time and trading days the grid is drawn in. */
   calendar: string;
   timeframe: Timeframe;
-  /** First and last trading day, yyyymmdd; the whole file when missing. */
+  /** First and last trading day, yyyymmdd. When both are missing: the whole file, or the last weeks of a large one. */
   from?: number;
   to?: number;
   simulations: number;

@@ -11,7 +11,8 @@ It reports what the data shows. It is not advice to trade.
 
 - **Bars.** The file is resampled to M15, M30, H1 or H4 bars on the chosen exchange, so the
   buckets sit on local clock times whatever the season. A trading-day range (from and to) can
-  limit the sample.
+  limit the sample. With no range, a file of more than a million bars is read for its last 42
+  days, and any other file whole.
 - **Rows** are local times of day in the exchange's time zone, following daylight saving. They
   start at the exchange's day start, so on a New York 17:00 day they read 17:00, 18:00 and
   on to 16:00, and a trading day reads top to bottom. A row in which the exchange is shut
@@ -115,6 +116,9 @@ result, byte for byte apart from the elapsed time each answer carries (`ms`).
 - Figures for a narrow date range have few bars per cell; more of them fall under the 10-bar
   minimum, and the corrections make the remaining ones harder to pass.
 - Seasonality runs on the server's request thread; very long runs will move to background jobs.
+- One read gives at most 2,000,000 bars, the latest in the dates (see
+  [the data store](data-store.md#the-limit-on-one-read)). Every result states the bars read and
+  the first and last of them, and says when the dates hold more bars than were read.
 
 ## Checks
 

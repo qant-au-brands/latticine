@@ -2,8 +2,11 @@ import {type FormEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, ApiError, type BarsResponse, type DatasetInfo, type EventRow, type EventStudyResult} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
+import {fromInput, toInput} from './dates.ts';
 import {Distribution} from './Distribution.tsx';
 import type {EventDoc} from './model.ts';
+import {ReadLines} from './ReadLines.tsx';
+import {eventRequest} from './study.ts';
 
 interface Props {
   doc: EventDoc;
@@ -39,6 +42,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
   const files = doc.datasets.map(id => datasets.find(d => d.id === id));
   const symbols = files.map((f, k) => f?.symbol ?? doc.datasets[k]!);
   const allowed = TIMEFRAMES.filter(tf => files.every(f => !f || atLeast(tf, f.baseTimeframe)));
+  const large = files.some(f => f?.large);
   const set = (patch: Partial<EventDoc>) => onChange({...doc, ...patch});
 
   const submit = async (e: FormEvent) => {
@@ -53,7 +57,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
     setError(null);
     const started = performance.now();
     try {
-      const result = await api.eventStudy({datasets: doc.datasets, timeframe: doc.timeframe, condition: doc.condition, horizons, simulations: doc.simulations, seed: doc.seed});
+      const result = await api.eventStudy(eventRequest(doc, horizons));
       const next = {result, seconds: (performance.now() - started) / 1000};
       lastRuns.set(doc.uid, next);
       setRun(next);
@@ -106,6 +110,18 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
             aria-invalid={error?.at !== undefined}
           />
         </label>
+        {large && (
+          <>
+            <label title="A large file is read by date range: its last 42 days when both dates are empty. Any other file is read whole. The result states what was read.">
+              From
+              <input type="date" value={toInput(doc.from)} onChange={e => set({from: fromInput(e.target.value)})} />
+            </label>
+            <label title="The last day to read of a large file; its last bar when empty.">
+              To
+              <input type="date" value={toInput(doc.to)} onChange={e => set({to: fromInput(e.target.value)})} />
+            </label>
+          </>
+        )}
         <label title="One to six horizons, each from 1 to 500 bars">
           Bars Ahead
           <input type="text" className="horizons" value={horizonsText} onChange={e => setHorizonsText(e.target.value)} />
@@ -149,6 +165,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
         ) : (
           <>
             <TestNote result={result} />
+            <ReadLines reads={result.reads} />
             <ResultsTable result={result} />
 
             {result.instruments.length > 1 && (

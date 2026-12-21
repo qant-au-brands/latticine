@@ -3,6 +3,7 @@ import {atLeast, type CalendarSpec, type Timeframe} from '@latticine/core';
 import {api, type DatasetInfo, type MeasureKey, type SeasonalityResult, type SeasonFigure, type SeasonMeasure} from './api.ts';
 import {type Correction, figureKey, figureName, formatDifference, formatValue, Heatmap, passes} from './Heatmap.tsx';
 import {fromInput, toInput} from './dates.ts';
+import {ReadLines} from './ReadLines.tsx';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
 import {Select} from './Select.tsx';
 
@@ -85,11 +86,23 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
       </div>
 
       <form className="event-form" onSubmit={submit}>
-        <label title="The first trading day to include; the start of the file when empty">
+        <label
+          title={
+            file?.large
+              ? 'The first trading day to include. This is a large file, read by date range: when both dates are empty, its last 42 days. The result states what was read.'
+              : 'The first trading day to include; the start of the file when empty'
+          }
+        >
           From
           <input type="date" value={toInput(doc.from)} onChange={e => set({from: fromInput(e.target.value)})} />
         </label>
-        <label title="The last trading day to include; the end of the file when empty">
+        <label
+          title={
+            file?.large
+              ? 'The last trading day to include; the last day of the file when empty. Of dates that hold more bars than one read gives, the latest are read.'
+              : 'The last trading day to include; the end of the file when empty'
+          }
+        >
           To
           <input type="date" value={toInput(doc.to)} onChange={e => set({to: fromInput(e.target.value)})} />
         </label>
@@ -132,6 +145,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
               {result.calendar.dayStart === '00:00' ? '.' : ', so bars before midnight that start the next day’s session sit in the next day’s column.'}
               {result.notes.map(n => ` ${n}`)}
             </p>
+            <ReadLines reads={result.reads} />
 
             <div className="season-controls">
               <div className="segmented" role="group" aria-label="Measure">
