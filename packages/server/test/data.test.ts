@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -94,7 +95,7 @@ describe('reading a large file by range', () => {
     expect(data.dataset(id)!.large).toBe(false);
     expect(data.rangeFor(id, {from: 0, to: 1})).toEqual({});
     const read = {first: whole.report.first, last: whole.report.last, bars: 91_526, inRange: 91_526, cut: false, limit: 2_000_000};
-    expect(await data.bars(id, {from: 0, to: 1})).toEqual({symbol: 'AUDUSD', bars: whole.bars, report: whole.report, read});
+    expect(await data.bars(id, {from: 0, to: 1})).toEqual({symbol: 'AUDUSD', bars: whole.bars, report: whole.report, read, hash: createHash('sha256').update(readFileSync(path.join(fixtures, `${id}.csv`))).digest('hex')});
     expect(whole.bars.t).toHaveLength(91_526);
   });
 

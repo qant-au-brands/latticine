@@ -11,6 +11,8 @@ interface Props {
   doc: ChartDoc;
   datasets: DatasetInfo[];
   calendars: CalendarSpec[];
+  /** Goes up each time an exchange or an instrument is saved or reset in Settings: the bars are then built again, since their hours can have changed. */
+  generation: number;
   /** While the chart's file is being imported: how far that has got, 0 to 1. */
   importing?: number;
   /** Asks for the list of files again: a read that failed can mean the file changed. */
@@ -40,7 +42,7 @@ export function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefine
   return `${item.id.toUpperCase().replace(/-/g, '_')}(${args.join(', ')})`;
 }
 
-export function ChartWindow({doc, datasets, calendars, importing, onListAgain, onChange}: Props) {
+export function ChartWindow({doc, datasets, calendars, generation, importing, onListAgain, onChange}: Props) {
   const [data, setData] = useState<BarsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function ChartWindow({doc, datasets, calendars, importing, onListAgain, o
     };
     // onListAgain: only called, and the same in effect on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.dataset, doc.calendar, doc.timeframe, range, waiting]);
+  }, [doc.dataset, doc.calendar, doc.timeframe, range, waiting, generation]);
 
   // How each bar's path was built, for shading the chart, read for the same bars.
   useEffect(() => {

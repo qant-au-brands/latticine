@@ -32,7 +32,11 @@ type SeriesItem =
   | {uid: string; text: string; pane: 'price' | 'separate'; outputs: {key: string; label: string; kind: string; style?: string; values: (number | null)[]}[]}
   | {uid: string; error: string; at?: number};
 
-const frames = new Map<string, Promise<ExprContext['frame']>>();
+type Frame = ExprContext['frame'];
+/** The frames kept between requests, the newest last. */
+const frames = new Map<string, Frame>();
+/** At most this many frames are kept; together they hold no more bars than one read of a file gives. */
+const FRAMES_KEPT = 6;
 
 /**
  * Evaluates each chart item's expression on the chart's bars. Other instruments an expression
@@ -49,14 +53,22 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
   const range = store.rangeFor(dataset.id, {from: request.from, to: request.to});
   const parsed = await store.bars(dataset.id, range);
   const source: Source = {symbol: dataset.symbol, bars: parsed.bars, timeframe: dataset.baseTimeframe, calendar};
-  const key = `${dataset.id}|${calendar.id}|${request.timeframe}|${range.from}|${range.to}`;
-  let frame = frames.get(key);
-  if (!frame) {
-    frame = Promise.resolve(buildFrame(source, {timeframe: request.timeframe}));
-    frames.set(key, frame);
-    if (frames.size > 6) frames.delete(frames.keys().next().value!);
+  // A frame is built from one read of one file, with the hours of one exchange, at one
+  // timeframe. The key holds the hash of what was imported and the content of the exchange, not
+  // its id alone: a file imported again, or an exchange saved with other hours, never meets a
+  // frame that was built before.
+  const key = JSON.stringify([dataset.id, parsed.hash, calendar.spec, request.timeframe, range.from ?? null, range.to ?? null]);
+  const frame = frames.get(key) ?? buildFrame(source, {timeframe: request.timeframe});
+  frames.delete(key);
+  frames.set(key, frame);
+  let held = 0;
+  for (const kept of frames.values()) held += kept.close.length;
+  for (const [oldest, kept] of frames) {
+    if (frames.size === 1 || (frames.size <= FRAMES_KEPT && held <= store.readLimit)) break;
+    frames.delete(oldest);
+    held -= kept.close.length;
   }
-  const ctx: ExprContext = {frame: await frame, source, instruments: new Map()};
+  const ctx: ExprContext = {frame, source, instruments: new Map()};
 
   const symbols = otherSymbols(store, [dataset.symbol]);
   const items: SeriesItem[] = [];

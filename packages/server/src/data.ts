@@ -71,6 +71,8 @@ export interface ReadInfo {
 /** The bars of one read, the import report of their file, and what the read covers. Shared between requests: never changed. */
 export interface FileRead extends ParsedFile {
   read: ReadInfo;
+  /** The SHA-256 of the source file these bars were imported from: another import of other bytes has another. */
+  hash: string;
 }
 
 /** What a study read from one of its files. */
@@ -305,7 +307,13 @@ export class DataStore {
         const last = bars.t.at(-1) ?? null;
         slot.bars = bars.t.length;
         this.#forget();
-        return {symbol: manifest.symbol || id, bars, report: {...manifest.report, bars: bars.t.length, first, last}, read: {first, last, bars: bars.t.length, inRange, cut: inRange > bars.t.length, limit}};
+        return {
+          symbol: manifest.symbol || id,
+          bars,
+          report: {...manifest.report, bars: bars.t.length, first, last},
+          read: {first, last, bars: bars.t.length, inRange, cut: inRange > bars.t.length, limit},
+          hash: manifest.source.sha256,
+        };
       },
       error => {
         if (this.#reads.get(key) === slot) this.#reads.delete(key);

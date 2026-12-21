@@ -142,7 +142,7 @@ export function App() {
         {error && <p className="error">Could not reach the Latticine server: {error}</p>}
         {current ? (
           current.kind === 'chart' ? (
-            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} importing={importing(current.dataset)} onListAgain={listAgain} onChange={update} />
+            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} generation={generation} importing={importing(current.dataset)} onListAgain={listAgain} onChange={update} />
           ) : current.kind === 'season' ? (
             <SeasonWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
           ) : (
