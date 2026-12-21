@@ -12,13 +12,10 @@ updates:
       timezone: Australia/Perth
     open-pull-requests-limit: 3
     ignore:
-      # Toolchain and framework majors are taken on purpose, as their own piece of work.
-      # Minors and patches still flow.
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-      - dependency-name: react
-        update-types: ["version-update:semver-major"]
-      - dependency-name: react-dom
+      # Major versions are taken on purpose, as their own piece of work, not by a bot: the
+      # toolchain (TypeScript, the build and test tools, the Node types, which follow the
+      # lowest Node version package.json allows) and React. Minors and patches still flow.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
       react:
@@ -36,3 +33,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
