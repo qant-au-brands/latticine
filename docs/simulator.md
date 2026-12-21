@@ -210,6 +210,45 @@ Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 
 | `dayEnd` | Long at 16:00, stop 98 | Out at the 16:00 bar's close, 98.5, timed 17:00 |
 | Default, on the FX calendar | The same bars | No pause: the long decided at 16:00 fills at the 17:00 open, 98.5, and the stop at 98 fills on the 17:00 bar |
 
+### Limit Entries (FX, Monday 2 March 2026)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 11:00 100, 100.25, 99.25, 99.75; slippage 0.25 | Long limit at 99.5 | In at 99.5 on the touch, with no slippage. With a low of 99.75 it does not fill |
+| 11:00 100, 100.75, 99.75, 100.25; slippage 0.25 | Short limit at 100.5 | In at 100.5 on the touch. With a high of 100.25 it does not fill |
+| 11:00 opens at 99; slippage 0.25 | Long limit at 99.5 | In at the open, 99, better than its level, with no slippage. A short limit at 100.5 with the open at 101 fills at 101 |
+| 11:00 100, 100.25, 99.25, 99.75; spread 0.5 | Long limit at 99.5 | Not filled: the ask's low is 99.75. With a low of 99 it fills at 99.5. A short limit at 100.5 fills when the bid's high is 100.5 |
+| 11:00 100, 100.25, 98.25, 99 | Long limit at 99.5, stop 98.5 | In at 99.5 and out at the stop, 98.5, in the same bar, decided by the path: the stop is reached after the entry whichever way the bar ran |
+
+### Instructions (FX, Monday 2 March 2026)
+
+Bars 11:00 100, 100.5, 99.75, 100.25; 12:00 100.5, 101.25, 100.25, 101; 13:00 101, 101.5, 100.75,
+101.25.
+
+| Profile | Instructions | Expected |
+|---|---|---|
+| Slippage 0.25 | Long at market at the 10:00 close, `exit` at the 11:00 close | In at 100.25 at 11:00; out at the 12:00 open less slippage, 100.25, as a market fill. Slippage paid 0.5 |
+| Default | `exit` at the 10:00 close while flat, long at market at the 11:00 close | The exit does nothing; in at the 12:00 open and still open when the data ends |
+| Default | Long stop at 101, good for five bars, at the 10:00 close | In at 101 at 12:00. With `cancel` at the 11:00 close, no trade |
+| Default | Long at market at the 10:00 close, `cancel` at the 11:00 close | The position is left alone and is open when the data ends |
+
+### A Commission (FX, Monday 2 March 2026)
+
+| Bars | Orders | Expected |
+|---|---|---|
+| 11:00 100, 102.5, 99.75, 102.25; commission 0.125 | Long 2 at market, target 102 | Gross 4, commission 0.5 (two fills of two units), net 3.5 |
+
+### Flat at Every Stop (an Exchange That Pauses From 12:00 to 13:00)
+
+None of the shipped exchanges pauses in the middle of its day, so the test builds one. Bars at
+09:00, 10:00 and 11:00, then 13:00, 14:00 and 15:00.
+
+| Profile | Orders | Expected |
+|---|---|---|
+| `everyStop` | Long at market at the 09:00 close, and again at the 13:00 close | Out at the 11:00 bar's close, 100.75, timed 12:00, forced. The second entry is a new trade, in at 14:00 |
+| `dayEnd` | The same | One trade, held through the pause; the second entry is ignored |
+| `everyStop` | Long stop at 101.25, good for five bars, at the 10:00 close | Cancelled at the pause: no trade. With `dayEnd` it fills at 13:00 |
+
 ## Checks
 
 - **The cases above**, each a test.
