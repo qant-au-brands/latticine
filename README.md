@@ -68,6 +68,10 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   [docs/intrabar-path.md](docs/intrabar-path.md).
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the exchange is shut.
+  A row is dropped and counted, with its line number, when its date or time does not exist
+  (30 February, minute 61), when a price is empty, not a plain number or not above zero, or
+  when its date is written day first or month first: only year-first dates are read
+  (`20261221` or `2026-12-21`), because the other two cannot be told apart.
 
 ## Research Columns
 

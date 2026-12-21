@@ -151,6 +151,7 @@ async function build(file: string, specs: CalendarSpec[], outDir: string): Promi
     bars: 0,
     placeholders: 0,
     malformed: 0,
+    notYearFirst: 0,
     duplicates: 0,
     outOfOrder: 0,
     inconsistentOhlc: 0,

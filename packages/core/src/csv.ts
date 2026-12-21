@@ -1,4 +1,5 @@
 import {type Bars, emptyBars} from './bars.ts';
+import {validDate} from './holidays.ts';
 
 /**
  * What the importer found in a file. Rows it cannot use are dropped and counted; rows it can
@@ -11,8 +12,16 @@ export interface ImportReport {
   bars: number;
   /** Dropped: every price is zero (a filler row, not a bar). */
   placeholders: number;
-  /** Dropped: wrong field count or a value that is not a number or a date. */
+  /**
+   * Dropped: the wrong number of fields, a date or time that does not exist, a value that is not
+   * a plain number, or a price that is not above zero.
+   */
   malformed: number;
+  /**
+   * Of the malformed rows, those whose date is written day first or month first (21/12/2026).
+   * Only year-first dates are read, because the other two cannot be told apart.
+   */
+  notYearFirst: number;
   /** Dropped: another bar for a time already seen (the first is kept). */
   duplicates: number;
   /** Rows found earlier than the row before them (the bars are sorted after reading). */
@@ -61,14 +70,55 @@ function findColumns(header: string[]): Record<string, number> {
   return columns;
 }
 
-/** yyyymmdd (or yyyy-mm-dd) and hhmmss (or hh:mm:ss, or fewer digits) to UTC seconds. */
-function parseInstant(date: string, time: string): number {
-  const d = date.replace(/[-/.]/g, '');
-  if (!/^\d{8}$/.test(d)) return NaN;
-  const t = time.replace(/:/g, '').padStart(6, '0');
-  if (!/^\d{6}$/.test(t)) return NaN;
-  const ms = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4), +t.slice(4, 6));
-  return ms / 1000;
+/** A plain decimal: digits with an optional fraction and exponent. Not empty, not hexadecimal, not a word. */
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const YEAR_FIRST = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/;
+const YEAR_LAST = /^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}$/;
+const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+/** A field as a number, or NaN when it is not a plain decimal (`Number` alone takes an empty field as 0 and reads hexadecimal). */
+function decimal(field: string | undefined): number {
+  if (field === undefined) return NaN;
+  const text = field.charCodeAt(0) <= 32 || field.charCodeAt(field.length - 1) <= 32 ? field.trim() : field;
+  return DECIMAL.test(text) ? Number(text) : NaN;
+}
+
+/** Midnight UTC, in seconds, of a date written yyyymmdd or year first with -, / or . between the parts. NaN unless the day exists. */
+function parseDay(date: string): number {
+  let year: number;
+  let month: number;
+  let day: number;
+  const separated = YEAR_FIRST.exec(date);
+  if (separated) {
+    year = +separated[1]!;
+    month = +separated[2]!;
+    day = +separated[3]!;
+  } else if (/^\d{8}$/.test(date)) {
+    year = +date.slice(0, 4);
+    month = +date.slice(4, 6);
+    day = +date.slice(6, 8);
+  } else return NaN;
+  return year >= 1000 && validDate(year, month, day) ? Date.UTC(year, month - 1, day) / 1000 : NaN;
+}
+
+/** Seconds after midnight of a time written hhmmss (leading zeros may be left off), hh:mm or hh:mm:ss. NaN unless it is on the clock. */
+function parseTime(time: string): number {
+  let hour: number;
+  let minute: number;
+  let second: number;
+  if (/^\d{1,6}$/.test(time)) {
+    const digits = +time;
+    hour = Math.trunc(digits / 10_000);
+    minute = Math.trunc(digits / 100) % 100;
+    second = digits % 100;
+  } else {
+    const clock = CLOCK.exec(time);
+    if (!clock) return NaN;
+    hour = +clock[1]!;
+    minute = +clock[2]!;
+    second = +(clock[3] ?? 0);
+  }
+  return hour > 23 || minute > 59 || second > 59 ? NaN : hour * 3600 + minute * 60 + second;
 }
 
 /**
@@ -87,6 +137,7 @@ export function parseBarsCsv(text: string): ParsedFile {
     bars: 0,
     placeholders: 0,
     malformed: 0,
+    notYearFirst: 0,
     duplicates: 0,
     outOfOrder: 0,
     inconsistentOhlc: 0,
@@ -97,24 +148,38 @@ export function parseBarsCsv(text: string): ParsedFile {
   };
   let symbol = '';
   let previous = -Infinity;
+  // Rows of one day follow each other, so the last date read is kept and not parsed again.
+  let dateRead = '';
+  let dayRead = NaN;
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i]!.replace(/\r$/, '');
     if (line === '') continue;
     report.rows++;
     const f = line.split(',');
-    const t = f.length === width ? parseInstant(f[col.date!]!, col.time! >= 0 ? f[col.time!]! : '0') : NaN;
-    const o = Number(f[col.open!]);
-    const h = Number(f[col.high!]);
-    const l = Number(f[col.low!]);
-    const c = Number(f[col.close!]);
-    const v = col.volume! >= 0 ? Number(f[col.volume!]) : 0;
-    if (![t, o, h, l, c, v].every(Number.isFinite)) {
+    const date = f.length === width ? f[col.date!]!.trim() : '';
+    let t = NaN;
+    if (f.length === width) {
+      if (date !== dateRead) {
+        dateRead = date;
+        dayRead = parseDay(date);
+      }
+      t = dayRead + (col.time! >= 0 ? parseTime(f[col.time!]!.trim()) : 0);
+    }
+    const o = decimal(f[col.open!]);
+    const h = decimal(f[col.high!]);
+    const l = decimal(f[col.low!]);
+    const c = decimal(f[col.close!]);
+    const volume = col.volume! >= 0 ? (f[col.volume!] ?? '').trim() : '';
+    const v = volume === '' ? 0 : decimal(volume);
+    const placeholder = o === 0 && h === 0 && l === 0 && c === 0;
+    if (![t, o, h, l, c, v].every(Number.isFinite) || (!placeholder && Math.min(o, h, l, c) <= 0)) {
       report.malformed++;
+      if (YEAR_LAST.test(date)) report.notYearFirst++;
       if (report.malformedLines.length < 10) report.malformedLines.push(i + 1);
       continue;
     }
-    if (o === 0 && h === 0 && l === 0 && c === 0) {
+    if (placeholder) {
       report.placeholders++;
       continue;
     }

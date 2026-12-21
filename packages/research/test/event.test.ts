@@ -1,5 +1,6 @@
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {type Bars, Calendar} from '@latticine/core';
+import {type Bars, Calendar, parseBarsCsv} from '@latticine/core';
 import {
   barShapes,
   binomialCdf,
@@ -290,6 +291,20 @@ describe('noise is significant only at about the expected rate', () => {
 describe('the event study on the sample data', () => {
   const aud = sample('AUDUSD-H1-2025-11-to-2026-10');
   const xau = sample('XAUUSD-H1-2025-11-to-2026-10');
+
+  it('still gives numbers when one close in the file is blank, because the importer drops that row', () => {
+    const lines = readFileSync(new URL('../../../fixtures/bars/AUDUSD-H1-2025-11-to-2026-10.csv', import.meta.url), 'utf8').split('\n');
+    const fields = lines[3000]!.split(',');
+    fields[6] = '';
+    lines[3000] = fields.join(',');
+    const parsed = parseBarsCsv(lines.join('\n'));
+    expect(parsed.report).toMatchObject({malformed: 1, malformedLines: [3001], bars: aud.bars.t.length - 1});
+    const result = eventStudy([{...aud, bars: parsed.bars}], {condition: 'RSI(14) < 30', timeframe: 'H1', simulations: 99});
+    expect(result.rows).toHaveLength(3);
+    for (const row of result.rows) {
+      for (const value of [row.events.mean, row.all.mean, row.difference, row.p]) expect(Number.isFinite(value)).toBe(true);
+    }
+  });
 
   it('reports each instrument, then the pooled rows, from rebuilt series for RSI(14) < 30', () => {
     const result = eventStudy([aud, xau], {condition: 'RSI(14) < 30', timeframe: 'H1', simulations: 99});

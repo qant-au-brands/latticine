@@ -61,7 +61,8 @@ export function easterSunday(year: number): number {
 const MMDD = /^(\d\d)-(\d\d)$/;
 const YYYYMMDD = /^(\d{4})-(\d\d)-(\d\d)$/;
 
-function validDate(year: number, month: number, day: number): boolean {
+/** Whether a year, month (1 to 12) and day name a day that exists. */
+export function validDate(year: number, month: number, day: number): boolean {
   const d = new Date(Date.UTC(year, month - 1, day));
   return d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }

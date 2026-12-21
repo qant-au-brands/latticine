@@ -56,6 +56,13 @@ describe('generated bars', () => {
     expect(lines.filter((_, i) => !planted.some(p => p.line === i + 1))).toEqual(plain);
   });
 
+  it('plant exactly the rows the importer refuses', () => {
+    const {text, planted} = generateCsv({bars: 5000, timeframe: 'H1', faults: true});
+    const {report} = parseBarsCsv(text);
+    expect(report).toMatchObject({rows: 5009, bars: 5000, malformed: 9, notYearFirst: 2, placeholders: 0, inconsistentOhlc: 0});
+    expect(report.malformedLines).toEqual(planted.map(p => p.line));
+  });
+
   it('refuse options that make no file', () => {
     expect(() => generateCsv({bars: -1})).toThrow('bars');
     expect(() => generateCsv({bars: 1, start: '2020-13-45'})).toThrow('start');

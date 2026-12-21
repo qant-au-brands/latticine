@@ -50,6 +50,9 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 ```
 
 - Date `YYYYMMDD` and time `HHMMSS`, in **UTC**, labelling the minute the bar **opens**.
+  The importer also reads a date written year first with `-`, `/` or `.` between its parts, and
+  a time as `HH:MM` or `HH:MM:SS`. A date written day first or month first is refused, not
+  guessed at, and so is a day or a time that does not exist.
 - Prices carry trailing zeros trimmed (`0.7039` is `0.70390`): five decimals for AUDUSD, three
   for XAUUSD.
 - Volume is the source's own measure, not exchange volume: a large notional figure for AUDUSD,

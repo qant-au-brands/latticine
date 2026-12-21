@@ -160,6 +160,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         count(report.bars, 'source bar'),
         report.placeholders && `${count(report.placeholders, 'placeholder row')} dropped`,
         report.malformed && `${count(report.malformed, 'malformed row')} dropped (line ${report.malformedLines.join(', ')})`,
+        report.notYearFirst && `${report.notYearFirst.toLocaleString()} of them with the date not written year first (2026-12-21 or 20261221 is read)`,
         report.duplicates && `${count(report.duplicates, 'duplicate')} dropped`,
         report.outOfOrder && `${count(report.outOfOrder, 'row')} out of order`,
         report.inconsistentOhlc && `${count(report.inconsistentOhlc, 'bar')} with high/low outside open/close`,
