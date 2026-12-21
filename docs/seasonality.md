@@ -9,20 +9,20 @@ It reports what the data shows. It is not advice to trade.
 
 ## The Grid
 
-- **Bars.** The file is resampled to M15, M30, H1 or H4 bars on the chosen calendar, so the
+- **Bars.** The file is resampled to M15, M30, H1 or H4 bars on the chosen exchange, so the
   buckets sit on local clock times whatever the season. A trading-day range (from and to) can
   limit the sample.
-- **Rows** are local times of day in the calendar's time zone, following daylight saving. They
-  start at the calendar's day start, so on a New York 17:00 calendar they read 17:00, 18:00 and
-  on to 16:00, and a trading day reads top to bottom. A row in which the calendar is shut
+- **Rows** are local times of day in the exchange's time zone, following daylight saving. They
+  start at the exchange's day start, so on a New York 17:00 day they read 17:00, 18:00 and
+  on to 16:00, and a trading day reads top to bottom. A row in which the exchange is shut
   throughout, such as gold's 17:00 to 18:00 New York pause, is marked as a pause.
 - **Columns** are the weekday of the trading day, which is the weekday of the date the trading
-  day ends on (as `session.weekday` gives it). On a 17:00 calendar, Sunday 18:00 is the first
+  day ends on (as `session.weekday` gives it). On a 17:00 day, Sunday 18:00 is the first
   bar of Monday's trading day, so it is in Monday's column.
 - **Margins.** Beside the cells, each row has a margin (that time of day on every weekday: the
   session profile) and each column has one (that weekday at every time).
 
-On a UTC calendar the same gold file shows why local time matters. The New York pause is
+With UTC as the exchange the same gold file shows why local time matters. The New York pause is
 22:00 UTC in winter and 21:00 UTC in summer, so a UTC grid has two half-empty rows where the
 local grid has one empty row.
 

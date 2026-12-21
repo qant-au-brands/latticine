@@ -77,7 +77,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
           ))}
         </div>
         <Select
-          label="Calendar"
+          label="Exchange"
           value={doc.calendar}
           onChange={calendar => set({calendar})}
           options={calendars.map(c => ({value: c.id, label: c.name, hint: file?.defaultCalendar === c.id ? 'default for this file' : undefined, title: c.description}))}
@@ -120,7 +120,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
               Press Run to lay the bars out by local time of day and weekday, with each cell&rsquo;s mean return, range and volume. In a big grid some cells look unusual by chance, so
               every figure is judged by simulation and corrected for the number of figures in the grid.
             </p>
-            <p>Pick UTC as the calendar to see what the same bars look like without daylight saving.</p>
+            <p>Pick UTC as the exchange to see what the same bars look like without daylight saving.</p>
           </div>
         ) : (
           <>

@@ -109,16 +109,16 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
             </div>
 
             <div className="field">
-              <span>Calendar</span>
+              <span>Exchange</span>
               <Select
-                label="Calendar"
+                label="Exchange"
                 value={calendar}
                 onChange={setCalendar}
                 options={calendars.map(c => ({value: c.id, label: c.name, hint: info(dataset)?.defaultCalendar === c.id ? 'default for this file' : undefined, title: c.description}))}
               />
             </div>
             {chosenCalendar?.description && <p className="hint">{chosenCalendar.description}</p>}
-            {kind === 'season' && <p className="hint">The grid is drawn in this calendar&rsquo;s local time, by the weekday of its trading days.</p>}
+            {kind === 'season' && <p className="hint">The grid is drawn in this exchange&rsquo;s local time, by the weekday of its trading days.</p>}
           </>
         ) : (
           <fieldset className="file-list">
@@ -129,7 +129,7 @@ export function NewChartDialog({datasets, calendars, onOpen, onCancel}: Props) {
                 {d.symbol} <span className="muted">({d.file}, {d.baseTimeframe})</span>
               </label>
             ))}
-            <p className="hint">Each instrument is studied on its own file&rsquo;s default calendar, then pooled.</p>
+            <p className="hint">Each instrument is studied on its own file&rsquo;s default exchange, then pooled.</p>
           </fieldset>
         )}
 

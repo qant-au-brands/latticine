@@ -46,7 +46,7 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   Benjamini-Hochberg corrections, the distributions, and the events marked on the chart. A
   condition on the instrument's own prices, such as three up bars, is tested against series
   rebuilt from the instrument's own autocorrelation. See [docs/event-study.md](docs/event-study.md).
-- A seasonality grid: local time of day against weekday, in the calendar's own time zone so a
+- A seasonality grid: local time of day against weekday, in the exchange's own time zone so a
   clock change does not move the rows, with each cell's mean return, range and volume as a
   heatmap, plus a margin for every time and every weekday. Open one from **New**. In a big grid
   some cells look unusual by chance, so every figure is judged by simulation and corrected for
@@ -65,7 +65,7 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   shortest there is, with a stated rule only below that, and why. See
   [docs/intrabar-path.md](docs/intrabar-path.md).
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
-  bars that fall where the calendar says the market is shut.
+  bars that fall where the exchange is shut.
 
 ## Research Columns
 

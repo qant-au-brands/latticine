@@ -164,7 +164,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         report.outOfOrder && `${count(report.outOfOrder, 'row')} out of order`,
         report.inconsistentOhlc && `${count(report.inconsistentOhlc, 'bar')} with high/low outside open/close`,
         report.negativeVolume && `${count(report.negativeVolume, 'negative volume')}`,
-        report.outsideSession && `${count(report.outsideSession, 'bar')} outside the calendar's session`,
+        report.outsideSession && `${count(report.outsideSession, 'bar')} outside the exchange's session`,
       ].filter(Boolean)
     : [];
 
@@ -203,7 +203,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         )}
 
         <Select
-          label="Calendar"
+          label="Exchange"
           title={calendar?.description}
           value={doc.calendar}
           onChange={calendar => set({calendar})}
