@@ -63,6 +63,25 @@ Two ship with the app: AUDUSD (tick 0.00001, 100,000 a contract, 1 USD a tick) a
 A data file's exchange, unless you pick another, is its instrument's exchange; failing that,
 the first exchange whose `symbols` patterns match its symbol; failing that, `utc`.
 
+## Settings
+
+**Settings**, beside **New** at the top right, opens a dialog with three sections:
+
+- **General:** the theme (System, Light or Dark), and the data folders and settings folder in
+  full.
+- **Exchanges:** a list, each marked Shipped, Changed (your copy of a shipped one) or Yours,
+  beside an editor for every field above. Holidays are entered as a date every year, one date,
+  days from Easter, or a weekday of a month, each named and moved off a weekend if wanted.
+  **Next 7 Days** shows the open hours over the coming week in exchange time and UTC, and the
+  holidays this year and next.
+- **Instruments:** every field above, with the data files that carry each symbol.
+
+**New** and **Duplicate** start an entry; **Save** checks it first and shows any fault beside
+its field; **Reset to Shipped** (on a changed one) and **Delete** (on one of yours) remove your
+copy. Closing or switching with unsaved changes asks first. Saving reloads the data files and
+exchanges, since a file's default exchange can change. Times are typed on a 24-hour clock
+whatever the browser's own clock style.
+
 ## Your Own Copies
 
 Saving an exchange or an instrument writes your copy to `~/.latticine/exchanges/` or

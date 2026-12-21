@@ -225,5 +225,6 @@ Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 
   range away, first alone and then with the M1 bars of the same period. Alone, 36 bars are
   ambiguous and the rule decides all 36. With the M1 bars, 31 are settled by them and 5 are
   mixed: in each, one minute bar reaches both the stop and the target, and the rule decides that
-  minute (four of them at or just after the Sunday open). Up to the first ambiguous trade the two runs match trade for
-  trade, and a second run gives an identical result. Each run takes a few milliseconds.
+  minute (four of them at or just after the Sunday open). Up to the first ambiguous trade the
+  two runs match trade for trade, and a second run gives an identical result. Each run takes a
+  few milliseconds.

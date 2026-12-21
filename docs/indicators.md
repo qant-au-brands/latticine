@@ -54,13 +54,14 @@ check, and the chart draws them there.
 
 Each indicator is one file, `packages/ta/indicators/<id>.json`, checked against
 [`schemas/indicator.schema.json`](../schemas/indicator.schema.json) and by the tests. Adding a
-file adds the indicator everywhere; no code changes.
+file adds the indicator everywhere; no code changes. The server reads the files when it starts,
+so restart it to see a new or changed one.
 
 ```json
 {
   "$schema": "../../../schemas/indicator.schema.json",
   "id": "abands",
-  "name": "Acceleration bands",
+  "name": "Acceleration Bands",
   "group": "volatility",
   "class": "AccelerationBands",
   "pane": "price",
@@ -79,6 +80,10 @@ file adds the indicator everywhere; no code changes.
 ```
 
 - `id`: lower case words joined by `-`. Expressions write it in any case with `_` for `-`.
+- `name`, and each parameter's and output's `label`: in Title Case, as the picker and the
+  settings box show them. Small words (a, an, and, as, at, by, for, in, of, on, or, the, to,
+  vs) stay lower case unless they come first, last or after a colon; acronyms keep their
+  capitals. A test fails on any that is not.
 - `group`: trend, momentum, volatility, volume, price-action, statistics or session. The picker
   groups by it.
 - `class`: a class exported by the library or by `packages/ta/src/own/`.

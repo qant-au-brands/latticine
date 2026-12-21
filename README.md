@@ -18,10 +18,12 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   exchange's time zone, the time its trading day starts, trading weekdays, daily pauses,
   holidays (dates, or rules such as Easter offsets) and early closes; an instrument's
   exchange, tick size and tick value. A file gets its instrument's exchange unless you pick
-  another. Your own copies are kept apart from the shipped ones (see `docs/markets.md`).
+  another. **Settings**, beside **New**, edits them (with the open hours of the next seven
+  days) and sets the theme: System, Light or Dark. Your own copies are kept apart from the
+  shipped ones. See [docs/markets.md](docs/markets.md).
 - Bars are rebuilt from shorter bars (down to one second) into anything from S5 to D1,
-  counted from the start of each trading day in the exchange's own time zone, so an H4 bar or a daily bar means the same
-  thing in summer and winter.
+  counted from the start of each trading day in the exchange's own time zone, so an H4 bar or
+  a daily bar means the same thing in summer and winter.
 - Candles, with technical indicators drawn over the price or in panes beneath it. Scroll
   to zoom, drag to pan, double-click to return to the latest bars.
 - 159 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
@@ -53,8 +55,8 @@ the seasonality grid) and the trade simulator that later analyses will run rules
 - A trade simulator, one position at a time (in the research engine; it has no tab yet). Fills
   follow a path through each bar rather than a fixed open, high, low, close: each bar is walked
   high first and low first, and where the two give different fills the bar is settled from
-  finer bars when given, or else by a declared rule (against the account by default), and
-  counted. Each trade keeps the path it took. Costs, forced exits at session edges and the rule
+  shorter bars of the same instrument when given, or else by a declared rule (against the
+  account by default), and counted. Each trade keeps the path it took. Costs, forced exits at session edges and the rule
   come from a profile written as data (`profiles/`); the plain default has no costs. See
   [docs/simulator.md](docs/simulator.md), which sets out every hand-built case.
 - The path inside a bar: click a bar on a chart to see the order its high and low came in,
@@ -151,12 +153,12 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 | `packages/core` | Bars, time zones, exchange hours and holiday rules, instruments, the CSV importer and resampling |
 | `packages/ta` | The indicator registry built from the descriptor files in `indicators/`, and our own indicators (`src/own/`) |
 | `packages/research` | The research engine: frames of named columns, the look-ahead check, the statistics, the expression language (`src/expr/`), the event study (`src/event/`), the seasonality grid (`src/season/`), the trade simulator (`src/sim/`), and the signal types (rules not yet evaluated) |
-| `packages/server` | The local HTTP server: data files, exchanges, instruments, settings, bars, the indicator list, expression series, event studies and seasonality grids |
+| `packages/server` | The local HTTP server: data files, exchanges, instruments, settings, bars, the indicator list, expression series, event studies, seasonality grids, and bar paths and their coverage |
 | `packages/ui` | The React interface, charts drawn with uPlot |
 | `exchanges` | Exchange hours as JSON |
 | `instruments` | Instruments as JSON: exchange, tick size and value, contract size |
 | `profiles` | Execution profiles for the simulator as JSON: price basis, the rule for ambiguous bars, forced exits and costs |
-| `docs` | The expression language, the indicators and the planned signals, the event study, the seasonality grid, the simulator, and exchanges and instruments |
+| `docs` | The expression language, the indicators and the planned signals, the event study, the seasonality grid, the simulator, the path inside a bar, and exchanges, instruments and Settings |
 | `schemas` | JSON Schema for the indicator descriptor files, the execution profiles, the exchanges and the instruments |
 | `fixtures/bars` | Sample bars, used by the tests: one raw month of one-minute bars, and daily, hourly and three months of 30 to 1 minute bars built from the full histories (see its README) |
 | `scripts` | The vendoring scripts, and `build-sample-bars.ts`, which builds the derived sample bars |
