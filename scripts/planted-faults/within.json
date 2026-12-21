@@ -1,0 +1,26 @@
+{
+  "about": "Which levels have bars inside a bar.",
+  "tests": [
+    "packages/research/test/path.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "bar path keeps levels with no bars inside the bar",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "  const levels = levelsWithin(finerLevels(allLevels, bar.timeframe), bar.t, bar.close);",
+      "new": "  const levels = finerLevels(allLevels, bar.timeframe);"
+    },
+    {
+      "name": "classes keep levels with no bars inside the bar",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "    levels = levelsWithin(finer, bars.t[i]!, closes[i]!);",
+      "new": "    levels = finer;"
+    },
+    {
+      "name": "levelsWithin counts a bar at the close as inside",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "  return levels.filter(l => lowerBound(l.bars.t, open) < lowerBound(l.bars.t, close));",
+      "new": "  return levels.filter(l => lowerBound(l.bars.t, open) < lowerBound(l.bars.t, close + 1));"
+    }
+  ]
+}

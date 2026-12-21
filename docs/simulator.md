@@ -213,11 +213,15 @@ Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 
 ## Checks
 
 - **The cases above**, each a test.
-- **Six planted faults**, each of which failed at least one case when the simulator was built: always walking high first with no
+- **Planted faults.** `npm run faults -- simulator` makes each wrong change listed in
+  `scripts/planted-faults/simulator.json` in turn, runs these tests against it, requires at
+  least one to fail and names it, then puts the file back: always walking high first with no
   ambiguity check; filling a gap at the level instead of the open; letting closed bars fill;
-  dropping the spread from buy-side triggers; ignoring finer bars; and a forced exit at the next
-  open instead of the bar's close. They are not kept in this repository, so this records a
-  check that was run, not one a reader can repeat.
+  dropping the spread from a buy-side trigger, for an entry and for a short's exits; ignoring
+  shorter bars; a forced exit at the next open instead of the bar's close; no commission;
+  `everyStop` read as the day end; a cancel ignored; an exit ignored; a limit entry reached
+  from the side a stop entry is; and slippage on a limit entry. CI runs them on every push, so
+  a set that no longer matches the code fails the build.
 - **The profile.** The default loads. A test ties the check's required fields and allowed
   values to the schema's. Each broken field gives a fault naming its path. The first matching
   cost row wins.

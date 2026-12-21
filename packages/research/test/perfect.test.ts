@@ -43,7 +43,17 @@ describe('the perfect equity curve in expressions', () => {
   it('feeds the correlation functions like any other series', () => {
     const r = show(evaluate('correl(close, PERFECT_EQUITY(), 4)', ctx).outputs[0]!.values);
     expect(r.slice(0, 3)).toEqual([null, null, null]);
-    expect(r.slice(3).every(v => v !== null && v >= -1 && v <= 1)).toBe(true);
+    // Worked out here from the two series, four values at a time.
+    const close = [3, 8, 1, 9, 4, 4, 7, 2];
+    const equity = [0, 5, 12, 20, 25, 25, 28, 33];
+    const pearson = (a: number[], b: number[]) => {
+      const mean = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length;
+      const [ma, mb] = [mean(a), mean(b)];
+      const sum = (f: (k: number) => number) => a.reduce((s, _, k) => s + f(k), 0);
+      return sum(k => (a[k]! - ma) * (b[k]! - mb)) / Math.sqrt(sum(k => (a[k]! - ma) ** 2) * sum(k => (b[k]! - mb) ** 2));
+    };
+    for (let i = 3; i < close.length; i++) expect(r[i]).toBeCloseTo(pearson(close.slice(i - 3, i + 1), equity.slice(i - 3, i + 1)), 12);
+    expect(r[3]).toBeCloseTo(0.37475, 5);
   });
 });
 

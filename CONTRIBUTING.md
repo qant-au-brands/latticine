@@ -34,11 +34,16 @@ npm run dev        # http://127.0.0.1:4810/, the interface reloading as you edit
 ```bash
 npm run typecheck
 npm test
+npm run faults
 npm run build
 npm audit
 ```
 
-CI runs the same four on every push to `main` and on every pull request.
+CI runs the same five on every push to `main` and on every pull request.
+
+`npm run faults` makes each wrong change listed in `scripts/planted-faults/` in turn and
+requires a test to fail for it. A fault names a piece of the code by its text, so a change that
+moves that text needs the set changed with it; the run says which fault no longer applies.
 
 ## What a Change Needs
 

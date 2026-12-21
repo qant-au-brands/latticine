@@ -34,4 +34,8 @@ jobs:
 
       - run: npm test
 
+      - name: Planted faults
+        # Each known wrong change is made in turn and a test must fail for it.
+        run: npm run faults
+
       - run: npm run build

@@ -134,6 +134,7 @@ npm run dev        # the same server with the interface reloading as you edit
 npm run import     # imports new or changed bar files into the store ahead of time
 npm test
 npm run typecheck
+npm run faults     # plants each known fault in turn and checks that a test catches it
 ```
 
 It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other folders

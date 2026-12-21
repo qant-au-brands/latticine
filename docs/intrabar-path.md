@@ -141,8 +141,14 @@ else changed.
 
 On the sample data, gold's 1,493 H1 bars from 3 August to 30 October 2026 read through its M5
 and M1 files are all `data`, in about 5 ms, since all three files come from the same minutes;
-AUDUSD's 18,430 M5 bars read through its M1 file are all `data` too. Six faults planted on 17 December 2026 (levels
+AUDUSD's 18,430 M5 bars read through its M1 file are all `data` too.
+
+**Planted faults.** `npm run faults -- path within server-path` makes each wrong change in those
+three sets in `scripts/planted-faults/` in turn, runs the tests above against it, requires at
+least one to fail and names it, then puts the file back. In the reading of a bar: levels
 ignored, no going down a level, the tolerance ignored, the nearest rule reversed, the view not
-going below the first level, and a level counted as covering when it misses the low) each failed
-at least one test. They are not kept in this repository, so this records a check that was run,
-not one a reader can repeat.
+going below the first level, a level counted as covering when it misses the low, and levels
+kept that have no bars inside the bar. In building the levels from files: the other file's bar
+kept on a tie, the chart's own file not put first, a large file read past the bar's close,
+files of the chart's own timeframe taken, another symbol's files taken, and the instrument's
+tick ignored. CI runs them on every push.

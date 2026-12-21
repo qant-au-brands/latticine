@@ -1,0 +1,44 @@
+{
+  "about": "Building the levels of a chart from the data files.",
+  "tests": [
+    "packages/server/test/path.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "merge keeps the other file's bar on a tie",
+      "file": "packages/server/src/path.ts",
+      "old": "      if (j < b.t.length && a.t[i] === b.t[j]) j++;\n      take(a, i++);",
+      "new": "      if (j < b.t.length && a.t[i] === b.t[j]) i++;\n      else take(a, i++);"
+    },
+    {
+      "name": "own file not put first",
+      "file": "packages/server/src/path.ts",
+      "old": ".sort((a, b) => (a.id === dataset.id ? -1 : b.id === dataset.id ? 1 : a.id.localeCompare(b.id)));",
+      "new": ".sort((a, b) => a.id.localeCompare(b.id));"
+    },
+    {
+      "name": "large file read past the bar's close",
+      "file": "packages/server/src/path.ts",
+      "old": "      const range: Range = file.large ? {from, to: to - 1} : {};\n      const got = await store.bars(file.id, range);\n      bars = slice(got.bars, from, to);",
+      "new": "      const range: Range = file.large ? {from, to: to + 60} : {};\n      const got = await store.bars(file.id, range);\n      bars = got.bars;"
+    },
+    {
+      "name": "levels of the chart's own timeframe allowed",
+      "file": "packages/server/src/path.ts",
+      "old": "TIMEFRAME_SECONDS[d.baseTimeframe] < TIMEFRAME_SECONDS[timeframe])",
+      "new": "TIMEFRAME_SECONDS[d.baseTimeframe] <= TIMEFRAME_SECONDS[timeframe])"
+    },
+    {
+      "name": "another symbol's files taken",
+      "file": "packages/server/src/path.ts",
+      "old": ".filter(d => d.symbol.toUpperCase() === dataset.symbol.toUpperCase() && ",
+      "new": ".filter(d => "
+    },
+    {
+      "name": "tolerance from the instrument ignored in coverage",
+      "file": "packages/server/src/path.ts",
+      "old": "toleranceFor(instrumentOf(markets, dataset.symbol)?.tickSize)",
+      "new": "toleranceFor(undefined)"
+    }
+  ]
+}

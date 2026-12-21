@@ -1,0 +1,45 @@
+{
+  "about": "Reading a bar through levels of shorter bars.",
+  "tests": [
+    "packages/research/test/path.test.ts",
+    "packages/research/test/sim.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "levels ignored by the simulator",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "  const levels = profile.finerBars ? finerLevels(options.levels ?? [], timeframe) : [];",
+      "new": "  const levels: PathLevel[] = [];"
+    },
+    {
+      "name": "no recursion: an ambiguous shorter bar goes straight to the rule",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, cover.level + 1, stepBase[cover.level]! + j, fa, fz);",
+      "new": "        part = settle(i, state, fb.t[j]!, fclose, fo, fh, fl, fc, level.timeframe, levels.length, stepBase[cover.level]! + j, fa, fz);"
+    },
+    {
+      "name": "tolerance ignored (always exact)",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "export const toleranceFor = (tickSize: number | undefined) => (tickSize && tickSize > 0 ? tickSize / 2 + 1e-12 : 1e-12);",
+      "new": "export const toleranceFor = (tickSize: number | undefined) => 1e-12;"
+    },
+    {
+      "name": "nearest rule reversed",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "  if (h - o !== o - l) return h - o < o - l;",
+      "new": "  if (h - o !== o - l) return h - o > o - l;"
+    },
+    {
+      "name": "view does not read shorter bars below the first level",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "      if (expand(b.t[j]!, next, b.o[j]!, b.h[j]!, b.l[j]!, b.c[j]!, level.timeframe, cover.level + 1, false)) use.covered++;",
+      "new": "      if (expand(b.t[j]!, next, b.o[j]!, b.h[j]!, b.l[j]!, b.c[j]!, level.timeframe, levels.length, false)) use.covered++;"
+    },
+    {
+      "name": "a level counts as covering when it misses the low",
+      "file": "packages/research/src/sim/levels.ts",
+      "old": "    if (Math.abs(h - high) <= tolerance && Math.abs(l - low) <= tolerance) return {level, lo, hi};",
+      "new": "    if (Math.abs(h - high) <= tolerance) return {level, lo, hi};"
+    }
+  ]
+}

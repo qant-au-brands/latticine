@@ -1,0 +1,86 @@
+{
+  "about": "Fills, costs, sessions and instructions in the trade simulator.",
+  "tests": [
+    "packages/research/test/sim.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "always high first, with no check that the order of the extremes matters",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      if (sameFills(a, b)) {\n        const w = shortestHighFirst(o, h, l, c) ? a : b;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));",
+      "new": "      if (a) {\n        const w = a;\n        ({fills, points} = tag(w, i, bars.t[i]!, 'path', timeframe));"
+    },
+    {
+      "name": "a gap filled at the order's level, not at the open",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "      fill(passed, atData(passed.buy, x, passed.slips, costs), 'gap');",
+      "new": "      fill(passed, atLevel(passed, costs), 'gap');"
+    },
+    {
+      "name": "bars the exchange is shut for fill orders",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "  const open = bars.t.map(t => !shutThroughout(calendar, t * 1000, seconds));",
+      "new": "  const open = bars.t.map(t => t > 0 || seconds > 0);"
+    },
+    {
+      "name": "the spread dropped from the trigger of a short's stop and target",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "    const at = (price: number) => (buy ? price - costs.buy : price + costs.sell);",
+      "new": "    const at = (price: number) => (buy ? price : price + costs.sell);"
+    },
+    {
+      "name": "the spread dropped from the trigger of a buy entry",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "trigger: buy ? entry.price - costs.buy : entry.price + costs.sell,",
+      "new": "trigger: buy ? entry.price : entry.price + costs.sell,"
+    },
+    {
+      "name": "shorter bars ignored",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "  const levels = profile.finerBars ? finerLevels(options.levels ?? [], timeframe) : [];",
+      "new": "  const levels: PathLevel[] = [];"
+    },
+    {
+      "name": "a forced exit made at the next open, not at the bar's close",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      if (state.held) closeAt(i, bars.c[i]!, 'forced');",
+      "new": "      if (state.held) state = {...state, market: {exit: true, forced: true, entry: null}};"
+    },
+    {
+      "name": "the commission not charged",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "    target.commission += costs.commission * f.size;",
+      "new": "    target.commission += 0 * f.size;"
+    },
+    {
+      "name": "everyStop read as the day end",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      let chosen = profile.flat === 'everyStop' ? stops : stops.slice(-1);",
+      "new": "      let chosen = stops.slice(-1);"
+    },
+    {
+      "name": "a cancel instruction ignored",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      state = {...state, entries: [], market: state.market?.exit ? {...state.market, entry: null} : null};\n      return;",
+      "new": "      return;"
+    },
+    {
+      "name": "an exit instruction ignored",
+      "file": "packages/research/src/sim/simulate.ts",
+      "old": "      if (state.held) state = {...state, market: {exit: true, entry: null}};\n      return;",
+      "new": "      return;"
+    },
+    {
+      "name": "a limit entry reached from the side a stop entry is",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "    const up = (entry.type === 'stop') === buy;",
+      "new": "    const up = buy;"
+    },
+    {
+      "name": "slippage taken on a limit entry",
+      "file": "packages/research/src/sim/path.ts",
+      "old": "buy, slips: entry.type === 'stop', kind: 'entry', entry});",
+      "new": "buy, slips: true, kind: 'entry', entry});"
+    }
+  ]
+}

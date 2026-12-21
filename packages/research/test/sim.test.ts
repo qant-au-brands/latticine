@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {type Bars, type Calendar, resample, type SessionBars} from '@latticine/core';
+import {type Bars, Calendar, resample, type SessionBars} from '@latticine/core';
 import {type CostRow, type EntryOrder, type Instruction, parseProfile, type Profile, Rng, simulate, type SimOptions, type SimResult} from '../src/index.ts';
 import {calendar, sample} from './fixtures.ts';
 
@@ -298,6 +298,123 @@ describe('the gold daily break', () => {
   });
 });
 
+describe('a limit entry', () => {
+  const SLIP = profileWith({}, {slippage: 0.25});
+  const limit = (side: 'long' | 'short', price: number, stop?: number, target?: number): Instruction => resting([{side, type: 'limit', price, stop: level(stop), target: level(target)}]);
+
+  it('a buy limit below the open fills at its own price when the bar falls to it, with no slippage', () => {
+    const r = run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.25, 99.25, 99.75]], {0: limit('long', 99.5)}, SLIP);
+    const t = r.trades[0]!;
+    expect(t.entry).toMatchObject({bar: 1, price: 99.5, reason: 'limit', how: 'touch', decidedBy: 'path'});
+    // The only slippage is on the close at the end of the data: 99.75 less 0.25.
+    expect(t.exit).toMatchObject({price: 99.5, reason: 'end of data'});
+    expect([t.slippagePaid, r.counts.ambiguousBars]).toEqual([0.25, 0]);
+  });
+
+  it('it does not fill when the bar stays above it', () => {
+    expect(run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.25, 99.75, 100]], {0: limit('long', 99.5)}).trades).toEqual([]);
+  });
+
+  it('a sell limit above the open fills at its own price when the bar rises to it', () => {
+    const t = run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.75, 99.75, 100.25]], {0: limit('short', 100.5)}, SLIP).trades[0]!;
+    expect(t.side).toBe('short');
+    expect(t.entry).toMatchObject({bar: 1, price: 100.5, reason: 'limit', how: 'touch'});
+    expect(run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.25, 99.75, 100]], {0: limit('short', 100.5)}).trades).toEqual([]);
+  });
+
+  it('a limit the open is already past fills at the open, better than its level', () => {
+    const long = run(FX, [OPEN_ROW, [`${DAY} 11:00`, 99, 99.25, 98.75, 99]], {0: limit('long', 99.5)}, SLIP).trades[0]!;
+    expect(long.entry).toMatchObject({price: 99, reason: 'limit', how: 'gap'});
+    const short = run(FX, [OPEN_ROW, [`${DAY} 11:00`, 101, 101.25, 100.75, 101]], {0: limit('short', 100.5)}, SLIP).trades[0]!;
+    expect(short.entry).toMatchObject({price: 101, reason: 'limit', how: 'gap'});
+  });
+
+  it('on bid data a buy limit waits for the ask, so the bid must fall a spread below it; a sell limit fills on the bid', () => {
+    const spread = profileWith({}, {spread: 0.5});
+    const rows = (low: number): Row[] => [OPEN_ROW, [`${DAY} 11:00`, 100, 100.25, low, 99.75]];
+    expect(run(FX, rows(99.25), {0: limit('long', 99.5)}, spread).trades).toEqual([]);
+    expect(run(FX, rows(99), {0: limit('long', 99.5)}, spread).trades[0]!.entry).toMatchObject({price: 99.5, how: 'touch'});
+    expect(run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.5, 99.75, 100.25]], {0: limit('short', 100.5)}, spread).trades[0]!.entry.price).toBe(100.5);
+  });
+
+  it('a buy limit whose stop is further down the same bar is stopped, and no rule is needed', () => {
+    const r = run(FX, [OPEN_ROW, [`${DAY} 11:00`, 100, 100.25, 98.25, 99]], {0: limit('long', 99.5, 98.5)});
+    expect(r.trades[0]!.entry).toMatchObject({price: 99.5, decidedBy: 'path'});
+    expect(r.trades[0]!.exit).toMatchObject({bar: 1, price: 98.5, reason: 'stop', how: 'touch', decidedBy: 'path'});
+    expect(r.counts.ambiguousBars).toBe(0);
+  });
+});
+
+describe('instructions', () => {
+  const ROWS: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 100.5, 99.75, 100.25], [`${DAY} 12:00`, 100.5, 101.25, 100.25, 101], [`${DAY} 13:00`, 101, 101.5, 100.75, 101.25]];
+
+  it('exit closes the position at the next open, as a market fill with slippage', () => {
+    const r = run(FX, ROWS, {0: market('long'), 1: {kind: 'exit'}}, profileWith({}, {slippage: 0.25}));
+    expect(r.trades).toHaveLength(1);
+    expect(r.trades[0]!.entry).toMatchObject({bar: 1, price: 100.25});
+    expect(r.trades[0]!.exit).toMatchObject({bar: 2, price: 100.25, reason: 'market', how: 'open', decidedBy: 'path'});
+    expect(r.trades[0]!.slippagePaid).toBe(0.5);
+  });
+
+  it('exit while flat does nothing, and a later entry still fills', () => {
+    const r = run(FX, ROWS, {0: {kind: 'exit'}, 1: market('long')});
+    expect(r.trades.map(t => [t.entry.bar, t.exit.reason])).toEqual([[2, 'end of data']]);
+  });
+
+  it('cancel drops a resting entry before the bar that would have filled it', () => {
+    const order = resting([{side: 'long', type: 'stop', price: 101}], 5);
+    expect(run(FX, ROWS, {0: order}).trades[0]!.entry).toMatchObject({bar: 2, price: 101});
+    expect(run(FX, ROWS, {0: order, 1: {kind: 'cancel'}}).trades).toEqual([]);
+  });
+
+  it('cancel leaves an open position alone', () => {
+    const r = run(FX, ROWS, {0: market('long'), 1: {kind: 'cancel'}});
+    expect(r.trades.map(t => [t.entry.bar, t.exit.bar, t.exit.reason])).toEqual([[1, 3, 'end of data']]);
+  });
+});
+
+describe('a commission', () => {
+  it('is charged on each fill for each unit, and comes off the net result, not the gross', () => {
+    const rows: Row[] = [OPEN_ROW, [`${DAY} 11:00`, 100, 102.5, 99.75, 102.25]];
+    const order: Instruction = {kind: 'enter', orders: [{side: 'long', type: 'market', target: {price: 102}, size: 2}]};
+    const t = run(FX, rows, {0: order}, profileWith({}, {commission: 0.125})).trades[0]!;
+    expect([t.gross, t.commission, t.net]).toEqual([4, 0.5, 3.5]);
+  });
+});
+
+describe('flat at every stop', () => {
+  // An exchange that pauses from 12:00 to 13:00 each day, which none of the shipped ones does in mid-day.
+  const PAUSE = new Calendar({id: 'pause', name: 'A midday pause', timezone: 'UTC', dayStart: '00:00', weekdays: ['mon', 'tue', 'wed', 'thu', 'fri'], breaks: [{from: '12:00', to: '13:00'}]});
+  const ROWS: Row[] = [
+    [`${DAY} 09:00`, 100, 100.5, 99.5, 100],
+    [`${DAY} 10:00`, 100, 100.75, 99.75, 100.5],
+    [`${DAY} 11:00`, 100.5, 101, 100.25, 100.75],
+    [`${DAY} 13:00`, 101, 101.5, 100.75, 101.25],
+    [`${DAY} 14:00`, 101.25, 101.75, 101, 101.5],
+    [`${DAY} 15:00`, 101.5, 102, 101.25, 101.75],
+  ];
+  const steps = {0: market('long'), 3: market('long')};
+  const trades = (r: SimResult) => r.trades.map(t => [t.entry.bar, t.exit.bar, t.exit.price, t.exit.reason]);
+
+  it('everyStop closes at the last bar before the pause, where dayEnd holds through it', () => {
+    const every = run(PAUSE, ROWS, steps, profileWith({flat: 'everyStop'}));
+    // Out at the 11:00 bar's close, timed 12:00; the entry decided at the 13:00 close is a new trade.
+    expect(trades(every)).toEqual([
+      [1, 2, 100.75, 'forced'],
+      [4, 5, 101.75, 'end of data'],
+    ]);
+    expect(every.trades[0]!.exit).toMatchObject({t: at(PAUSE, `${DAY} 12:00`), how: 'close'});
+    // With dayEnd the first trade is still open at 13:00, so the second entry is ignored.
+    expect(trades(run(PAUSE, ROWS, steps, profileWith({flat: 'dayEnd'})))).toEqual([[1, 5, 101.75, 'end of data']]);
+  });
+
+  it('a resting entry is cancelled at the pause too', () => {
+    const order = resting([{side: 'long', type: 'stop', price: 101.25}], 5);
+    expect(run(PAUSE, ROWS, {1: order}, profileWith({flat: 'everyStop'})).trades).toEqual([]);
+    expect(run(PAUSE, ROWS, {1: order}, profileWith({flat: 'dayEnd'})).trades[0]!.entry).toMatchObject({bar: 3, price: 101.25});
+  });
+});
+
 describe('the sample data', () => {
   it('M1 bars settle most ambiguous bars of gold H1, leaving the rule only minutes that span both levels, and the run repeats exactly', () => {
     const m1 = sample('XAUUSD-M1-2026-08-to-2026-10');
@@ -322,10 +439,9 @@ describe('the sample data', () => {
     const withMs = performance.now() - started;
     console.log(`XAUUSD H1 ${bars.t.length} bars: alone ${JSON.stringify(alone.counts)} in ${aloneMs.toFixed(0)} ms; with M1 ${JSON.stringify(withM1.counts)} in ${withMs.toFixed(0)} ms`);
 
-    expect(alone.counts.ambiguousBars).toBeGreaterThan(20);
-    expect(alone.counts.byRule).toBe(alone.counts.ambiguousBars);
-    expect(withM1.counts.byFinerBars + withM1.counts.mixed + withM1.counts.byRule).toBe(withM1.counts.ambiguousBars);
-    expect(withM1.counts.byLevel.M1).toBe(withM1.counts.byFinerBars + withM1.counts.mixed);
+    // The figures docs/simulator.md gives for this run.
+    expect(alone.counts).toMatchObject({bars: 1493, ambiguousBars: 36, byFinerBars: 0, mixed: 0, byRule: 36, byLevel: {}});
+    expect(withM1.counts).toMatchObject({bars: 1493, ambiguousBars: 36, byFinerBars: 31, mixed: 5, byRule: 0, byLevel: {M1: 36}});
     // Bars the rule still has a hand in: those M1 did not cover, and those with a minute inside that the rule decided.
     expect(withM1.counts.byRule + withM1.counts.mixed).toBeLessThan(alone.counts.byRule / 5);
     // What the rule still decides are minutes that reach both the stop and the target.
