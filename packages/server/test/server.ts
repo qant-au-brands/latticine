@@ -79,3 +79,27 @@ export function request(port: number, method: string, url: string, headers: Reco
 export function send(port: number, method: string, url: string, body: unknown): Promise<Reply> {
   return request(port, method, url, {'content-type': 'application/json', origin: `http://127.0.0.1:${port}`}, JSON.stringify(body));
 }
+
+/**
+ * A JSON write as the app's own page sends it, with the body sent in parts and a pause between
+ * them, so each part reaches the server as a chunk of its own.
+ */
+export function sendParts(port: number, method: string, url: string, parts: Buffer[], pause = 60): Promise<Reply> {
+  return new Promise((resolve, reject) => {
+    const length = parts.reduce((sum, part) => sum + part.length, 0);
+    const headers = {host: `127.0.0.1:${port}`, 'content-type': 'application/json', origin: `http://127.0.0.1:${port}`, 'content-length': String(length)};
+    const req = http.request({host: '127.0.0.1', port, method, path: url, headers}, res => {
+      let text = '';
+      res.on('data', chunk => (text += chunk));
+      res.on('end', () => resolve({status: res.statusCode ?? 0, body: text, json: () => JSON.parse(text) as unknown}));
+    });
+    req.on('error', reject);
+    req.setNoDelay(true);
+    const next = (i: number) => {
+      if (i === parts.length) return req.end();
+      req.write(parts[i]!);
+      setTimeout(() => next(i + 1), pause);
+    };
+    next(0);
+  });
+}

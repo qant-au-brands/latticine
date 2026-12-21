@@ -9,6 +9,7 @@ import {type EventStudyRequest, runEventStudy} from './event.ts';
 import {runSeasonality, type SeasonalityRequest} from './season.ts';
 import {Markets} from './markets.ts';
 import {type BarPathRequest, type CoverageRequest, runBarPath, runCoverage} from './path.ts';
+import {readBody} from './request.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
 
 /** A fault at start-up is one line and an exit, not a stack trace: it is read by whoever typed the command. */
@@ -76,15 +77,6 @@ function numberParam(url: URL, name: string): number | undefined {
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
   res.end(JSON.stringify(body));
-}
-
-async function readBody(req: http.IncomingMessage): Promise<unknown> {
-  let body = '';
-  for await (const chunk of req) {
-    body += chunk;
-    if (body.length > 1_000_000) throw new Error('request too large');
-  }
-  return JSON.parse(body);
 }
 
 /** Routes for one kind of market entry: GET lists them, PUT /<id> saves a user copy, DELETE /<id> removes it. */

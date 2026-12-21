@@ -1,0 +1,26 @@
+{
+  "about": "What the server takes in: the body of a request and how it is limited.",
+  "tests": [
+    "packages/server/test/request.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "the body is decoded chunk by chunk",
+      "file": "packages/server/src/request.ts",
+      "old": "new TextDecoder('utf-8', {fatal: true}).decode(Buffer.concat(chunks))",
+      "new": "chunks.map(chunk => new TextDecoder('utf-8').decode(chunk)).join('')"
+    },
+    {
+      "name": "the limit counts characters",
+      "file": "packages/server/src/request.ts",
+      "old": "    bytes += chunk.length;",
+      "new": "    bytes += chunk.toString('utf8').length;"
+    },
+    {
+      "name": "bytes that are not UTF-8 are taken",
+      "file": "packages/server/src/request.ts",
+      "old": "{fatal: true}",
+      "new": "{fatal: false}"
+    }
+  ]
+}
