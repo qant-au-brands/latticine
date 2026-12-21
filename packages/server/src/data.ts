@@ -12,6 +12,15 @@ export const LARGE_FILE_BARS = 1_000_000;
 export const DEFAULT_RANGE_DAYS = 42;
 /** A new or changed file smaller than this is imported at once (under a second); a larger one in the background. */
 export const BACKGROUND_BYTES = 64 * 1024 * 1024;
+/**
+ * One read gives at most this many bars: of a range that holds more, the latest ones, up to its
+ * To end. It bounds the memory one request can take, and the reads kept between requests. The
+ * figure was settled by measuring (docs/data-store.md): a chart at the file's own timeframe,
+ * with indicators and shading, costs the server about 1 GB for each million bars.
+ */
+export const READ_LIMIT_BARS = 2_000_000;
+/** The reads kept between requests are at most this many, however few bars they hold. */
+const READS_KEPT = 32;
 
 /** A data file whose bars are in the store, ready to be read. */
 export interface DatasetInfo {
@@ -44,9 +53,37 @@ export interface ImportState {
   reason?: string;
 }
 
+/** What one read of a data file gave, so that an answer can say what it covers. */
+export interface ReadInfo {
+  /** The first and last bar read, UTC seconds; null when the range holds no bar. */
+  first: number | null;
+  last: number | null;
+  /** The bars read. */
+  bars: number;
+  /** The bars the range holds, which is more than `bars` when the read was cut. */
+  inRange: number;
+  /** The range holds more bars than one read gives, so only the latest `bars` of them were read. */
+  cut: boolean;
+  /** The most bars one read gives. */
+  limit: number;
+}
+
+/** The bars of one read, the import report of their file, and what the read covers. Shared between requests: never changed. */
+export interface FileRead extends ParsedFile {
+  read: ReadInfo;
+}
+
+/** What a study read from one of its files. */
+export interface StudyRead extends ReadInfo {
+  dataset: string;
+  file: string;
+}
+
 export interface DataStoreOptions {
   largeBars?: number;
   backgroundBytes?: number;
+  /** The most bars one read gives, in place of READ_LIMIT_BARS. */
+  readBars?: number;
   /** Told as an import reads its file: the bytes read and the size of the file. */
   progress?: (file: string, done: number, total: number) => void;
   /** Told when an import ends, with what was stored or why it failed. */
@@ -110,6 +147,12 @@ export class DataStore {
   #refreshing: Promise<void> | null = null;
   /** The imports that run in the background, one after another. */
   #queue: Promise<void> = Promise.resolve();
+  /**
+   * The last reads, the newest last, by data set, the hash of what was imported, and range: a
+   * chart, its indicators and its shading ask for the same bars and share one read. Together
+   * they hold no more bars than one read gives.
+   */
+  readonly #reads = new Map<string, {bars: number; read: Promise<FileRead>}>();
 
   constructor(dataDirs: string[], markets: Markets, storeDir: string, options: DataStoreOptions = {}) {
     this.#dataDirs = dataDirs;
@@ -228,18 +271,60 @@ export class DataStore {
     return spec && new Calendar(spec);
   }
 
+  /** The most bars one read gives. */
+  get readLimit(): number {
+    return this.#options.readBars ?? READ_LIMIT_BARS;
+  }
+
   /**
    * A file's bars, from the store. An ordinary file comes whole, whatever the range. A large
    * file comes for the range only, and for the last DEFAULT_RANGE_DAYS days when none is given.
-   * The report is the importer's for the whole file, but for `bars`, `first` and `last`, which
-   * count what was read.
+   * No read gives more than `readLimit` bars: of a range that holds more, the latest ones come,
+   * and `read` says so. The report is the importer's for the whole file, but for `bars`,
+   * `first` and `last`, which count what was read. The answer is kept and shared, so it must
+   * not be changed.
    */
-  async bars(id: string, range: Range = {}): Promise<ParsedFile> {
+  bars(id: string, range: Range = {}): Promise<FileRead> {
     const entry = this.#entries.get(id);
-    if (!entry?.manifest) throw new Error(this.absent(id));
+    if (!entry?.manifest) return Promise.reject(new Error(this.absent(id)));
     const {manifest} = entry;
-    const bars = await this.#store.read(id, this.rangeFor(id, range));
-    return {symbol: manifest.symbol || id, bars, report: {...manifest.report, bars: bars.t.length, first: bars.t[0] ?? null, last: bars.t.at(-1) ?? null}};
+    const span = this.rangeFor(id, range);
+    const key = `${id}|${manifest.source.sha256}|${span.from}|${span.to}`;
+    const kept = this.#reads.get(key);
+    if (kept) {
+      // Used again, so it is the newest.
+      this.#reads.delete(key);
+      this.#reads.set(key, kept);
+      return kept.read;
+    }
+    const limit = this.readLimit;
+    const slot = {bars: 0, read: null as unknown as Promise<FileRead>};
+    slot.read = this.#store.latest(id, span, limit).then(
+      ({bars, inRange}) => {
+        const first = bars.t[0] ?? null;
+        const last = bars.t.at(-1) ?? null;
+        slot.bars = bars.t.length;
+        this.#forget();
+        return {symbol: manifest.symbol || id, bars, report: {...manifest.report, bars: bars.t.length, first, last}, read: {first, last, bars: bars.t.length, inRange, cut: inRange > bars.t.length, limit}};
+      },
+      error => {
+        if (this.#reads.get(key) === slot) this.#reads.delete(key);
+        throw error;
+      },
+    );
+    this.#reads.set(key, slot);
+    return slot.read;
+  }
+
+  /** Lets go of the oldest reads kept, until what is left holds no more bars than one read gives. The newest is always kept. */
+  #forget(): void {
+    let total = 0;
+    for (const {bars} of this.#reads.values()) total += bars;
+    for (const [key, {bars}] of this.#reads) {
+      if (this.#reads.size === 1 || (total <= this.readLimit && this.#reads.size <= READS_KEPT)) break;
+      this.#reads.delete(key);
+      total -= bars;
+    }
   }
 
   /** The range a request reads: for a large file the one given, or the last DEFAULT_RANGE_DAYS days; for any other, all of it. */

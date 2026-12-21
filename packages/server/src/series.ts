@@ -1,7 +1,7 @@
 import {atLeast, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {buildFrame, evaluate, ExprError, type ExprContext, instrumentsIn, type Source} from '@latticine/research';
 import {INDICATORS} from '@latticine/ta';
-import type {DataStore} from './data.ts';
+import type {DataStore, ReadInfo} from './data.ts';
 import {instrument, otherSymbols} from './instruments.ts';
 
 /** The indicator list for the chart's picker: everything the descriptor files declare. */
@@ -39,7 +39,7 @@ const frames = new Map<string, Promise<ExprContext['frame']>>();
  * names come from the data files: the one for that symbol whose timeframe fits the chart and
  * whose dates overlap the chart's the most, on its own default calendar.
  */
-export async function series(store: DataStore, request: SeriesRequest): Promise<{items: SeriesItem[]} | {error: string}> {
+export async function series(store: DataStore, request: SeriesRequest): Promise<{items: SeriesItem[]; read: ReadInfo} | {error: string}> {
   const dataset = store.dataset(request.dataset);
   const calendar = store.calendar(request.calendar);
   if (!dataset) return {error: store.absent(request.dataset)};
@@ -76,5 +76,5 @@ export async function series(store: DataStore, request: SeriesRequest): Promise<
       items.push({uid: item.uid, error: (e as Error).message, at: e instanceof ExprError ? e.at : undefined});
     }
   }
-  return {items};
+  return {items, read: parsed.read};
 }

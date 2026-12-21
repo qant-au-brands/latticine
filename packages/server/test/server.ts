@@ -24,7 +24,7 @@ export async function startServer(prepare?: (home: string) => void, env: Record<
   prepare?.(home);
   const child: ChildProcess = spawn(process.execPath, ['--import', 'tsx', 'packages/server/src/main.ts'], {
     cwd: repo,
-    env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home, LATTICINE_STORE: '', ...env},
+    env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home, LATTICINE_STORE: '', LATTICINE_READ_BARS: '', ...env},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const port = await new Promise<number>((resolve, reject) => {

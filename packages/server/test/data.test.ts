@@ -93,7 +93,8 @@ describe('reading a large file by range', () => {
     const whole = parseBarsCsv(readFileSync(path.join(fixtures, `${id}.csv`), 'utf8'));
     expect(data.dataset(id)!.large).toBe(false);
     expect(data.rangeFor(id, {from: 0, to: 1})).toEqual({});
-    expect(await data.bars(id, {from: 0, to: 1})).toEqual({symbol: 'AUDUSD', bars: whole.bars, report: whole.report});
+    const read = {first: whole.report.first, last: whole.report.last, bars: 91_526, inRange: 91_526, cut: false, limit: 2_000_000};
+    expect(await data.bars(id, {from: 0, to: 1})).toEqual({symbol: 'AUDUSD', bars: whole.bars, report: whole.report, read});
     expect(whole.bars.t).toHaveLength(91_526);
   });
 

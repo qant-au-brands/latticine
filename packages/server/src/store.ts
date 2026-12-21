@@ -195,8 +195,16 @@ export class BarStore {
    * already running before it puts the new columns in place.
    */
   async read(id: string, range: Range = {}): Promise<Bars> {
+    return (await this.latest(id, range, Infinity)).bars;
+  }
+
+  /**
+   * The bars of a range, and how many bars the range holds. When it holds more than `limit`,
+   * the latest `limit` of them are given: the ones up to its To end.
+   */
+  async latest(id: string, range: Range, limit: number): Promise<{bars: Bars; inRange: number}> {
     for (let writing = this.#writing.get(id); writing; writing = this.#writing.get(id)) await writing.catch(() => undefined);
-    const reading = this.#read(id, range);
+    const reading = this.#read(id, range, limit);
     const set = this.#reading.get(id) ?? new Set();
     this.#reading.set(id, set);
     set.add(reading);
@@ -208,15 +216,16 @@ export class BarStore {
     return reading;
   }
 
-  async #read(id: string, range: Range): Promise<Bars> {
+  async #read(id: string, range: Range, limit: number): Promise<{bars: Bars; inRange: number}> {
     const folder = this.folder(id);
     const times = await open(path.join(folder, 't.f64'), 'r');
     try {
       const count = Math.floor((await times.stat()).size / 8);
-      const from = range.from === undefined ? 0 : await firstNotBelow(times, count, range.from, false);
+      const start = range.from === undefined ? 0 : await firstNotBelow(times, count, range.from, false);
       const to = range.to === undefined ? count : await firstNotBelow(times, count, range.to, true);
       const bars = emptyBars();
-      if (to <= from) return bars;
+      if (to <= start) return {bars, inRange: 0};
+      const from = Math.max(start, to - limit);
       for (const c of COLUMNS) {
         const handle = c === 't' ? times : await open(path.join(folder, `${c}.f64`), 'r');
         try {
@@ -225,7 +234,7 @@ export class BarStore {
           if (handle !== times) await handle.close();
         }
       }
-      return bars;
+      return {bars, inRange: to - start};
     } finally {
       await times.close();
     }

@@ -134,7 +134,7 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
                 </dl>
                 <p className="hint">
                   Set by LATTICINE_HOME, LATTICINE_DATA and LATTICINE_STORE when the server starts. A data file is imported the first time it is seen and again when it changes; the imported bars can be deleted at
-                  any time and are built again from the data files.
+                  any time and are built again from the data files. One read of a file gives at most {info.readBars.toLocaleString()} bars, which LATTICINE_READ_BARS changes.
                 </p>
 
                 {info.skipped.length > 0 && (

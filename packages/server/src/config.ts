@@ -12,3 +12,5 @@ export const dataDirs = (process.env.LATTICINE_DATA ?? path.join(root, 'fixtures
 export const home = process.env.LATTICINE_HOME ?? path.join(os.homedir(), '.latticine');
 /** The imported bars (LATTICINE_STORE, or `store` in the settings folder when that is not set or is empty). It can be large: 48 bytes for each bar. */
 export const storeDir = process.env.LATTICINE_STORE || path.join(home, 'store');
+/** The most bars one read gives (LATTICINE_READ_BARS), as it was written; not set or empty leaves the figure the server ships with. */
+export const readBarsSetting = process.env.LATTICINE_READ_BARS || undefined;

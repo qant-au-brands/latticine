@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process';
 import {mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
@@ -101,6 +102,12 @@ describe('starting up', () => {
     } finally {
       await first.stop();
     }
+  });
+
+  it('says in one line that the read limit is not a number of bars', async () => {
+    const run = await runToEnd({LATTICINE_PORT: '0', LATTICINE_HOME: path.join(os.tmpdir(), 'latticine-not-made'), LATTICINE_READ_BARS: 'many'});
+    expect(run.code).toBe(1);
+    expect(run.err.trim()).toBe('LATTICINE_READ_BARS must be a whole number of bars above zero, and it is "many".');
   });
 
   it('says in one line that a data folder is not there', async () => {

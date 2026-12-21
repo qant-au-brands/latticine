@@ -91,7 +91,8 @@ describe('the class of every bar on a chart', () => {
     const r = ok<CoverageResult>(await runCoverage(store, markets, {dataset: 'AUDUSD-M1-2026-08-to-2026-10', timeframe: 'M5'}));
     expect(r.classes).toHaveLength(r.counts.data + r.counts.mixed + r.counts.rule);
     expect(r.counts).toEqual({data: r.classes.length, mixed: 0, rule: 0});
-    expect(r.levels).toEqual([{timeframe: 'M1', source: 'AUDUSD-M1-2026-08-to-2026-10.csv'}]);
+    expect(r.levels).toEqual([{timeframe: 'M1', source: 'AUDUSD-M1-2026-08-to-2026-10.csv', cut: false}]);
+    expect(r.read).toMatchObject({bars: 91_526, inRange: 91_526, cut: false});
   });
 
   it('marks gold hours outside the minute files as ruled', async () => {
@@ -141,6 +142,21 @@ describe('a large file of seconds, read by range', () => {
     const r = ok<CoverageResult>(await runCoverage(seconds, markets, {dataset: 'TESTFX-M1', timeframe: 'M5'}));
     expect(r.classes).toBe('dmdddddddddd');
     expect(r.levels.map(l => l.timeframe)).toEqual(['M1', 'S1']);
+    expect(r.levels.map(l => l.cut)).toEqual([false, false]);
+  });
+
+  it('says when a level holds more bars across the chart than one read gives', async () => {
+    // The seconds file has 1,740 bars inside the hour, and one read gives 600: the last ten minutes of them.
+    const limited = new DataStore([path.join(temp, 'seconds')], markets, path.join(temp, 'store-seconds-limited'), {largeBars: 1000, readBars: 600});
+    await limited.load();
+    const r = ok<CoverageResult>(await runCoverage(limited, markets, {dataset: 'TESTFX-M1', timeframe: 'M5'}));
+    expect(r.levels.map(l => [l.timeframe, l.cut])).toEqual([
+      ['M1', false],
+      ['S1', true],
+    ]);
+    // The chart's own read is whole, and every bar is still classed.
+    expect(r.read).toMatchObject({bars: 60, cut: false});
+    expect(r.classes).toHaveLength(12);
   });
 
   it("merges two files of one timeframe, the chart's own bars first where both have one", async () => {

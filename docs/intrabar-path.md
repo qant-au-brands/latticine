@@ -102,7 +102,7 @@ throughout.
 | Route | Takes | Gives |
 |---|---|---|
 | `POST /api/bar-path` | `dataset`, `timeframe`, `t` (the bar's open, UTC seconds), and optionally `calendar` and `rule` | The bar, the instrument's tick and digits, the shorter bars of each level inside the bar, and the path: its class, waypoints, the levels used, the shortest timeframe reached, how many shortest bars the rule ordered, and which extreme came first |
-| `POST /api/path-coverage` | `dataset`, `timeframe`, and optionally `calendar`; `from` and `to` are read for a large file only, and any other file ignores them | The class of every bar on the chart, one letter a bar (`d`, `m` or `r`), the counts, and the levels there were to read |
+| `POST /api/path-coverage` | `dataset`, `timeframe`, and optionally `calendar`; `from` and `to` are read for a large file only, and any other file ignores them | The class of every bar on the chart, one letter a bar (`d`, `m` or `r`), the counts, the levels there were to read (each marked `cut` when it holds more bars across the chart than one read gives, so that only its latest were read), and what the chart's own read covers (`read`, see [the data store](data-store.md#the-limit-on-one-read)) |
 
 Both read the bars the chart reads, and both refuse a timeframe shorter than the file's own.
 

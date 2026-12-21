@@ -3,7 +3,7 @@ import {stat} from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
-import {dataDirs, home, root, storeDir} from './config.ts';
+import {dataDirs, home, readBarsSetting, root, storeDir} from './config.ts';
 import {DataStore} from './data.ts';
 import {type EventStudyRequest, runEventStudy} from './event.ts';
 import {runSeasonality, type SeasonalityRequest} from './season.ts';
@@ -21,6 +21,8 @@ const dev = process.argv.includes('--dev');
 const host = '127.0.0.1';
 const port = Number(process.env.LATTICINE_PORT ?? 4810);
 if (!Number.isInteger(port) || port < 0 || port > 65535) cannotStart(`LATTICINE_PORT must be a port number from 0 to 65535, and it is "${process.env.LATTICINE_PORT}".`);
+const readBars = readBarsSetting === undefined ? undefined : Number(readBarsSetting);
+if (readBars !== undefined && (!Number.isInteger(readBars) || readBars < 1)) cannotStart(`LATTICINE_READ_BARS must be a whole number of bars above zero, and it is "${readBarsSetting}".`);
 const uiDist = path.join(root, 'packages/ui/dist');
 
 for (const dir of dataDirs) {
@@ -30,6 +32,7 @@ for (const dir of dataDirs) {
 const markets = new Markets(root, home);
 // A file is imported the first time it is seen and when it changes, so these lines are few after the first start.
 const store = new DataStore(dataDirs, markets, storeDir, {
+  readBars,
   imported: (file, result) =>
     result instanceof Error ? console.warn(`could not import ${file}: ${result.message}`) : console.log(`imported ${file}: ${result.bars.toLocaleString('en')} bars`),
 });
@@ -40,7 +43,14 @@ try {
   cannotStart(`Latticine could not start: ${(error as Error).message}`);
 }
 
-const settingsInfo = () => ({settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d)), store: path.resolve(storeDir), skipped: markets.skipped()});
+const settingsInfo = () => ({
+  settings: markets.settings(),
+  home: path.resolve(home),
+  data: dataDirs.map(d => path.resolve(d)),
+  store: path.resolve(storeDir),
+  readBars: store.readLimit,
+  skipped: markets.skipped(),
+});
 
 /**
  * The server answers only to its own address. A page on another site can point a name it
@@ -176,6 +186,7 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
         calendar: calendar.id,
         timeframe,
         range: dataset.large ? range : null,
+        read: parsed.read,
         report: {...parsed.report, outsideSession},
         bars,
       });

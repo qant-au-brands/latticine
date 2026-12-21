@@ -82,7 +82,46 @@ last 42 days when none is given. Any other file is read whole.
 |---|---|
 | `GET /api/datasets` | The data files whose bars can be read: id, symbol, file name, size, default exchange, timeframe, first and last bar, bar count, and whether it is read by range |
 | `GET /api/imports` | The data files that cannot be read yet: each one being imported, with the part done (0 to 1), and each that failed, with the reason |
-| `GET /api/bars` | The bars of one data file for a chart, with the import report |
+| `GET /api/bars` | The bars of one data file for a chart, with the import report and what the read covers |
+
+### The Limit on One Read
+
+One read gives at most 2,000,000 bars. Of a range that holds more, the latest are read, the
+ones up to its To end, and the answer says so. Every answer built on a read carries what the
+read covers:
+
+| Field | Meaning |
+|---|---|
+| `first`, `last` | The first and last bar read, UTC seconds |
+| `bars` | The bars read |
+| `inRange` | The bars the range holds |
+| `cut` | True when the range holds more bars than were read |
+| `limit` | The most bars one read gives |
+
+`/api/bars`, `/api/series` and `/api/path-coverage` carry it as `read`. An event study and a
+seasonality grid carry one for each file they read, as `reads`. A chart whose read was cut
+says how many bars its dates hold and where the bars it shows begin. When a level of shorter
+bars was cut, the legend of the shading says so: the earlier bars of the chart are classed
+without that level.
+
+The last reads are kept, by data set, the hash of what was imported, and range, so a chart,
+its indicators and its shading share one read. Together the reads kept hold no more bars than
+one read gives, which is about 100 MB at the limit.
+
+`LATTICINE_READ_BARS` changes the limit, and Settings, General shows the figure in use. What a
+figure costs was measured on ten million one-second bars, asking for the widest range there
+is. The figures are the most memory the server held:
+
+| One read gives | Chart at H1, two indicators, shading | Chart at S1, the same |
+|---|---|---|
+| 1,000,000 bars | 0.25 GB | 1.1 GB |
+| 2,000,000 bars | 0.4 GB, about half a second an answer | 2.1 GB, one to three seconds an answer |
+| 5,000,000 bars | 0.85 GB | 4.6 GB |
+
+A chart at the timeframe of the file sends every bar to the page, with a value for each bar
+from each indicator, and that is what costs: about 1 GB for each million bars, against 0.1 GB
+when the bars are built into longer ones. Node allows itself about 4 GB by default, so the
+limit is set where the heaviest case stays at half of that.
 
 ## Why Column Files
 

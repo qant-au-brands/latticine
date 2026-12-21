@@ -292,10 +292,21 @@ export function ChartWindow({doc, datasets, calendars, importing, onListAgain, o
                   {CLASS_NAMES[cls]} {coverage.counts[cls].toLocaleString()}
                 </span>
               ))}
-              <span>{coverage.levels.length ? `Read through ${coverage.levels.map(l => l.timeframe).join(', ')}` : `No shorter bars of ${dataset?.symbol ?? 'this symbol'}`}</span>
+              <span>
+                {coverage.levels.length
+                  ? `Read through ${coverage.levels.map(l => (l.cut ? `${l.timeframe} (its latest ${coverage.read.limit.toLocaleString()} bars only)` : l.timeframe)).join(', ')}`
+                  : `No shorter bars of ${dataset?.symbol ?? 'this symbol'}`}
+              </span>
             </>
           )}
         </div>
+      )}
+
+      {!waiting && data?.read.cut && data.read.first !== null && (
+        <p className="cut-note" role="status">
+          These dates hold {data.read.inRange.toLocaleString()} bars, and one read gives {data.read.limit.toLocaleString()}. The chart shows the latest of them, from {toInput(ymdOfSeconds(data.read.first))} (UTC). Bring
+          To back to see earlier bars.
+        </p>
       )}
 
       <div className="chart-area">

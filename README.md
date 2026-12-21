@@ -155,8 +155,9 @@ See [docs/data-store.md](docs/data-store.md).
 
 A file of more than a million bars (under twelve days of one-second bars in a market that
 trades around the clock) is read by date range, and its chart shows From and To dates (the last
-42 days, about 30 trading days, until you pick others). The range you ask for is read into
-memory in one piece, so a very wide range on a very large file is slow and can fail.
+42 days, about 30 trading days, until you pick others). One read gives at most 2,000,000 bars:
+of dates that hold more, the latest are read, and the chart says so. `LATTICINE_READ_BARS`
+changes the figure; [docs/data-store.md](docs/data-store.md#reading) has what it costs in memory.
 
 Bar files are comma separated with a header row, one bar per row, times in UTC and each bar
 labelled by the minute (or second) it opens:

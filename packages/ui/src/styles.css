@@ -422,6 +422,14 @@ button.primary {
   font-variant-numeric: tabular-nums;
 }
 
+/* The chart is of fewer bars than its dates hold. */
+.cut-note {
+  margin: 0;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
 .path-legend-item,
 .bar-path-class {
   display: inline-flex;

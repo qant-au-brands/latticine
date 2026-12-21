@@ -29,6 +29,21 @@ export interface ImportState {
   reason?: string;
 }
 
+/** What one read of a data file gave, so that a chart or a study can say what it covers. */
+export interface ReadInfo {
+  /** The first and last bar read, UTC seconds; null when the range holds no bar. */
+  first: number | null;
+  last: number | null;
+  /** The bars read. */
+  bars: number;
+  /** The bars the range holds, which is more than `bars` when the read was cut. */
+  inRange: number;
+  /** The range holds more bars than one read gives, so only the latest of them were read. */
+  cut: boolean;
+  /** The most bars one read gives. */
+  limit: number;
+}
+
 export interface BarsResponse {
   dataset: string;
   symbol: string;
@@ -36,6 +51,7 @@ export interface BarsResponse {
   timeframe: Timeframe;
   /** For a large file, the span read (UTC seconds); null when the file was read whole. */
   range: {from?: number; to?: number} | null;
+  read: ReadInfo;
   report: ImportReport & {outsideSession: number};
   bars: SessionBars;
 }
@@ -251,7 +267,9 @@ export interface PathCoverage {
   /** One letter a bar: d data, m mixed, r rule. */
   classes: string;
   counts: Record<PathClass, number>;
-  levels: {timeframe: Timeframe; source: string}[];
+  /** `cut`: the level holds more bars across the chart than one read gives, so only its latest were read. */
+  levels: {timeframe: Timeframe; source: string; cut: boolean}[];
+  read: ReadInfo;
 }
 
 /** Where an exchange or instrument comes from: shipped, a changed copy of a shipped one, or your own. */
@@ -270,6 +288,8 @@ export interface SettingsInfo {
   data: string[];
   /** The folder the bars imported from them are kept in. */
   store: string;
+  /** The most bars one read gives. */
+  readBars: number;
   /** Files in those settings folders that could not be read, each with the reason. The app started without them. */
   skipped: {file: string; reason: string}[];
 }
@@ -311,7 +331,7 @@ export const api = {
   putSettings: (settings: Partial<SettingsInfo['settings']>) => send<SettingsInfo>('PUT', '/api/settings', settings),
   indicators: () => (indicators ??= get<IndicatorInfo[]>('/api/indicators')),
   series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[], range: {from?: number; to?: number} = {}) =>
-    post<{items: SeriesItem[]}>('/api/series', {dataset, calendar, timeframe, items, ...range}),
+    post<{items: SeriesItem[]; read: ReadInfo}>('/api/series', {dataset, calendar, timeframe, items, ...range}),
   bars: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) => {
     const query = new URLSearchParams({dataset, calendar, timeframe});
     if (range.from !== undefined) query.set('from', String(range.from));
