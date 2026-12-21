@@ -1,11 +1,13 @@
 # Latticine
 
-Latticine (a working title) is an open-source research tool for systematic traders. You
-bring your own market data from the platform you trade on, run your own hypothesis over
-it, and take the result back to that platform as strategy source code.
+Latticine (a working title) is an open-source collection of analysis tools for people who
+study financial markets. You bring your own market data and state a hypothesis, and it
+reports what the data says about it, with the statistics to tell a finding from chance.
 
-It reports what the data says about the hypothesis you state. It does not connect to a
-broker, supply market data or recommend what to trade.
+It is an analysis tool, not a trading tool. It does not connect to a broker, place orders or
+supply market data. It gives no advice and sells no signals, and it is not meant to replace
+any commercial product. What it is for, and the work still ahead, is in the
+[roadmap](ROADMAP.md).
 
 ## What Works Today
 
