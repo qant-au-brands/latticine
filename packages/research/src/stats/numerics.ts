@@ -103,3 +103,62 @@ export function sortedQuantile(v: ArrayLike<number>, q: number): number {
   const lo = Math.floor(pos);
   return v[lo]! + (v[Math.min(lo + 1, v.length - 1)]! - v[lo]!) * (pos - lo);
 }
+
+/**
+ * The sum of each window of `size` values, carried from one window to the next: the oldest
+ * value is taken out and the newest put in, so the cost does not grow with the window. A window
+ * holding an unknown value (NaN), or not yet full, is NaN.
+ *
+ * A plain running total would drift, and would lose for good any small value that had shared a
+ * window with a huge one. So what rounding drops from the total is kept beside it and added back
+ * (Neumaier's form of Kahan's summation), which keeps a total carried over any number of bars as
+ * good as one added afresh. Infinite values are counted, not added, since taking one out again
+ * would leave nothing. A total too large to hold is added the plain way, window by window.
+ */
+export function rollingSum(values: ArrayLike<number>, size: number): Float64Array {
+  const n = values.length;
+  const out = new Float64Array(n).fill(NaN);
+  let total = 0;
+  let dropped = 0; // what rounding has dropped from the total
+  let up = 0; // how many of the window's values are +Infinity
+  let down = 0; // and how many -Infinity
+  let known = 0; // the first index after the last unknown value
+  let carried = false; // the total describes the window that ended on the bar before
+  const put = (v: number, sign: 1 | -1) => {
+    if (v === Infinity) up += sign;
+    else if (v === -Infinity) down += sign;
+    else {
+      const term = sign * v;
+      const next = total + term;
+      dropped += Math.abs(total) >= Math.abs(term) ? total - next + term : term - next + total;
+      total = next;
+    }
+  };
+  for (let i = 0; i < n; i++) {
+    if (Number.isNaN(values[i]!)) {
+      known = i + 1;
+      carried = false;
+      continue;
+    }
+    const start = i - size + 1;
+    if (start < known) continue;
+    if (carried) {
+      put(values[start - 1]!, -1);
+      put(values[i]!, 1);
+    } else {
+      total = dropped = up = down = 0;
+      for (let j = start; j <= i; j++) put(values[j]!, 1);
+      carried = true;
+    }
+    if (up > 0 || down > 0) out[i] = up > 0 && down > 0 ? NaN : up > 0 ? Infinity : -Infinity;
+    else if (Number.isFinite(total)) out[i] = total + dropped;
+    else {
+      // The finite values overflow: this window, added from its start as it always was.
+      let plain = 0;
+      for (let j = start; j <= i; j++) plain += values[j]!;
+      out[i] = plain;
+      carried = false;
+    }
+  }
+  return out;
+}

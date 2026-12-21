@@ -1,7 +1,8 @@
 {
-  "about": "Reading an expression: how deep it may go.",
+  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, and the sums the correlations share.",
   "tests": [
-    "packages/research/test/expr.test.ts"
+    "packages/research/test/expr.test.ts",
+    "packages/research/test/correlation.test.ts"
   ],
   "faults": [
     {
@@ -27,6 +28,54 @@
       "file": "packages/research/src/expr/parse.ts",
       "old": "of: inside(at, unary), at});",
       "new": "of: unary(), at});"
+    },
+    {
+      "name": "sum: the oldest value is not taken out",
+      "file": "packages/research/src/stats/numerics.ts",
+      "old": "      put(values[start - 1]!, -1);\n",
+      "new": ""
+    },
+    {
+      "name": "sum: what rounding drops is not added back",
+      "file": "packages/research/src/stats/numerics.ts",
+      "old": "out[i] = total + dropped;",
+      "new": "out[i] = total;"
+    },
+    {
+      "name": "sum: every window is added afresh",
+      "file": "packages/research/src/stats/numerics.ts",
+      "old": "    if (carried) {\n      put(values[start - 1]!, -1);",
+      "new": "    if (carried && size < 0) {\n      put(values[start - 1]!, -1);"
+    },
+    {
+      "name": "sum: an infinite value is added, not counted",
+      "file": "packages/research/src/stats/numerics.ts",
+      "old": "    if (v === Infinity) up += sign;\n    else if (v === -Infinity) down += sign;\n    else {",
+      "new": "    {"
+    },
+    {
+      "name": "sum: a total too large to hold is carried on",
+      "file": "packages/research/src/stats/numerics.ts",
+      "old": "      out[i] = plain;\n      carried = false;",
+      "new": "      out[i] = plain;"
+    },
+    {
+      "name": "count: an unknown value counts as true",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "rollingSum(map1(x!.values, v => (Number.isNaN(v) ? NaN : v !== 0 ? 1 : 0)), p!)",
+      "new": "rollingSum(map1(x!.values, v => (v !== 0 ? 1 : 0)), p!)"
+    },
+    {
+      "name": "trend: the line is kept from a window of another length",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  if (line.length !== values.length) line =",
+      "new": "  if (line.length === 0) line ="
+    },
+    {
+      "name": "Pearson: the spread of b is taken from a",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    bb += db * db;",
+      "new": "    bb += da * da;"
     }
   ]
 }

@@ -3,6 +3,7 @@ import {type Bars, Calendar} from '@latticine/core';
 import {
   autocorrelation,
   buildFrame,
+  comoment,
   covariance,
   distanceCorrelation,
   evaluate,
@@ -98,6 +99,35 @@ describe('correlation measures', () => {
     expect(trendCorrelation([4, 3, 2, 1])).toBe(-1);
     close(rolling(5, (a, b) => pearson(a!, b!) ** 2, A, B), [0.3661327231121282, 0.2460460100647016, 0.29038112522686027, 0.23134405277262413]);
     close(rolling(5, covariance, A, B), [4, 3.7, 4, 3.35]);
+  });
+
+  it('give the very same number when a window is read twice as when its three sums are taken one by one', () => {
+    // The forms these were first written in, each sum on its own, kept here as the reference.
+    const clamp = (r: number) => Math.min(1, Math.max(-1, r));
+    const flat = (v: number[]) => v.every(x => x === v[0]);
+    const pearson9 = (a: number[], b: number[]) => (flat(a) || flat(b) ? NaN : clamp(comoment(a, b) / Math.sqrt(comoment(a, a) * comoment(b, b))));
+    const partial27 = (a: number[], b: number[], c: number[]) => {
+      const [ab, ac, bc] = [pearson9(a, b), pearson9(a, c), pearson9(b, c)];
+      const scale = (1 - ac * ac) * (1 - bc * bc);
+      return scale > 0 ? clamp((ab - ac * bc) / Math.sqrt(scale)) : NaN;
+    };
+    const rng = Rng.fromSeed(21);
+    let checked = 0;
+    for (let k = 0; k < 4000; k++) {
+      // Lengths that change from one window to the next, prices a rounding error apart, and a few flat windows.
+      const size = 2 + rng.below(40);
+      const level = k % 9 === 0 ? 0 : 0.01;
+      const [a, b, c] = [0, 1, 2].map(() => Array.from({length: size}, () => 2000 + level * Math.round(rng.normal() * 30)));
+      for (const [got, want] of [
+        [pearson(a!, b!), pearson9(a!, b!)],
+        [partialCorrelation(a!, b!, c!), partial27(a!, b!, c!)],
+        [trendCorrelation(a!), pearson9(a!, Array.from({length: size}, (_, i) => i))],
+      ]) {
+        expect(Object.is(got, want), `window ${k}: ${got} and ${want}`).toBe(true);
+        if (!Number.isNaN(want!)) checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(9000);
   });
 
   it('give no value for a flat window, even one whose mean is not exact', () => {

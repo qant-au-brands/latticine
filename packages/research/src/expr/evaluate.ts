@@ -2,7 +2,8 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, comoment, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, comoments, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
 
 /**
@@ -508,17 +509,6 @@ function each(inputs: SeriesOutput[], n: number, f: (...xs: number[]) => number)
   return out;
 }
 
-/** Applies `f` to each window of the last `size` values of every input; empty while warming up or if any value in the window is unknown. */
-function windows(inputs: SeriesOutput[], size: number, n: number, f: (...ws: Float64Array[]) => number): Float64Array {
-  const out = new Float64Array(n).fill(NaN);
-  for (let i = size - 1; i < n; i++) {
-    const ws = inputs.map(input => input.values.subarray(i - size + 1, i + 1));
-    if (ws.some(w => w.some(Number.isNaN))) continue;
-    out[i] = f(...ws);
-  }
-  return out;
-}
-
 /** The bars on which every input has a value, and each input's values on just those bars. */
 function pack(inputs: SeriesOutput[], n: number): {at: number[]; packed: Float64Array[]} {
   const at: number[] = [];
@@ -605,8 +595,15 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
     keepsScale: true,
     run: ([x, v], _, n) => ({values: each(v ? [x!, v] : [x!], n, (a, b = 0) => (Number.isNaN(a) ? b : a)), kind: x!.kind}),
   },
-  sum: {min: 2, max: 2, usage: 'sum(x, period)', whole: {1: PERIOD}, run: ([x], [p], n) => ({values: windows([x!], p!, n, w => w.reduce((s, v) => s + v, 0))})},
-  count: {min: 2, max: 2, usage: 'count(condition, period): on how many of the last bars it was true', whole: {1: PERIOD}, run: ([x], [p], n) => ({values: windows([x!], p!, n, w => w.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0))})},
+  // Both carry their total from bar to bar, so a long period costs no more than a short one.
+  sum: {min: 2, max: 2, usage: 'sum(x, period)', whole: {1: PERIOD}, run: ([x], [p]) => ({values: rollingSum(x!.values, p!)})},
+  count: {
+    min: 2,
+    max: 2,
+    usage: 'count(condition, period): on how many of the last bars it was true',
+    whole: {1: PERIOD},
+    run: ([x], [p]) => ({values: rollingSum(map1(x!.values, v => (Number.isNaN(v) ? NaN : v !== 0 ? 1 : 0)), p!)}),
+  },
   barssince: {
     min: 1,
     max: 1,
@@ -675,8 +672,8 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),
   covar: correlation('covar(a, b, period): the sample covariance of a and b over the period', covariance),
   beta: correlation('beta(a, b, period): the covariance of a and b over the variance of b, over the period', (a, b) => {
-    const spread = comoment(b, b);
-    return spread === 0 ? NaN : comoment(a, b) / spread;
+    const {ab, bb} = comoments(a, b);
+    return bb === 0 ? NaN : ab / bb;
   }),
 };
 

@@ -29,6 +29,31 @@ export function comoment(a: Values, b: Values): number {
   return sum;
 }
 
+/**
+ * The three sums Pearson's needs, {@link comoment} of a with b, of a with itself and of b with
+ * itself, gathered together: each series is read twice, once for its mean and once for the
+ * sums, where taking the three one by one reads them nine times. Each sum adds the same terms
+ * in the same order, so it is the same number to the last digit.
+ */
+export function comoments(a: Values, b: Values): {ab: number; aa: number; bb: number} {
+  return aboutMeans(a, meanOf(a), b, meanOf(b));
+}
+
+/** A function of its own, and the means too: with every loop in the one function they ran at a third of the speed. */
+function aboutMeans(a: Values, ma: number, b: Values, mb: number): {ab: number; aa: number; bb: number} {
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    const da = a[i]! - ma;
+    const db = b[i]! - mb;
+    ab += da * db;
+    aa += da * da;
+    bb += db * db;
+  }
+  return {ab, aa, bb};
+}
+
 /** The sample covariance (divides by n - 1). */
 export function covariance(a: Values, b: Values): number {
   return a.length < 2 ? NaN : comoment(a, b) / (a.length - 1);
@@ -37,7 +62,8 @@ export function covariance(a: Values, b: Values): number {
 /** Pearson's correlation: how close the pairs lie to a straight line, from -1 to 1. */
 export function pearson(a: Values, b: Values): number {
   if (flat(a) || flat(b)) return NaN;
-  return clamp1(comoment(a, b) / Math.sqrt(comoment(a, a) * comoment(b, b)));
+  const {ab, aa, bb} = comoments(a, b);
+  return clamp1(ab / Math.sqrt(aa * bb));
 }
 
 /** Each value's rank from 1, lowest first; equal values share the average of their ranks. */
@@ -199,7 +225,11 @@ export function autocorrelation(values: Values, lag: number): number {
   return num / den;
 }
 
+/** The straight rising line 0, 1, 2 ... of the length last asked for, kept so a rolling window does not build it again on every bar. */
+let line = new Float64Array(0);
+
 /** Pearson's correlation of the values with a straight rising line: 1 for a steady rise, -1 for a steady fall. */
 export function trendCorrelation(values: Values): number {
-  return pearson(values, Float64Array.from({length: values.length}, (_, i) => i));
+  if (line.length !== values.length) line = Float64Array.from({length: values.length}, (_, i) => i);
+  return pearson(values, line);
 }

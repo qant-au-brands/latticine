@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar, type Timeframe} from '@latticine/core';
 import {INDICATORS} from '@latticine/ta';
-import {buildFrame, CHAIN_LIMIT, evaluate, type ExprContext, ExprError, FUNCTIONS, instrumentsIn, NEST_LIMIT, parse, SIGNAL, type Source, sourceAt} from '../src/index.ts';
+import {buildFrame, CHAIN_LIMIT, evaluate, type ExprContext, ExprError, FUNCTIONS, instrumentsIn, NEST_LIMIT, parse, Rng, rollingSum, SIGNAL, type Source, sourceAt} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -305,5 +305,114 @@ describe('an expression too deep to read', () => {
     expect(values(nested('abs(', ')', NEST_LIMIT), ctx)).toEqual([1, 1, 1, 1, 1, 1]);
     expect(values(chain('1', ' + ', CHAIN_LIMIT + 1), ctx)).toEqual(Array(6).fill(CHAIN_LIMIT + 1));
     expect(instrumentsIn(chain('1', ' + ', CHAIN_LIMIT + 1), ['TEST'])).toEqual([]);
+  });
+});
+
+describe('sum and count, carried from bar to bar', () => {
+  /** Each window added afresh, as sum once did it: the reference the carried form is held to. */
+  const afresh = (x: ArrayLike<number>, size: number, term: (v: number) => number = v => v): number[] =>
+    Array.from({length: x.length}, (_, i) => {
+      if (i < size - 1) return NaN;
+      let total = 0;
+      for (let j = i - size + 1; j <= i; j++) {
+        if (Number.isNaN(x[j]!)) return NaN;
+        total += term(x[j]!);
+      }
+      return total;
+    });
+  const same = (got: ArrayLike<number>, want: number[]) => Array.from(got).every((v, i) => Object.is(v, want[i]));
+
+  it('gives the sum of every window exactly, for whole numbers with gaps', () => {
+    const rng = Rng.fromSeed(11);
+    const x = Float64Array.from({length: 3000}, () => (rng.below(12) === 0 ? NaN : rng.below(2001) - 1000));
+    expect(x.filter(Number.isNaN).length).toBeGreaterThan(150);
+    expect(afresh(x, 7).filter(v => !Number.isNaN(v)).length).toBeGreaterThan(1000);
+    for (const size of [1, 2, 7, 50, 400]) expect(same(rollingSum(x, size), afresh(x, size)), `period ${size}`).toBe(true);
+  });
+
+  it('stays within rounding of a fresh sum for prices, however long it is carried', () => {
+    const rng = Rng.fromSeed(12);
+    let price = 2000;
+    const prices = Float64Array.from({length: 1_000_000}, () => (price += rng.normal() * 0.37));
+    for (const gap of [9, 7000, 7001, 31_000, 59_990]) prices[gap] = NaN;
+    // A million bars for the short periods, the last gap 940,000 bars back; 60,000 for the long ones.
+    for (const [size, x] of [[3, prices], [20, prices], [250, prices.subarray(0, 60_000)], [5000, prices.subarray(0, 60_000)]] as const) {
+      const got = rollingSum(x, size);
+      const want = afresh(x, size);
+      let worst = 0;
+      let known = 0;
+      for (let i = 0; i < x.length; i++) {
+        if (Number.isNaN(want[i]!)) {
+          if (!Number.isNaN(got[i]!)) throw new Error(`bar ${i}, period ${size}: ${got[i]} where the window is empty`);
+          continue;
+        }
+        known++;
+        worst = Math.max(worst, Math.abs(got[i]! - want[i]!) / Math.abs(want[i]!));
+      }
+      expect(known, `period ${size}`).toBeGreaterThan(x.length / 2);
+      // A fresh sum of this many prices is itself only good to about this.
+      expect(worst, `period ${size}`).toBeLessThanOrEqual(1e-13);
+    }
+  });
+
+  it('does not lose small values that shared a window with a huge one', () => {
+    // Taking 2^60 back out of a plain running total leaves 1 here, where the three ones sum to 3.
+    expect(Array.from(rollingSum(Float64Array.of(2 ** 60, 1, 1, 1, 1), 3))).toEqual([NaN, NaN, 2 ** 60, 3, 3]);
+    expect(Array.from(rollingSum(Float64Array.of(0.1, 1e17, -1e17, 0.2, 0.3, 0.4), 2)).slice(3)).toEqual([0.2 - 1e17, 0.5, 0.7]);
+  });
+
+  it('gives what a fresh sum gives for an infinite value, and for a total too large to hold', () => {
+    const odd = Float64Array.of(1, Infinity, 2, 3, 4, -Infinity, Infinity, 5, 6, 7, Infinity, Infinity, 8, 9, 10);
+    for (const size of [1, 2, 3, 5]) expect(same(rollingSum(odd, size), afresh(odd, size)), `period ${size}`).toBe(true);
+    expect(Array.from(rollingSum(odd, 3)).slice(2, 10)).toEqual([Infinity, Infinity, 9, -Infinity, NaN, NaN, Infinity, 18]);
+    // Values that are finite and a total that is not: infinite while they share a window, and right again after.
+    expect(Array.from(rollingSum(Float64Array.of(1e308, 1e308, 1, 2, 3), 2))).toEqual([NaN, Infinity, 1e308, 3, 5]);
+    expect(Array.from(rollingSum(Float64Array.of(-1e308, -1e308, 8, 9), 2))).toEqual([NaN, -Infinity, -1e308, 17]);
+    expect(Array.from(rollingSum(Float64Array.of(1e308, 1e308, -1e308, -1e308, 4, 5, 6, 7), 4)).slice(3)).toEqual([Infinity, -1e308, -Infinity, -1e308, 22]);
+  });
+
+  // Random hourly bars; a low below zero marks a bar the expressions below make unknown.
+  const rng = Rng.fromSeed(13);
+  const highs = Array.from({length: 600}, () => 1 + rng.below(9));
+  const lows = highs.map(() => (rng.below(15) === 0 ? -1 : 0));
+  const ctx = context(hours(highs, lows));
+  const x = highs.map((h, i) => (lows[i]! < 0 ? NaN : h));
+  const numbers = (text: string) => evaluate(text, ctx).outputs[0]!.values;
+
+  it('is what sum(x, period) gives, a window holding an unknown value staying empty', () => {
+    expect(new Set(highs).size).toBe(9);
+    expect(afresh(x, 24).filter(Number.isNaN).length).toBeGreaterThan(100);
+    expect(afresh(x, 24).filter(v => !Number.isNaN(v)).length).toBeGreaterThan(50);
+    for (const size of [1, 3, 24, 100]) expect(same(numbers(`sum(if(L >= 0, H, sqrt(-1)), ${size})`), afresh(x, size)), `period ${size}`).toBe(true);
+  });
+
+  it('is what count(condition, period) gives', () => {
+    const hit = (v: number) => (v > 5 ? 1 : 0);
+    for (const size of [1, 3, 24, 100]) expect(same(numbers(`count(if(L >= 0, H > 5, sqrt(-1)), ${size})`), afresh(x, size, hit)), `period ${size}`).toBe(true);
+    // Anything but zero counts as true, an infinite value included.
+    expect(values('count(if(H > 8, exp(1000), H - 5), 2)', context(hours([5, 9, 5, 5, 7, 9], [1, 1, 1, 1, 1, 1])))).toEqual([null, 1, 1, 0, 1, 2]);
+  });
+
+  it('costs the same whatever the period: a 30,000-bar window over 60,000 bars in a few milliseconds', () => {
+    // Adding each window afresh, each of these is nine hundred million additions and takes seconds.
+    const long = context(hours(Array.from({length: 60_000}, (_, i) => 5 + (i % 7)), Array(60_000).fill(1)));
+    const started = performance.now();
+    const total = evaluate('sum(H, 30000)', long).outputs[0]!.values;
+    const hits = evaluate('count(H > 8, 30000)', long).outputs[0]!.values;
+    // An infinite value in every window is no dearer: it is counted, not added.
+    const endless = evaluate('sum(if(H > 10, exp(1000), H), 30000)', long).outputs[0]!.values;
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(endless[29_998]).toBeNaN();
+    expect(endless.subarray(29_999).every(v => v === Infinity)).toBe(true);
+    expect(total[59_999]).toBe(afresh(Array.from({length: 30_000}, (_, i) => 5 + ((i + 30_000) % 7)), 30_000)[29_999]);
+    expect(hits[59_999]).toBe(Array.from({length: 30_000}, (_, i) => (i + 30_000) % 7).filter(v => v > 3).length);
+
+    // A total once too large to hold costs its own window and no more: the windows after it are carried again.
+    const huge = Float64Array.from({length: 120_000}, (_, i) => (i < 2 ? 1e308 : 5 + (i % 7)));
+    const startedHuge = performance.now();
+    const after = rollingSum(huge, 60_000);
+    expect(performance.now() - startedHuge).toBeLessThan(300);
+    expect(Array.from(after.subarray(59_998, 60_001))).toEqual([NaN, Infinity, 1e308]);
+    expect(after[119_999]).toBe(afresh(Array.from({length: 60_000}, (_, i) => 5 + ((i + 60_000) % 7)), 60_000)[59_999]);
   });
 });
