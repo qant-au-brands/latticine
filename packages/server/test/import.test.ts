@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterAll, describe, expect, it} from 'vitest';
-import {generateCsv} from '../../../scripts/generate-bars.ts';
+import {generateCsv, HEADER} from '../../../scripts/generate-bars.ts';
 import {BarStore} from '../src/store.ts';
 
 const repo = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
@@ -58,5 +58,13 @@ describe('the import command', () => {
     expect(bad.status).toBe(1);
     expect(bad.error).toBe('NOTBARS.txt: could not be imported: no date column in header: these are not bars');
     expect(bad.out.slice(1)).toEqual(['GENCLI-M1.csv: up to date', 'GENTWO-M5.csv: up to date']);
+  });
+
+  it('says that a file has no bar it could read, and why', () => {
+    // Two rows with the date written day first, which is refused.
+    writeFileSync(path.join(data, 'GENDAY-M5.csv'), `${HEADER}\nGENDAY,13/01/2020,00:00,1,2,0.5,1.5,7\nGENDAY,14/01/2020,00:05,1,2,0.5,1.5,7\n`);
+    const {status, out} = run('GENDAY-M5.csv');
+    expect(status).toBe(0);
+    expect(out.slice(1)).toEqual([expect.stringMatching(/^GENDAY-M5\.csv: no bars could be read, in \d+\.\d s$/), '  2 malformed rows dropped (line 2, 3)', '  2 of them with the date not written year first']);
   });
 });

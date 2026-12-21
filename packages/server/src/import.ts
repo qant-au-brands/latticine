@@ -63,8 +63,9 @@ for (const file of named.length > 0 ? wanted : files) {
       shown = percent;
     });
     if (process.stdout.isTTY) process.stdout.write('\r');
-    const span = manifest.bars > 0 ? `, ${day(manifest.first)} to ${day(manifest.last)}` : '';
-    console.log(`${file.name}: ${whole(manifest.bars)} ${manifest.timeframe} bars${span}, in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+    // A file with no bar has no timeframe of its own to name, and no dates.
+    const found = manifest.bars === 0 ? 'no bars could be read' : `${whole(manifest.bars)} ${manifest.timeframe} bars, ${day(manifest.first)} to ${day(manifest.last)}`;
+    console.log(`${file.name}: ${found}, in ${((performance.now() - started) / 1000).toFixed(1)} s`);
     for (const finding of findings(manifest.report)) console.log(`  ${finding}`);
   } catch (error) {
     if (process.stdout.isTTY) process.stdout.write('\r');
