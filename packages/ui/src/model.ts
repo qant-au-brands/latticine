@@ -66,7 +66,8 @@ export type Doc = ChartDoc | EventDoc | SeasonDoc;
 /** A tab as the New dialog makes it, before it has an id. */
 export type NewDoc = Omit<ChartDoc, 'uid'> | Omit<EventDoc, 'uid'> | Omit<SeasonDoc, 'uid'>;
 
-export const newUid = () => Math.random().toString(36).slice(2, 10);
+/** A short id for a tab or an indicator on a chart: twelve hex characters from the platform random source. */
+export const newUid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 
 const STORAGE_KEY = 'latticine.docs.v2';
 /** Before event studies, the tabs were all charts and were saved here without a kind. */
