@@ -1,0 +1,3 @@
+# Security reports go through private vulnerability reporting (see SECURITY.md), which
+# GitHub lists on the new issue page by itself.
+blank_issues_enabled: false
