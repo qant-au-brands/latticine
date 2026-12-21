@@ -189,4 +189,5 @@ Each is refreshed from an upstream release tag by a script:
 
 ## Licence
 
-MIT. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](./LICENSE). Names that belong to others are credited in
+[docs/indicators.md](docs/indicators.md#names-and-credits).

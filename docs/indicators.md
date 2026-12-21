@@ -245,3 +245,17 @@ simulator must still fill on real prices.
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.
+
+## Names and Credits
+
+Two names used in this project belong to others. Each is used only to say which method an
+indicator follows. Latticine is not affiliated with, sponsored by or endorsed by their owners.
+
+- **TTM Squeeze.** The Squeeze indicator follows the squeeze John Carter introduced in his book
+  *Mastering the Trade* under the name TTM Squeeze. The class that computes it comes from the
+  vendored library and keeps the name the library gives it, `TTMSqueeze`, which is the name in
+  `packages/ta/indicators/squeeze.json`. The name TTM Squeeze belongs to its owner.
+- **Market Profile.** The market profile planned on this page and in the roadmap (time price
+  opportunity letters and the value area) is the method J. Peter Steidlmayer devised at the
+  Chicago Board of Trade. Market Profile is a trademark of the Board of Trade of the City of
+  Chicago, Inc. (CBOT), part of CME Group.
