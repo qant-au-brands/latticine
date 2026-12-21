@@ -74,7 +74,8 @@ bar and marked as estimated.
 
 ## The View
 
-Click a bar on a chart (a click, not a drag) to open its path beside the chart:
+With **Path** on in a chart's toolbar, click a bar (a click, not a drag) to open its path
+beside the chart:
 
 - the bar's span in the exchange's own time, its open, high, low and close, its range in ticks
   when the instrument is set up, and its class;
@@ -90,7 +91,8 @@ Click a bar on a chart (a click, not a drag) to open its path beside the chart:
   rule ordered.
 
 **Path** in a chart's toolbar shades every bar by its class, with the counts and the levels
-read through above the chart. It is kept with the tab. On the sample files, gold's H1 file
+read through above the chart. It is kept with the tab, and turning it off closes the path
+beside the chart. On the sample files, gold's H1 file
 comes out 2,001 `data` and 3,888 `rule`: the minute files start later than the hourly one, and
 the hours before them have nothing shorter. AUDUSD M5 read from its own M1 file is `data`
 throughout.

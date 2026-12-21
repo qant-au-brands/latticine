@@ -213,8 +213,11 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         <button
           className={doc.path ? 'on' : ''}
           aria-pressed={!!doc.path}
-          onClick={() => set({path: !doc.path})}
-          title="Shade each bar by how the path inside it was built: from shorter bars, partly, or by the rule"
+          onClick={() => {
+            if (doc.path) setPicked(null);
+            set({path: !doc.path});
+          }}
+          title="Shade each bar by how the path inside it was built (from shorter bars, partly, or by the rule), and click a bar to see its path"
         >
           Path
         </button>
@@ -286,7 +289,7 @@ export function ChartWindow({doc, datasets, calendars, onChange}: Props) {
         ) : data.bars.t.length === 0 ? (
           <p className="muted">This file has no bars.</p>
         ) : (
-          <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={setPicked} />
+          <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} />
         )}
         {data && picked !== null && picked < data.bars.t.length && (
           <BarPathPanel

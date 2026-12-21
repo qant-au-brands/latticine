@@ -59,10 +59,10 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   account by default), and counted. Each trade keeps the path it took. Costs, forced exits at session edges and the rule
   come from a profile written as data (`profiles/`); the plain default has no costs. See
   [docs/simulator.md](docs/simulator.md), which sets out every hand-built case.
-- The path inside a bar: click a bar on a chart to see the order its high and low came in,
-  read through every shorter file of the same instrument (an H1 bar through its M5, M1 and S1
-  files) down to the shortest there is, with a stated rule only below that, and why. **Path**
-  in the toolbar shades every bar by how its path was built. See
+- The path inside a bar: **Path** in the toolbar shades every bar by how its path was built,
+  and a click on a bar then shows the order its high and low came in, read through every
+  shorter file of the same instrument (an H1 bar through its M5, M1 and S1 files) down to the
+  shortest there is, with a stated rule only below that, and why. See
   [docs/intrabar-path.md](docs/intrabar-path.md).
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the calendar says the market is shut.
