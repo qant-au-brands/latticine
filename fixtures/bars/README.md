@@ -5,8 +5,9 @@ Two kinds of file, for AUDUSD and XAUUSD:
 - **Raw:** one-minute bars for March 2026, kept exactly as exported (bytes unchanged) so the
   importer is tested on real-world input, defects included.
 - **Derived:** built from each instrument's full one-minute history by
-  `scripts/build-sample-bars.ts`, with the instrument's default calendar, exactly as the app
-  builds bars:
+  `scripts/build-sample-bars.ts`, with the app's own bar builder and the exchange whose symbol
+  patterns match the file (the script does not read the instrument files; for these two
+  symbols they name the same exchange):
 
 | Timeframe | Trading days | AUDUSD bars | XAUUSD bars |
 |---|---|---|---|
@@ -23,9 +24,10 @@ trading day, even for gold, whose first trade of the day is at 18:00). The scrip
 rows the importer drops (nine AUDUSD placeholder rows, one malformed XAUUSD line) and sums
 the nine negative AUDUSD volumes as zero. Over the whole history, 9,684 AUDUSD and 68,145
 XAUUSD minutes fall where today's calendars say the market is shut (older years kept other
-hours); they are kept in the bars they fall in. `packages/core/test/derived.test.ts` checks
-that every longer file is exactly what the app builds from a shorter one, and that the H1 file
-matches the raw March file.
+hours); they are kept in the bars they fall in. `packages/core/test/derived.test.ts` checks,
+over the days two files share, that each longer file is exactly what the app builds from a
+shorter one (so the D1 file is checked against the H1 file for its last 12 months only), and
+that the H1 file matches the raw March file.
 
 To rebuild them from a full history file (header and columns as below):
 

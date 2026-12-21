@@ -6,8 +6,9 @@
  *   M30 M15 M5 M1  the last 3 calendar months
  *
  * Windows are whole trading days, counted back from the month of the last trading day in the
- * file. Bars are built with the instrument's default calendar, exactly as the app builds them,
- * and written in the same format the app reads (times in UTC, each bar labelled by the instant
+ * file. Bars are built with the app's own bar builder and the exchange whose symbol patterns
+ * match the file (the instrument files are not read; for the shipped symbols they name the same
+ * exchange), and written in the same format the app reads (times in UTC, each bar labelled by the instant
  * it opens). The importer's rules apply to the source: placeholder, malformed and duplicate rows
  * are dropped. A negative volume (a counter overflow in some sources) is counted and summed as
  * zero, so higher timeframes are not corrupted by it.

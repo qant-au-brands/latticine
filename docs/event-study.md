@@ -106,7 +106,8 @@ of them.
 ## Determinism
 
 Every simulation draws from the seed and its own number, so the same request gives the same
-result, byte for byte. Change the seed to see how much the p-values move.
+result, byte for byte apart from the elapsed time each answer carries (`ms`). Change the seed
+to see how much the p-values move.
 
 ## Limits
 

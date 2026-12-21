@@ -17,7 +17,7 @@ from the next bar in which the market is open.
 | `enter` with one market order | Fills at the next open | On the other side: reverses at the next open. On the same side: ignored |
 | `enter` with stop or limit orders | Rest at their prices for `validBars` open bars (1 when left out); one filling cancels the rest | Ignored |
 | `exit` | Ignored | Closes at the next open |
-| `cancel` | Drops the resting entries | Nothing to drop |
+| `cancel` | Drops the resting entries, and a market entry still waiting for the next open bar | Nothing to drop |
 
 An entry can carry a stop and a target, each as a price or as a distance from the entry's fill
 price, and a size (1 when left out). They are fixed once set.
@@ -150,7 +150,7 @@ close fills at the next bar's open.
 | Bars | Orders | Expected |
 |---|---|---|
 | 11:00 100, 101, 99, 100.75; 12:00 100.75, 102.5, 100.5, 102.25 | Long at market, stop 98, target 102 | In at 100 at 11:00; out at the target, 102, at 12:00. Not ambiguous. Path: open, entry, low, high, close for each bar (both close above their opens) |
-| 12:00 100.75, 101.25, 97.5, 97.75; slippage 0.25 | The same | In at 100.25; out at the stop less slippage, 97.75. Gross −2.5, slippage paid 0.5 |
+| 12:00 100.75, 101.25, 97.5, 97.75; slippage 0.25 | The same | In at 100.25; out at the stop less slippage, 97.75. Gross -2.5, slippage paid 0.5 |
 | 11:00 100, 101, 99.75, 100.75 | Long stop at 100.5, stop 1 below the fill, target 2 above | In at 100.5 on the touch, stop 99.5 and target 102.5 untouched; closed at 100.75 when the data ends |
 
 ### Both Reachable (FX, Monday 2 March 2026)
@@ -169,7 +169,7 @@ close fills at the next bar's open.
 | 12:00 opens at 97 | Long from 100.25, stop 98 | Out at the open less slippage, 96.75, worse than the stop |
 | 12:00 opens at 103 | Long, target 102 | Out at the open, 103, better than the target, no slippage |
 | 11:00 opens at 101.5 | Long stop at 101 | In at the open plus slippage, 101.75 |
-| 12:00 100, 100.5, 99.75, 100.25; spread 0.5, no slippage | Short at market (sold at 100), stop 101 | Out at 101: the ask reaches 101 when the bid's high is 100.5. Gross −1, spread paid 0.5. On mid data only 0.25 of the spread is on the ask side, the stop is not reached, and the short is open at the end |
+| 12:00 100, 100.5, 99.75, 100.25; spread 0.5, no slippage | Short at market (sold at 100), stop 101 | Out at 101: the ask reaches 101 when the bid's high is 100.5. Gross -1, spread paid 0.5. On mid data only 0.25 of the spread is on the ask side, the stop is not reached, and the short is open at the end |
 
 ### An Exit at the End of the Session (FX, Monday 2 March 2026)
 
@@ -213,10 +213,11 @@ Bars at 15:00 and 16:00, a stray quote at 17:00 inside the pause (low 97), then 
 ## Checks
 
 - **The cases above**, each a test.
-- **Six planted faults**, each failing at least one case: always walking high first with no
+- **Six planted faults**, each of which failed at least one case when the simulator was built: always walking high first with no
   ambiguity check; filling a gap at the level instead of the open; letting closed bars fill;
   dropping the spread from buy-side triggers; ignoring finer bars; and a forced exit at the next
-  open instead of the bar's close.
+  open instead of the bar's close. They are not kept in this repository, so this records a
+  check that was run, not one a reader can repeat.
 - **The profile.** The default loads. A test ties the check's required fields and allowed
   values to the schema's. Each broken field gives a fault naming its path. The first matching
   cost row wins.

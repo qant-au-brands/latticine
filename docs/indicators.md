@@ -88,13 +88,15 @@ so restart it to see a new or changed one.
   groups by it.
 - `class`: a class exported by the library or by `packages/ta/src/own/`.
 - `pane`: `price` to draw over the bars, `separate` for a pane below.
+- `description`: optional, a sentence saying what the indicator measures.
 - `params`: `integer`, `number` (with `min`, `max`, `step`) or `choice` (with `options`).
 - `construct`: the constructor's arguments. `"$period"` is a parameter's value, `{"$class": "$smoothing"}`
   the class a choice names, `{"$new": "EMA", "args": ["$fast"]}` a new instance (as
   `macd.json` builds its three averages); anything else is passed as written.
 - `outputs`: what it writes. `from` is the result's field when the result is an object; `style`
-  can be `histogram`; `kind` is `number` (the default) or `bool`. The `reading` output is added
-  by itself when the class gives one.
+  can be `histogram`; `kind` is `number` (the default), `bool` for true or false, or `signal`
+  for a position (1 long, -1 short, 0 flat); `"lookAhead": 1` marks the one output allowed to
+  read the next bar. The `reading` output is added by itself when the class gives one.
 
 ## Keeping It Current
 
@@ -103,8 +105,9 @@ lists every indicator class the library exports that has no descriptor file and 
 `packages/ta/library-coverage.json`, and fails until each has one or the other. So a new release
 cannot add an indicator that Latticine silently leaves out.
 
-For every descriptor the tests check that the class exists, that each parameter is used and in
-range, that every declared output has values on a 600-bar series, that true or false outputs are
+For every descriptor the tests check that the class exists, that every `$name` in `construct`
+is a declared parameter and each default lies between its `min` and `max` (a parameter that
+`construct` never uses is not caught), that every declared output has values on a 600-bar series, that true or false outputs are
 0 or 1 and readings are +1, -1 or 0, and that no numeric field of the result is left undeclared.
 
 ## Adding Your Own Class

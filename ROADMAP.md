@@ -31,7 +31,8 @@ be built: sixteen major tasks, each broken into steps.
   goes through the look-ahead check.
 - **Judged against chance.** A figure comes with a p-value from simulation, corrected for the
   number of figures looked at. A result that does not pass is shown as such.
-- **Reproducible.** Random draws are seeded. A rerun on the same data gives the same bytes.
+- **Reproducible.** Random draws are seeded. A rerun on the same data gives the same result,
+  byte for byte once the elapsed time each answer carries is set aside.
 - **Limits are stated.** Where the data cannot settle something, such as the order of the high
   and low inside a bar, the tool says so and counts it.
 - **Tests and docs with every step.** Each step lands with tests on hand-built cases or
@@ -46,7 +47,8 @@ Built so far, at version 0.0.0 (the [README](README.md) has the detail):
 - A chart workbench on your own bar files, from one-second bars to daily, with exchanges and
   instruments held as data and edited in Settings.
 - 159 indicators declared as data, an expression language over them, and research columns
-  that never look ahead.
+  that never look ahead. The one exception is marked as such: the position of the perfect
+  equity curve, a yardstick for measuring only, which reads the next bar.
 - Two analyses: the event study and the seasonality grid.
 - A trade simulator that follows a path through each bar, reads shorter bars to settle the
   order of the high and low, and counts what it could not settle. The path inside any bar

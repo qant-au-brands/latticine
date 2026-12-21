@@ -94,14 +94,17 @@ would be by chance.
 **Simulations.** The default is 9,999 (from 999 to 99,999). The false-discovery correction
 needs the room: in a family of 149, a figure that passes alone needs a raw p of at most
 0.05 / 149, about 0.00034, and 999 simulations cannot give a p below 0.002. Max-T can pass a
-figure at any number of simulations, since its smallest value is 1 / (m + 1).
+figure at any number of simulations, since its smallest value is 1 / (m + 1). Figures times
+simulations may not pass 15,000,000 (about 120 MB held at once), so an M15 grid stops near
+25,800 simulations and an M30 grid near 51,200; a request over that is refused, with the most
+the grid can take.
 
 An H1 grid of a year takes about two seconds.
 
 ## Determinism
 
 Every simulation draws from the seed and its own number, so the same request gives the same
-result, byte for byte.
+result, byte for byte apart from the elapsed time each answer carries (`ms`).
 
 ## Limits
 

@@ -134,11 +134,19 @@ npm run typecheck
 It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other folders
 (separated by `:` on macOS and Linux, `;` on Windows). `LATTICINE_PORT` changes the port, and
 `LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`).
-The server only listens on 127.0.0.1, and refuses requests addressed to any other name.
+The server only listens on 127.0.0.1, and refuses requests addressed to any name but
+`127.0.0.1` or `localhost`.
 
-A file of more than about a million bars (a few months of one-second bars) is never read
-whole: it is indexed on first use and read by date range, and its chart shows From and To dates
-(the last 42 days, about 30 trading days, until you pick others).
+A file of more than about a million bars (under twelve days of one-second bars in a market
+that trades around the clock) is indexed on first use and read by date range, and its chart
+shows From and To dates (the last 42 days, about 30 trading days, until you pick others). The
+range you ask for is read into memory in one piece, so a very wide range on a very large file
+is slow and can fail. The [roadmap](ROADMAP.md#14-data-library) lifts that limit by separating
+import from analysis: a source file is imported once into a binary store, and analysis reads
+the store.
+
+Bar files are listed when the server starts, and a file is kept once it has been read. Restart
+the server to pick up a new file or one that has changed.
 
 Bar files are comma separated with a header row, one bar per row, times in UTC and each bar
 labelled by the minute (or second) it opens:

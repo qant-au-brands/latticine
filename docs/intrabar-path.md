@@ -102,7 +102,7 @@ throughout.
 | Route | Takes | Gives |
 |---|---|---|
 | `POST /api/bar-path` | `dataset`, `timeframe`, `t` (the bar's open, UTC seconds), and optionally `calendar` and `rule` | The bar, the instrument's tick and digits, the shorter bars of each level inside the bar, and the path: its class, waypoints, the levels used, the shortest timeframe reached, how many shortest bars the rule ordered, and which extreme came first |
-| `POST /api/path-coverage` | `dataset`, `timeframe`, and optionally `calendar`, `from` and `to` | The class of every bar on the chart, one letter a bar (`d`, `m` or `r`), the counts, and the levels there were to read |
+| `POST /api/path-coverage` | `dataset`, `timeframe`, and optionally `calendar`; `from` and `to` are read for a large file only, and any other file ignores them | The class of every bar on the chart, one letter a bar (`d`, `m` or `r`), the counts, and the levels there were to read |
 
 Both read the bars the chart reads, and both refuse a timeframe shorter than the file's own.
 
@@ -141,7 +141,8 @@ else changed.
 
 On the sample data, gold's 1,493 H1 bars from 3 August to 30 October 2026 read through its M5
 and M1 files are all `data`, in about 5 ms, since all three files come from the same minutes;
-AUDUSD's 18,430 M5 bars read through its M1 file are all `data` too. Six planted faults (levels
+AUDUSD's 18,430 M5 bars read through its M1 file are all `data` too. Six faults planted on 17 December 2026 (levels
 ignored, no going down a level, the tolerance ignored, the nearest rule reversed, the view not
-going below the first level, and a level counted as covering when it misses the low) each fail
-at least one test.
+going below the first level, and a level counted as covering when it misses the low) each failed
+at least one test. They are not kept in this repository, so this records a check that was run,
+not one a reader can repeat.

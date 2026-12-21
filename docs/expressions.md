@@ -64,7 +64,7 @@ From loosest to tightest:
 Brackets group as usual. True is 1 and false is 0, so a condition can be summed or multiplied.
 An unknown value (an indicator still warming up, a missing bar of another instrument) makes a
 comparison unknown, except that `unknown and false` is false and `unknown or true` is true.
-Dividing by zero, or a remainder of zero, is unknown.
+Dividing by zero, or taking a remainder by zero, is unknown.
 
 Inside a call, `name = value` names an argument when the call has one of that name
 (`MACD(slow = 30)`, `signal(long = ...)`), and is otherwise a comparison: `SMA(14, close = open)`
