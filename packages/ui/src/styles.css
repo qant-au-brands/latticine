@@ -1168,6 +1168,11 @@ table.results .small-p {
   overflow-wrap: anywhere;
 }
 
+.left-out {
+  color: var(--error);
+  margin: 4px 0 0;
+}
+
 .entries {
   display: flex;
   gap: 16px;

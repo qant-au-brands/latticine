@@ -8,9 +8,9 @@
   "properties": {
     "$schema": {"type": "string"},
     "symbol": {
-      "description": "As the data files name it, such as AUDUSD.",
+      "description": "As the data files name it, such as AUDUSD, in capital letters. A file whose symbol is in another case is still matched to it.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{0,31}$"
     },
     "name": {"type": "string", "minLength": 1},
     "description": {"type": "string"},

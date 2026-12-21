@@ -14,9 +14,13 @@ export interface TestServer {
   stop: () => Promise<void>;
 }
 
-/** Starts the real server on a free port, with an empty settings folder of its own. */
-export async function startServer(): Promise<TestServer> {
+/**
+ * Starts the real server on a free port, with a settings folder of its own: empty, or filled by
+ * `prepare` before the server reads it.
+ */
+export async function startServer(prepare?: (home: string) => void): Promise<TestServer> {
   const home = mkdtempSync(path.join(os.tmpdir(), 'latticine-home-'));
+  prepare?.(home);
   const child: ChildProcess = spawn(process.execPath, ['--import', 'tsx', 'packages/server/src/main.ts'], {
     cwd: repo,
     env: {...process.env, LATTICINE_PORT: '0', LATTICINE_HOME: home},

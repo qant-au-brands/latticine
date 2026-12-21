@@ -54,7 +54,7 @@ whose exchange is not there is refused, with the exchanges there are named:
 
 | Field | What it holds |
 |---|---|
-| `symbol`, `name`, `description` | The symbol as the data files name it; the file is named after it |
+| `symbol`, `name`, `description` | The symbol as the data files name it, in capital letters (a data file that writes it in another case still matches); the file is named after it |
 | `exchange` | The id of the exchange whose hours it trades in |
 | `kind` | `fx`, `metal`, `index`, `future`, `stock`, `crypto` or `other` |
 | `priceBasis` | What the prices in its files are: `bid`, `mid` or `last` |
@@ -96,6 +96,14 @@ Saving an exchange or an instrument writes your copy to `~/.latticine/exchanges/
 shipped file replaces it until you reset it, which deletes the copy; a new id is yours alone.
 The shipped files are never written to. Settings live in `~/.latticine/settings.json`.
 
+A file in those folders that cannot be used (damaged JSON, a failed check, a name that does not
+match its id) does not stop the app. It is left out, the start-up output names it with the
+reason, and Settings lists it under Files Left Out. Saving an entry under the same name writes
+a sound file over it. A damaged `settings.json` is treated the same way, with the defaults
+standing in until a setting is saved. A save is refused when a file is already there whose name
+differs from the new one only by case, because on a file system that ignores case one would
+overwrite the other.
+
 ## API
 
 | Route | Does |
@@ -103,7 +111,7 @@ The shipped files are never written to. Settings live in `~/.latticine/settings.
 | `GET /api/exchanges`, `GET /api/instruments` | Lists them, each as `{spec, source}`, where `source` is `shipped`, `changed` (your copy of a shipped one) or `user` |
 | `PUT /api/exchanges/<id>`, `PUT /api/instruments/<symbol>` | Saves your copy; a fault comes back as 400 with every fault named by its path |
 | `DELETE` on the same addresses | Deletes your copy |
-| `GET /api/settings`, `PUT /api/settings` | The settings, with the data and settings folders |
+| `GET /api/settings`, `PUT /api/settings` | The settings, with the data and settings folders and any files left out |
 
 The server listens on 127.0.0.1 only and answers only requests addressed to
 `127.0.0.1:<port>` or `localhost:<port>`, so a web page that points a name of its own at your

@@ -12,18 +12,35 @@ import {Markets} from './markets.ts';
 import {type BarPathRequest, type CoverageRequest, runBarPath, runCoverage} from './path.ts';
 import {indicatorList, series, type SeriesRequest} from './series.ts';
 
+/** A fault at start-up is one line and an exit, not a stack trace: it is read by whoever typed the command. */
+function cannotStart(why: string): never {
+  console.error(why);
+  process.exit(1);
+}
+
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 const dev = process.argv.includes('--dev');
 const host = '127.0.0.1';
 const port = Number(process.env.LATTICINE_PORT ?? 4810);
+if (!Number.isInteger(port) || port < 0 || port > 65535) cannotStart(`LATTICINE_PORT must be a port number from 0 to 65535, and it is "${process.env.LATTICINE_PORT}".`);
 const dataDirs = (process.env.LATTICINE_DATA ?? path.join(root, 'fixtures/bars')).split(path.delimiter).filter(Boolean);
 const home = process.env.LATTICINE_HOME ?? path.join(os.homedir(), '.latticine');
 const uiDist = path.join(root, 'packages/ui/dist');
 
+for (const dir of dataDirs) {
+  const info = await stat(dir).catch(() => null);
+  if (!info?.isDirectory()) cannotStart(`Latticine could not start: the data folder ${path.resolve(dir)} is not there. Set LATTICINE_DATA to the folder your bar files are in.`);
+}
 const markets = new Markets(root, home);
-await markets.load();
 const store = new DataStore(dataDirs, markets);
-await store.load();
+try {
+  await markets.load();
+  await store.load();
+} catch (error) {
+  cannotStart(`Latticine could not start: ${(error as Error).message}`);
+}
+
+const settingsInfo = () => ({settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d)), skipped: markets.skipped()});
 
 /**
  * The server answers only to its own address. A page on another site can point a name it
@@ -99,10 +116,10 @@ async function api(url: URL, req: http.IncomingMessage, res: http.ServerResponse
   }
   switch (url.pathname) {
     case '/api/settings': {
-      if (req.method === 'GET') return sendJson(res, 200, {settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d))});
+      if (req.method === 'GET') return sendJson(res, 200, settingsInfo());
       if (req.method !== 'PUT') return sendJson(res, 405, {error: 'GET or PUT only'});
       const faults = await markets.putSettings(await readBody(req));
-      return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, {settings: markets.settings(), home: path.resolve(home), data: dataDirs.map(d => path.resolve(d))});
+      return faults.length ? sendJson(res, 400, {error: faults.join('\n'), faults}) : sendJson(res, 200, settingsInfo());
     }
     case '/api/indicators':
       return sendJson(res, 200, indicatorList());
@@ -212,11 +229,17 @@ const server = http.createServer((req, res) => {
   });
 });
 
+const listenFault = (error: NodeJS.ErrnoException) =>
+  cannotStart(error.code === 'EADDRINUSE' ? `Port ${port} is in use. Is Latticine already running? Set LATTICINE_PORT to use another port.` : `Latticine could not start: ${error.message}`);
+server.once('error', listenFault);
+
 server.listen(port, host, () => {
+  server.off('error', listenFault);
   // Port 0 asks for any free port (the tests do this), so the real one is read back.
   const bound = (server.address() as {port: number}).port;
   ownHosts = new Set([`127.0.0.1:${bound}`, `localhost:${bound}`]);
   console.log(`Latticine on http://${host}:${bound}/ (${dev ? 'development' : 'built interface'})`);
   console.log(`data: ${dataDirs.join(', ')}`);
   console.log(`your exchanges, instruments and settings: ${home}`);
+  for (const {file, reason} of markets.skipped()) console.warn(`left out, and the app started without it: ${file} (${reason})`);
 });

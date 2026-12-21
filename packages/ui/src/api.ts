@@ -255,6 +255,8 @@ export interface SettingsInfo {
   home: string;
   /** The folders data files are read from. */
   data: string[];
+  /** Files in those settings folders that could not be read, each with the reason. The app started without them. */
+  skipped: {file: string; reason: string}[];
 }
 
 async function send<T>(method: 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {

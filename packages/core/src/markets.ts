@@ -39,7 +39,8 @@ export interface InstrumentSpec {
 }
 
 const EXCHANGE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const SYMBOL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+/** Capitals only: a symbol names its file, and two that differed by case alone would share one file on a file system that ignores case. */
+const SYMBOL = /^[A-Z0-9][A-Z0-9._-]{0,31}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^(\d{4}-)?\d\d-\d\d$/;
@@ -132,7 +133,7 @@ export function instrumentFaults(x: unknown, where = 'instrument'): string[] {
 
   for (const k of Object.keys(x)) if (!INSTRUMENT_FIELDS.has(k)) fault(`.${k}`, 'is not a known field');
   if (x.$schema !== undefined && typeof x.$schema !== 'string') fault('.$schema', 'must be text');
-  if (typeof x.symbol !== 'string' || !SYMBOL.test(x.symbol)) fault('.symbol', 'must be letters and digits, up to 32');
+  if (typeof x.symbol !== 'string' || !SYMBOL.test(x.symbol)) fault('.symbol', 'must be capital letters and digits, up to 32');
   if (typeof x.name !== 'string' || !x.name.trim()) fault('.name', 'must be a name');
   if (x.description !== undefined && typeof x.description !== 'string') fault('.description', 'must be text');
   if (typeof x.exchange !== 'string' || !EXCHANGE_ID.test(x.exchange)) fault('.exchange', 'must be an exchange id');

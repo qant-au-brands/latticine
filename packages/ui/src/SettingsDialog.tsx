@@ -1,4 +1,4 @@
-import {type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {Fragment, type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Calendar,
   exchangeFaults,
@@ -64,6 +64,12 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
   const leave = () => !Object.values(unsaved.current).some(Boolean) || window.confirm('Close without saving your changes?');
   const close = () => leave() && onClose();
 
+  // A save can mend a file that was left out, so the list of those is read again.
+  const saved = () => {
+    onChanged();
+    if (info?.skipped.length) api.settings().then(setInfo, e => setError(message(e)));
+  };
+
   const pickTheme = (theme: Theme) => {
     applyTheme(theme);
     setInfo(i => (i ? {...i, settings: {...i.settings, theme}} : i));
@@ -123,6 +129,26 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
                   ))}
                 </dl>
                 <p className="hint">Set by LATTICINE_HOME and LATTICINE_DATA when the server starts.</p>
+
+                {info.skipped.length > 0 && (
+                  <>
+                    <h3>Files Left Out</h3>
+                    <p className="left-out" role="status">
+                      {info.skipped.length === 1 ? "One file could not be read, so the app started without it." : `${info.skipped.length} files could not be read, so the app started without them.`}
+                    </p>
+                    <dl className="folders">
+                      {info.skipped.map(({file, reason}) => (
+                        <Fragment key={file}>
+                          <dt>
+                            <code>{file}</code>
+                          </dt>
+                          <dd>{reason}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                    <p className="hint">Mend or delete each file, then start the app again. Saving an exchange or an instrument under the same name also writes a sound file over a damaged one.</p>
+                  </>
+                )}
               </>
             ) : (
               !error && <p className="muted">Loading…</p>
@@ -132,7 +158,7 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
               entries={exchanges}
               onSaved={list => {
                 setExchanges(list);
-                onChanged();
+                saved();
               }}
               onUnsaved={dirty => {
                 unsaved.current.exchanges = dirty;
@@ -146,7 +172,7 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
               datasets={datasets}
               onSaved={list => {
                 setInstruments(list);
-                onChanged();
+                saved();
               }}
               onUnsaved={dirty => {
                 unsaved.current.instruments = dirty;
@@ -687,8 +713,8 @@ function InstrumentsPane(props: PaneProps<InstrumentSpec> & {exchanges: Exchange
         {editor.actions}
         {editor.status}
         <div className="settings-grid">
-          <Field label="Symbol" hint={isNew ? 'As the data files name it, such as AUDUSD.' : 'Fixed once saved. Duplicate to make a new one.'}>
-            <input type="text" value={draft.symbol} disabled={!isNew} spellCheck={false} onChange={e => set({symbol: e.target.value})} />
+          <Field label="Symbol" hint={isNew ? 'As the data files name it, such as AUDUSD. Held in capitals.' : 'Fixed once saved. Duplicate to make a new one.'}>
+            <input type="text" value={draft.symbol} disabled={!isNew} spellCheck={false} onChange={e => set({symbol: e.target.value.toUpperCase()})} />
           </Field>
           <Field label="Name">
             <input type="text" value={draft.name} onChange={e => set({name: e.target.value})} />

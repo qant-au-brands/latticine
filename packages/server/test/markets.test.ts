@@ -103,6 +103,18 @@ describe('exchanges and instruments', () => {
     expect(existsSync(path.join(server.home, 'instruments/AUDUSD.json'))).toBe(false);
   });
 
+  it('takes a symbol in capitals only, so two symbols cannot differ by case and share one file', async () => {
+    const audusd = (await list('instruments')).find(e => e.spec.symbol === 'AUDUSD')!.spec;
+    const lower = await send(server.port, 'PUT', '/api/instruments/testsym', {...audusd, symbol: 'testsym'});
+    expect(lower.status).toBe(400);
+    expect((lower.json() as {faults: string[]}).faults).toEqual(['instrument.symbol: must be capital letters and digits, up to 32']);
+    expect(existsSync(path.join(server.home, 'instruments/testsym.json'))).toBe(false);
+    const upper = await send(server.port, 'PUT', '/api/instruments/TESTSYM', {...audusd, symbol: 'TESTSYM'});
+    expect(upper.status).toBe(200);
+    expect((await list('instruments')).map(e => e.spec.symbol)).toEqual(['AUDUSD', 'TESTSYM', 'XAUUSD']);
+    expect((await request(server.port, 'DELETE', '/api/instruments/TESTSYM', {'content-type': 'application/json'})).status).toBe(200);
+  });
+
   it('refuses an unsound entry and names each fault', async () => {
     const bad = await send(server.port, 'PUT', '/api/exchanges/broken', {id: 'broken', name: 'x', timezone: 'Mars/Olympus', dayStart: '9am', weekdays: []});
     expect(bad.status).toBe(400);

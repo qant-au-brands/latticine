@@ -138,6 +138,8 @@ npm run typecheck
 It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other folders
 (separated by `:` on macOS and Linux, `;` on Windows). `LATTICINE_PORT` changes the port, and
 `LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`).
+A port already in use, or a data folder that is not there, is answered in one line. A damaged
+file in the settings folder is left out and named, and the app starts without it.
 The server only listens on 127.0.0.1, and refuses requests addressed to any name but
 `127.0.0.1` or `localhost`.
 

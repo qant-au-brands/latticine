@@ -21,6 +21,12 @@ export interface Entry<T> {
   source: Source;
 }
 
+/** A file in a settings folder that could not be used, and why. The app starts without it. */
+export interface Skipped {
+  file: string;
+  reason: string;
+}
+
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -40,7 +46,7 @@ export function settingsFaults(x: unknown): string[] {
 }
 
 interface Kind<T> {
-  folder: string;
+  folder: 'exchanges' | 'instruments';
   idOf: (spec: T) => string;
   parse: (json: unknown) => T;
   faults: (json: unknown) => string[];
@@ -68,25 +74,42 @@ function fileFor(id: string): string {
   return `${id}.json`;
 }
 
-async function readFolder<T>(dir: string, kind: Kind<T>): Promise<T[]> {
+/** The JSON files in a folder, by name; none when the folder is not there. */
+async function jsonFiles(dir: string): Promise<string[]> {
   const names = await readdir(dir).catch((e: NodeJS.ErrnoException) => {
     if (e.code === 'ENOENT') return [] as string[];
     throw e;
   });
-  const specs: T[] = [];
-  for (const name of names.filter(n => n.endsWith('.json')).sort()) {
-    const where = path.join(dir, name);
-    let spec: T;
-    try {
-      spec = kind.parse(JSON.parse(await readFile(where, 'utf8')));
-      kind.check?.(spec);
-    } catch (error) {
-      throw new Error(`${where}: ${(error as Error).message}`);
-    }
-    if (fileFor(kind.idOf(spec)) !== name) throw new Error(`${where}: the file must be named ${kind.idOf(spec)}.json`);
-    specs.push(spec);
+  return names.filter(n => n.endsWith('.json')).sort();
+}
+
+function fromJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`not valid JSON: ${(error as Error).message}`);
   }
-  return specs;
+}
+
+/**
+ * Reads a folder entry by entry. A file that cannot be used is left out and kept with its
+ * reason: one damaged file must not take the other entries, or the app, down with it.
+ */
+async function readFolder<T>(dir: string, kind: Kind<T>): Promise<{specs: T[]; skipped: Skipped[]}> {
+  const specs: T[] = [];
+  const skipped: Skipped[] = [];
+  for (const name of await jsonFiles(dir)) {
+    const file = path.join(dir, name);
+    try {
+      const spec = kind.parse(fromJson(await readFile(file, 'utf8')));
+      kind.check?.(spec);
+      if (fileFor(kind.idOf(spec)) !== name) throw new Error(`the file must be named ${kind.idOf(spec)}.json`);
+      specs.push(spec);
+    } catch (error) {
+      skipped.push({file, reason: (error as Error).message.replaceAll('\n', '; ')});
+    }
+  }
+  return {specs, skipped};
 }
 
 /** Writes a file whole or not at all. */
@@ -108,6 +131,7 @@ export class Markets {
   #exchanges: Entry<ExchangeSpec>[] = [];
   #instruments: Entry<InstrumentSpec>[] = [];
   #settings: Settings = DEFAULT_SETTINGS;
+  #skipped: Record<'exchanges' | 'instruments' | 'settings', Skipped[]> = {exchanges: [], instruments: [], settings: []};
 
   constructor(shippedRoot: string, home: string) {
     this.shippedRoot = shippedRoot;
@@ -117,20 +141,27 @@ export class Markets {
   async load(): Promise<void> {
     this.#exchanges = await this.#merged(EXCHANGES);
     this.#instruments = await this.#merged(INSTRUMENTS);
-    const text = await readFile(path.join(this.home, 'settings.json'), 'utf8').catch(() => null);
-    if (text !== null) {
-      const json = JSON.parse(text) as unknown;
+    const file = path.join(this.home, 'settings.json');
+    const text = await readFile(file, 'utf8').catch(() => null);
+    this.#skipped.settings = [];
+    if (text === null) return;
+    try {
+      const json = fromJson(text);
       const faults = settingsFaults(json);
-      if (faults.length) throw new Error(`${path.join(this.home, 'settings.json')}: ${faults.join('; ')}`);
+      if (faults.length) throw new Error(faults.join('; '));
       this.#settings = {...DEFAULT_SETTINGS, ...(json as Partial<Settings>)};
+    } catch (error) {
+      // The defaults stand in, and the next setting saved writes a sound file over this one.
+      this.#skipped.settings = [{file, reason: (error as Error).message}];
     }
   }
 
   async #merged<T>(kind: Kind<T>): Promise<Entry<T>[]> {
     const shipped = await readFolder(path.join(this.shippedRoot, kind.folder), kind);
     const user = await readFolder(path.join(this.home, kind.folder), kind);
-    const entries = new Map<string, Entry<T>>(shipped.map(spec => [kind.idOf(spec), {spec, source: 'shipped'}]));
-    for (const spec of user) {
+    this.#skipped[kind.folder] = [...shipped.skipped, ...user.skipped];
+    const entries = new Map<string, Entry<T>>(shipped.specs.map(spec => [kind.idOf(spec), {spec, source: 'shipped'}]));
+    for (const spec of user.specs) {
       const id = kind.idOf(spec);
       entries.set(id, {spec, source: entries.has(id) ? 'changed' : 'user'});
     }
@@ -147,6 +178,11 @@ export class Markets {
 
   settings(): Settings {
     return this.#settings;
+  }
+
+  /** The files left out when the folders were last read, each with its reason. */
+  skipped(): Skipped[] {
+    return [...this.#skipped.exchanges, ...this.#skipped.instruments, ...this.#skipped.settings];
   }
 
   /** Saves a user copy. Returns the faults instead when the entry is not sound. */
@@ -179,6 +215,7 @@ export class Markets {
     const next = {...this.#settings, ...(json as Partial<Settings>)};
     await writeAtomic(path.join(this.home, 'settings.json'), `${JSON.stringify(next, null, 2)}\n`);
     this.#settings = next;
+    this.#skipped.settings = [];
     return [];
   }
 
@@ -192,7 +229,12 @@ export class Markets {
     } catch (error) {
       return [(error as Error).message];
     }
-    await writeAtomic(path.join(this.home, kind.folder, fileFor(id)), `${JSON.stringify(spec, null, 2)}\n`);
+    const folder = path.join(this.home, kind.folder);
+    const name = fileFor(id);
+    // On a file system that ignores case the write below would replace this other file, and the entry in it.
+    const clash = (await jsonFiles(folder)).find(n => n !== name && n.toLowerCase() === name.toLowerCase());
+    if (clash) return [`${path.join(folder, clash)} is in the way: its name and ${name} differ only by case, so one would overwrite the other. Rename or delete that file first.`];
+    await writeAtomic(path.join(folder, name), `${JSON.stringify(spec, null, 2)}\n`);
     await this.#reload(kind);
     return [];
   }
