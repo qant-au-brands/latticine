@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {parseBarsCsv} from '../src/index.ts';
+import {generateCsv} from '../../../scripts/generate-bars.ts';
+import {BarReader, emptyBars, parseBarsCsv} from '../src/index.ts';
 
 const HEADER = '<TICKER>,<DTYYYYMMDD>,<TIME>,<OPEN>,<HIGH>,<LOW>,<CLOSE>,<VOL>';
 const one = (row: string) => parseBarsCsv(`${HEADER}\n${row}\n`);
@@ -95,5 +96,80 @@ describe('dates, times and numbers the importer reads', () => {
     const started = performance.now();
     expect(one(`X,20260302,000000,${'1'.repeat(200_000)}x,2,0.5,1.5,10`).report.malformed).toBe(1);
     expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('reading a file a block at a time', () => {
+  /** The text read through one reader, in blocks of whole lines cut after the lines numbered in `cuts`. */
+  const inBlocks = (text: string, cuts: number[]) => {
+    const ends: number[] = [];
+    let at = -1;
+    for (let line = 1; (at = text.indexOf('\n', at + 1)) !== -1; line++) if (cuts.includes(line)) ends.push(at + 1);
+    const reader = new BarReader();
+    const bars = emptyBars();
+    let from = 0;
+    for (const end of [...ends, text.length]) {
+      if (end === from && from > 0) continue;
+      const block = reader.push(text.slice(from, end));
+      for (const key of ['t', 'o', 'h', 'l', 'c', 'v'] as const) bars[key].push(...block[key]);
+      from = end;
+    }
+    if (reader.report.outOfOrder > 0) {
+      const order = reader.order(bars.t);
+      for (const key of ['t', 'o', 'h', 'l', 'c', 'v'] as const) bars[key] = Array.from(order, i => bars[key][i]!);
+    }
+    return {symbol: reader.symbol, bars, report: reader.report};
+  };
+
+  /** A small seeded source of whole numbers below `n`, so a failing cut can be found again. */
+  const below = (seed: number) => {
+    let state = seed >>> 0;
+    return (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * n);
+    };
+  };
+
+  const rows = (count: number, from = 0) =>
+    Array.from({length: count}, (_, i) => `X,20260302,${String(Math.floor((from + i) / 60)).padStart(2, '0')}:${String((from + i) % 60).padStart(2, '0')},1,2,0.5,1.5,${i}`);
+
+  const files: [string, string][] = [
+    ['a generated file with every kind of refused row', generateCsv({bars: 600, seed: 5, faults: true}).text],
+    ['rows out of time order, with times seen twice', `${[HEADER, ...rows(40, 100), ...rows(30, 0), ...rows(50, 90)].join('\n')}\n`],
+    ['bars for one time next to each other', `${[HEADER, ...rows(5), ...rows(5, 4), ...rows(5, 8)].join('\n')}\n`],
+    ['two-character line endings, blank lines and no line ending at the end', [HEADER, ...rows(20), '', '', ...rows(20, 20), 'X,20260230,00:00,1,2,0.5,1.5,1', ...rows(5, 40)].join('\r\n')],
+    ['filler rows, a negative volume and a high below the low', `${[HEADER, 'X,20260302,00:00,0,0,0,0,0', ...rows(10, 1), 'X,20260302,00:20,1,0.4,0.5,1.5,-3'].join('\n')}\n`],
+    ['a header and nothing else', `${HEADER}\n`],
+  ];
+
+  it.each(files)('gives the bars and report of the whole read wherever the cuts fall: %s', (_name, text) => {
+    const whole = parseBarsCsv(text);
+    const lines = text.split('\n').length;
+    const pick = below(11);
+    for (let trial = 0; trial < 40; trial++) {
+      const cuts = Array.from({length: 1 + pick(6)}, () => 1 + pick(lines));
+      expect(inBlocks(text, cuts), `cut after lines ${cuts.join(', ')}`).toEqual(whole);
+    }
+    // And a block for every line.
+    expect(inBlocks(text, Array.from({length: lines}, (_, i) => i + 1))).toEqual(whole);
+  });
+
+  it('drops a second bar for a time when the cut falls between the two, and counts a row out of order across a cut', () => {
+    const text = `${[HEADER, ...rows(3), ...rows(1, 2), ...rows(1, 1), ...rows(2, 5)].join('\n')}\n`;
+    const {bars, report} = inBlocks(text, [4, 5]);
+    expect(report).toMatchObject({rows: 7, bars: 5, duplicates: 2, outOfOrder: 1});
+    expect(bars.t.map(iso)).toEqual(['2026-03-02T00:00:00', '2026-03-02T00:01:00', '2026-03-02T00:02:00', '2026-03-02T00:05:00', '2026-03-02T00:06:00']);
+    // Of the bars for one time, the first in the file is the one kept.
+    expect(bars.v).toEqual([0, 1, 2, 0, 1]);
+  });
+
+  it('names a refused row by its line in the file, not its line in the block', () => {
+    const text = `${[HEADER, ...rows(6), 'X,02/03/2026,00:10,1,2,0.5,1.5,1', ...rows(2, 20)].join('\n')}\n`;
+    expect(inBlocks(text, [1, 3, 7]).report).toMatchObject({malformed: 1, notYearFirst: 1, malformedLines: [8], rows: 9, bars: 8});
+  });
+
+  it('needs the header at the start of the first block', () => {
+    expect(() => new BarReader().push('')).toThrow('no date column in header');
+    expect(() => parseBarsCsv('')).toThrow('no date column in header');
   });
 });
