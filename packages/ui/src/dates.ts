@@ -12,6 +12,15 @@ export const fromInput = (text: string): number | undefined => {
   return Number(m[1]) * 10_000 + Number(m[2]) * 100 + Number(m[3]);
 };
 
+/** Whether a value is a day as yyyymmdd: a whole number with a year from FIRST_YEAR to 9999, a month and a day of the month. */
+export const isDay = (v: unknown): v is number => {
+  if (typeof v !== 'number' || !Number.isInteger(v)) return false;
+  const year = Math.floor(v / 10_000);
+  const month = Math.floor(v / 100) % 100;
+  const day = v % 100;
+  return year >= FIRST_YEAR && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
+};
+
 /** UTC seconds to the UTC date, yyyymmdd. */
 export const ymdOfSeconds = (seconds: number) => {
   const d = new Date(seconds * 1000);

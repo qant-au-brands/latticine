@@ -1,0 +1,124 @@
+{
+  "about": "The state the interface keeps: saved tabs are checked as they are read, a fault in one tab stays in that tab, and nothing outlives what it belongs to.",
+  "tests": [
+    "packages/ui/test/saved.test.ts",
+    "packages/ui/test/legend.test.ts",
+    "packages/ui/test/boundary.test.tsx"
+  ],
+  "faults": [
+    {
+      "name": "the saved tabs are taken as they are",
+      "file": "packages/ui/src/model.ts",
+      "old": "if (saved && Array.isArray(saved.docs)) return readSaved(saved);",
+      "new": "if (saved && Array.isArray(saved.docs)) return {...saved, unknownTabs: []};"
+    },
+    {
+      "name": "a saved tab of an unknown kind is dropped",
+      "file": "packages/ui/src/model.ts",
+      "old": "      unknownTabs.push(tab);\n",
+      "new": ""
+    },
+    {
+      "name": "a saved tab of an unknown kind is not saved again",
+      "file": "packages/ui/src/model.ts",
+      "old": "JSON.stringify({docs: [...docs, ...unknownTabs], active})",
+      "new": "JSON.stringify({docs, active})"
+    },
+    {
+      "name": "a bound that is not a day is kept",
+      "file": "packages/ui/src/model.ts",
+      "old": "from: isDay(v.from) ? v.from : undefined,",
+      "new": "from: v.from as number,"
+    },
+    {
+      "name": "a month of 13 is taken as a day",
+      "file": "packages/ui/src/dates.ts",
+      "old": "month >= 1 && month <= 12 &&",
+      "new": "month >= 1 &&"
+    },
+    {
+      "name": "a year before 1900 is taken as a day",
+      "file": "packages/ui/src/dates.ts",
+      "old": "return year >= FIRST_YEAR && year <= 9999 &&",
+      "new": "return year <= 9999 &&"
+    },
+    {
+      "name": "a tab with a number of the wrong type is shown",
+      "file": "packages/ui/src/model.ts",
+      "old": "  if (!isNumber(v.simulations) || !isNumber(v.seed)) return null;\n",
+      "new": ""
+    },
+    {
+      "name": "an event study with no file is shown",
+      "file": "packages/ui/src/model.ts",
+      "old": "isList(v.datasets, isText) && v.datasets.length > 0 &&",
+      "new": "isList(v.datasets, isText) &&"
+    },
+    {
+      "name": "a timeframe this build does not have is shown",
+      "file": "packages/ui/src/model.ts",
+      "old": "if (!isText(v.uid) || !isTimeframe(v.timeframe)) return null;",
+      "new": "if (!isText(v.uid)) return null;"
+    },
+    {
+      "name": "a damaged item of a chart is kept",
+      "file": "packages/ui/src/model.ts",
+      "old": "indicators: v.indicators.filter(isItem),",
+      "new": "indicators: v.indicators,"
+    },
+    {
+      "name": "two tabs with one id are both shown",
+      "file": "packages/ui/src/model.ts",
+      "old": "if (!doc || seen.has(doc.uid)) continue;",
+      "new": "if (!doc) continue;"
+    },
+    {
+      "name": "the open tab can be one that is not there",
+      "file": "packages/ui/src/model.ts",
+      "old": "isText(saved.active) && seen.has(saved.active) ? saved.active",
+      "new": "isText(saved.active) ? saved.active"
+    },
+    {
+      "name": "a fault while a tab is drawn is not caught",
+      "file": "packages/ui/src/Boundary.tsx",
+      "old": "    return {fault};\n",
+      "new": "    return {fault: fault && undefined};\n"
+    },
+    {
+      "name": "the fault of one tab follows to the next",
+      "file": "packages/ui/src/App.tsx",
+      "old": "<Boundary key={current.uid} what=\"This tab\"",
+      "new": "<Boundary what=\"This tab\""
+    },
+    {
+      "name": "Close This Tab closes nothing",
+      "file": "packages/ui/src/App.tsx",
+      "old": "onCloseTab={() => close(current.uid)}",
+      "new": "onCloseTab={() => {}}"
+    },
+    {
+      "name": "nothing says that a saved tab is not shown",
+      "file": "packages/ui/src/App.tsx",
+      "old": "{unknownTabs.length > 0 && (",
+      "new": "{unknownTabs.length > 1 && ("
+    },
+    {
+      "name": "the pointer index outlives its bars",
+      "file": "packages/ui/src/legend.ts",
+      "old": "pointer && pointer.of === bars ?",
+      "new": "pointer ?"
+    },
+    {
+      "name": "the legend reads past the last bar",
+      "file": "packages/ui/src/legend.ts",
+      "old": "Math.min(Math.max(pointer.i, 0), n - 1)",
+      "new": "pointer.i"
+    },
+    {
+      "name": "a chart with no bars reads a bar",
+      "file": "packages/ui/src/legend.ts",
+      "old": "  if (n === 0) return null;\n",
+      "new": ""
+    }
+  ]
+}

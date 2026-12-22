@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import type {CalendarSpec} from '@latticine/core';
 import {api, type DatasetInfo, type ImportState} from './api.ts';
+import {Boundary} from './Boundary.tsx';
 import {ChartWindow} from './ChartWindow.tsx';
 import {EventWindow} from './EventWindow.tsx';
 import {ImportList} from './ImportList.tsx';
@@ -10,12 +11,24 @@ import {SeasonWindow} from './SeasonWindow.tsx';
 import {SettingsDialog} from './SettingsDialog.tsx';
 import {applyTheme} from './theme.ts';
 
+/** The app, inside the last thing that catches a fault: one in a tab is caught around that tab, and one anywhere else here. */
 export function App() {
+  return (
+    <Boundary what="The page">
+      <Workspace />
+    </Boundary>
+  );
+}
+
+function Workspace() {
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
   const [imports, setImports] = useState<ImportState[]>([]);
   const [calendars, setCalendars] = useState<CalendarSpec[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [{docs, active}, setState] = useState(loadDocs);
+  // Saved tabs of a kind this build does not know stay as they were read, for the life of the page.
+  const [saved] = useState(loadDocs);
+  const unknownTabs = saved.unknownTabs;
+  const [{docs, active}, setState] = useState({docs: saved.docs, active: saved.active});
   const [dialogOpen, setDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -61,7 +74,7 @@ export function App() {
     );
   }, []);
 
-  useEffect(() => saveDocs(docs, active), [docs, active]);
+  useEffect(() => saveDocs(docs, active, unknownTabs), [docs, active, unknownTabs]);
 
   const openDialog = () => {
     listAgain();
@@ -140,14 +153,23 @@ export function App() {
 
       <main className="workspace">
         {error && <p className="error">Could not reach the Latticine server: {error}</p>}
+        {unknownTabs.length > 0 && (
+          <p className="muted">
+            {unknownTabs.length === 1
+              ? '1 saved tab is of a kind this version does not know, and is not shown. It is kept for a version that does.'
+              : `${unknownTabs.length} saved tabs are of a kind this version does not know, and are not shown. They are kept for a version that does.`}
+          </p>
+        )}
         {current ? (
-          current.kind === 'chart' ? (
-            <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} generation={generation} importing={importing(current.dataset)} onListAgain={listAgain} onChange={update} />
-          ) : current.kind === 'season' ? (
-            <SeasonWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
-          ) : (
-            <EventWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
-          )
+          <Boundary key={current.uid} what="This tab" onCloseTab={() => close(current.uid)}>
+            {current.kind === 'chart' ? (
+              <ChartWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} generation={generation} importing={importing(current.dataset)} onListAgain={listAgain} onChange={update} />
+            ) : current.kind === 'season' ? (
+              <SeasonWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+            ) : (
+              <EventWindow key={current.uid} doc={current} datasets={datasets} calendars={calendars} onChange={update} />
+            )}
+          </Boundary>
         ) : (
           !error && (
             <div className="empty">

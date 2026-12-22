@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import uPlot from 'uplot';
 import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
+import {legendBar} from './legend.ts';
 import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
 import {paneNumber} from './panes.ts';
@@ -58,8 +59,9 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
   const view = useRef<{key: BarsResponse; min: number; max: number} | null>(null);
-  const [cursor, setCursor] = useState<number | null>(null);
   const bars = data.bars;
+  // The bar under the pointer, with the bars it is a bar of: an index does not outlive them.
+  const [cursor, setCursor] = useState<{of: typeof bars; i: number} | null>(null);
   const n = bars.t.length;
   const decimals = useMemo(() => priceDecimals(bars.c), [bars]);
   const timezone = calendar?.timezone ?? 'UTC';
@@ -140,7 +142,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
     const onCursor = (u: uPlot) => {
       cancelAnimationFrame(frame);
       const idx = u.cursor.idx;
-      frame = requestAnimationFrame(() => setCursor(idx ?? null));
+      frame = requestAnimationFrame(() => setCursor(idx == null ? null : {of: bars, i: idx}));
     };
     const common = (extra: Partial<uPlot.Options>, last: boolean): Partial<uPlot.Options> => ({
       legend: {show: false},
@@ -245,29 +247,33 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
     } else plots.forEach(u => u.redraw(false));
   }, [classes, picked, classColours]);
 
-  const i = cursor ?? n - 1;
+  const i = legendBar(cursor, bars, n);
   const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));
 
   return (
     <div className="chart">
       <div className="legend">
-        <span className="legend-time">{label(i)}</span>
-        <span>O {fmt(bars.o[i])}</span>
-        <span>H {fmt(bars.h[i])}</span>
-        <span>L {fmt(bars.l[i])}</span>
-        <span>C {fmt(bars.c[i])}</span>
-        <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
-        {indicators.map(p =>
-          p.outputs.map(o => {
-            const v = o.values[i];
-            const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : paneNumber(v);
-            return (
-              <span key={`${p.uid}-${o.key}`} className="legend-indicator" title={o.looksAhead ? `Worked out from ${o.looksAhead.join(', ')}, which reads the next bar` : undefined}>
-                {o.label} {text}
-                {o.looksAhead ? <em className="muted"> looks ahead</em> : null}
-              </span>
-            );
-          })
+        {i !== null && (
+          <>
+            <span className="legend-time">{label(i)}</span>
+            <span>O {fmt(bars.o[i])}</span>
+            <span>H {fmt(bars.h[i])}</span>
+            <span>L {fmt(bars.l[i])}</span>
+            <span>C {fmt(bars.c[i])}</span>
+            <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
+            {indicators.map(p =>
+              p.outputs.map(o => {
+                const v = o.values[i];
+                const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : paneNumber(v);
+                return (
+                  <span key={`${p.uid}-${o.key}`} className="legend-indicator" title={o.looksAhead ? `Worked out from ${o.looksAhead.join(', ')}, which reads the next bar` : undefined}>
+                    {o.label} {text}
+                    {o.looksAhead ? <em className="muted"> looks ahead</em> : null}
+                  </span>
+                );
+              })
+            )}
+          </>
         )}
       </div>
       <div className="panes" ref={host} />
