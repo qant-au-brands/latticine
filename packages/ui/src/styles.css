@@ -207,6 +207,17 @@ button.primary {
   color: var(--text);
 }
 
+/* Lines about the whole page, between the tabs and the workspace. */
+.app-notes {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-notes p {
+  margin: 0;
+  padding: 8px 16px;
+}
+
 .workspace {
   flex: 1;
   min-height: 0;

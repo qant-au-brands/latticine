@@ -194,15 +194,21 @@ function Workspace() {
         </nav>
       )}
 
+      {/* Lines about the whole page stand above the workspace, which lays what is in it side by side: inside it, a line took width from the open tab. */}
+      {(error || unknownTabs.length > 0) && (
+        <div className="app-notes">
+          {error && <p className="error">Could not reach the Latticine server: {error}</p>}
+          {unknownTabs.length > 0 && (
+            <p className="muted">
+              {unknownTabs.length === 1
+                ? '1 saved tab is of a kind this version does not know, and is not shown. It is kept for a version that does.'
+                : `${unknownTabs.length} saved tabs are of a kind this version does not know, and are not shown. They are kept for a version that does.`}
+            </p>
+          )}
+        </div>
+      )}
+
       <main className="workspace">
-        {error && <p className="error">Could not reach the Latticine server: {error}</p>}
-        {unknownTabs.length > 0 && (
-          <p className="muted">
-            {unknownTabs.length === 1
-              ? '1 saved tab is of a kind this version does not know, and is not shown. It is kept for a version that does.'
-              : `${unknownTabs.length} saved tabs are of a kind this version does not know, and are not shown. They are kept for a version that does.`}
-          </p>
-        )}
         {current ? (
           <div className="tab-panel" role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(current.uid)}>
             <Boundary key={current.uid} what="This tab" onCloseTab={() => close(current.uid, true)}>

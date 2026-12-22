@@ -2,7 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {App} from '../src/App.tsx';
 import type {SeasonDoc} from '../src/model.ts';
-import {render, screen, serve, userEvent, within} from './page.ts';
+import {refuse, render, screen, serve, userEvent, within} from './page.ts';
 
 // Nothing once caught a fault while the page was drawn, so one fault left an empty page; and a
 // saved tab this build could not draw did it on every start. Here a seasonality tab on the
@@ -95,10 +95,38 @@ describe('a saved tab of a kind this build does not know', () => {
     expect(saved().docs).toEqual([portfolio, {...portfolio, uid: 'q'}]);
   });
 
+  it('says so above the workspace, where the line takes nothing from the open tab', async () => {
+    // The workspace lays what is in it side by side, so a line inside it took half the width from the tab.
+    localStorage.setItem('latticine.docs.v2', JSON.stringify({docs: [portfolio, season('b', 'CALM')], active: 'b'}));
+    render(<App />);
+    const line = await screen.findByText(/^1 saved tab is of a kind/);
+    const workspace = screen.getByRole('main');
+    expect(workspace.contains(line)).toBe(false);
+    expect([...workspace.children]).toEqual([screen.getByRole('tabpanel')]);
+  });
+
   it('says nothing when every saved tab is known', async () => {
     localStorage.setItem('latticine.docs.v2', JSON.stringify({docs: [season('b', 'CALM')], active: 'b'}));
     render(<App />);
     expect(await screen.findByText('The grid of CALM')).toBeTruthy();
     expect(screen.queryByText(/does not know/)).toBeNull();
+  });
+});
+
+describe('the line for a server that cannot be reached', () => {
+  it('stands above the workspace, and the open tab keeps the whole of it', async () => {
+    serve({
+      '/api/exchanges': refuse(500, 'no answer'),
+      '/api/datasets': [file('CALM')],
+      '/api/imports': [],
+      '/api/settings': {settings: {theme: 'system'}, home: 'home', data: ['data'], store: 'store', readBars: 1000, skipped: []},
+    });
+    localStorage.setItem('latticine.docs.v2', JSON.stringify({docs: [season('b', 'CALM')], active: 'b'}));
+    render(<App />);
+    const line = await screen.findByText(/^Could not reach the Latticine server/);
+    const workspace = screen.getByRole('main');
+    expect(workspace.contains(line)).toBe(false);
+    expect([...workspace.children]).toEqual([screen.getByRole('tabpanel')]);
+    expect(screen.getByText('The grid of CALM')).toBeTruthy();
   });
 });

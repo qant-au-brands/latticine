@@ -545,6 +545,24 @@
       "tests": [
         "packages/ui/test/chartWindow.test.tsx"
       ]
+    },
+    {
+      "name": "a line about saved tabs is put inside the workspace, beside the open tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": "      <main className=\"workspace\">\n        {current ? (",
+      "new": "      <main className=\"workspace\">\n        {unknownTabs.length > 0 && <p className=\"muted\">Some saved tabs are not shown.</p>}\n        {current ? (",
+      "tests": [
+        "packages/ui/test/boundary.test.tsx"
+      ]
+    },
+    {
+      "name": "a line about the server is put inside the workspace, beside the open tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": "      <main className=\"workspace\">\n        {current ? (",
+      "new": "      <main className=\"workspace\">\n        {error && <p className=\"error\">The server could not be reached.</p>}\n        {current ? (",
+      "tests": [
+        "packages/ui/test/boundary.test.tsx"
+      ]
     }
   ]
 }
