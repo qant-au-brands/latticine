@@ -1,0 +1,185 @@
+{
+  "about": "The vendor scripts: a release is taken only when its tag is at the commit expected and the copy is as published, git says why a fetch failed, and whatever stops a refresh leaves the vendored folder as it was.",
+  "tests": [
+    "packages/server/test/vendorScripts.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "a tag at another commit than the one expected is taken",
+      "file": "scripts/vendor-common.sh",
+      "old": "[ \"$found\" = \"$commit\" ] ||\n    stop \"Tag $tag of",
+      "new": "[ -n \"$found\" ] ||\n    stop \"Tag $tag of"
+    },
+    {
+      "name": "a refresh runs without the commit expected",
+      "file": "scripts/vendor-common.sh",
+      "old": "[ -n \"$version\" ] && [ -n \"$commit\" ] || stop \"$usage\"",
+      "new": "[ -n \"$version\" ] || stop \"$usage\""
+    },
+    {
+      "name": "a commit that is not written in full is taken",
+      "file": "scripts/vendor-common.sh",
+      "old": "[ \"${#commit}\" -eq 40 ] || stop",
+      "new": "[ \"${#commit}\" -ge 7 ] || stop"
+    },
+    {
+      "name": "git does not say why a fetch failed",
+      "file": "scripts/vendor-common.sh",
+      "old": "fetch --quiet --depth 1 \"$repo\" \"refs/tags/$tag\" ||",
+      "new": "fetch --quiet --depth 1 \"$repo\" \"refs/tags/$tag\" 2> /dev/null ||"
+    },
+    {
+      "name": "a failed fetch stops with no sentence",
+      "file": "scripts/vendor-common.sh",
+      "old": "    stop \"Tag $tag could not be fetched from $repo. vendor/$name is as it was.\"",
+      "new": "    exit 1"
+    },
+    {
+      "name": "the old copy is removed before the new one is checked",
+      "file": "scripts/vendor-common.sh",
+      "old": "  need \"$stage\" \"The new copy\" \"$@\"\n  compare\n  rm -rf \"$old\"",
+      "new": "  rm -rf \"$dest\"\n  need \"$stage\" \"The new copy\" \"$@\"\n  compare\n  rm -rf \"$old\"",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "the new copy is left beside the old one when a refresh stops",
+      "file": "scripts/vendor-common.sh",
+      "old": "trap 'rm -rf \"$tmp\" \"$stage\"' EXIT",
+      "new": "trap 'rm -rf \"$tmp\"' EXIT"
+    },
+    {
+      "name": "a new copy that lacks a part is moved into place",
+      "file": "scripts/vendor-common.sh",
+      "old": "  need \"$stage\" \"The new copy\" \"$@\"\n",
+      "new": ""
+    },
+    {
+      "name": "the copy before is kept beside the new one",
+      "file": "scripts/vendor-common.sh",
+      "old": "  rm -rf \"$old\"\n  echo \"vendored",
+      "new": "  echo \"vendored"
+    },
+    {
+      "name": "a release is not put in the place of the old copy",
+      "file": "scripts/vendor-common.sh",
+      "old": "  if ! mv \"$stage\" \"$dest\"; then",
+      "new": "  if ! true; then"
+    },
+    {
+      "name": "the charting library is copied without a look at the layout upstream",
+      "file": "scripts/vendor-uplot.sh",
+      "old": "need \"$upstream\" \"Upstream at tag $tag\" package.json README.md LICENSE dist src\n",
+      "new": ""
+    },
+    {
+      "name": "the indicator library is copied without a look at the layout upstream",
+      "file": "scripts/vendor-trading-signals.sh",
+      "old": "need \"$upstream\" \"Upstream at tag $tag\" packages/trading-signals\n",
+      "new": ""
+    },
+    {
+      "name": "the notes of upstream for a coding agent are kept",
+      "file": "scripts/vendor-trading-signals.sh",
+      "old": "tar --exclude ./CLAUDE.md -cf - .",
+      "new": "tar -cf - ."
+    },
+    {
+      "name": "the demos of the charting library are kept",
+      "file": "scripts/vendor-uplot.sh",
+      "old": "tar -cf - package.json README.md LICENSE dist src)",
+      "new": "tar -cf - .)"
+    },
+    {
+      "name": "the note of the charting library gives the old way to take a release",
+      "file": "scripts/vendor-uplot.sh",
+      "old": "scripts/vendor-uplot.sh <version> <commit>\\` to take",
+      "new": "scripts/vendor-uplot.sh <version>\\` to take"
+    },
+    {
+      "name": "the note of the indicator library does not name the commit",
+      "file": "scripts/vendor-trading-signals.sh",
+      "old": "(commit \\`$commit\\`)",
+      "new": "(commit unknown)"
+    },
+    {
+      "name": "a refresh does not say that the comparison was left out",
+      "file": "scripts/vendor-common.sh",
+      "old": "    echo \"not compared with the published package (VENDOR_SKIP_REGISTRY=1)\"\n",
+      "new": ""
+    },
+    {
+      "name": "the commit the registry gives is not compared",
+      "file": "scripts/vendor-common.sh",
+      "old": "[ \"$head\" = \"$commit\" ] ||\n    stop \"The registry says",
+      "new": "[ -n \"$head\" ] ||\n    stop \"The registry says",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "a registry that cannot be asked is passed over",
+      "file": "scripts/vendor-common.sh",
+      "old": "head=\"$(npm view \"$package@$version\" gitHead)\" ||\n    stop",
+      "new": "head=\"$(npm view \"$package@$version\" gitHead)\" ||\n    return 0 ||\n    stop",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "a published file that differs is counted as the same",
+      "file": "scripts/vendor-common.sh",
+      "old": "else differ=\"$differ $file\"; fi",
+      "new": "else same=$((same + 1)); fi",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "the package file is compared with the commit of the publish in it",
+      "file": "scripts/vendor-common.sh",
+      "old": "          delete data.gitHead;\n",
+      "new": "",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "the package file is not compared at all",
+      "file": "scripts/vendor-common.sh",
+      "old": "process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);",
+      "new": "process.exit(0);",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "the files of a package are compared by name alone",
+      "file": "scripts/vendor-common.sh",
+      "old": "    *) cmp -s \"$1\" \"$2\" ;;",
+      "new": "    *) true ;;",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "a release that failed the comparison is moved into place",
+      "file": "scripts/vendor-common.sh",
+      "old": "  [ -z \"$differ\" ] || stop \"The new copy is not as published",
+      "new": "  [ -z \"$differ\" ] || echo \"The new copy is not as published",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    },
+    {
+      "name": "a published file the copy does not hold stops a refresh",
+      "file": "scripts/vendor-common.sh",
+      "old": "    [ -f \"$stage/$file\" ] || continue\n",
+      "new": "    [ -f \"$stage/$file\" ] || differ=\"$differ $file\"\n",
+      "tests": [
+        "packages/server/test/vendorRegistry.test.ts"
+      ]
+    }
+  ]
+}

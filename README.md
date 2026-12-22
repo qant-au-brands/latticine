@@ -205,7 +205,10 @@ on its own:
 - [uPlot](https://github.com/leeoniya/uPlot) for the charts.
 
 Each is refreshed from an upstream release tag by a script:
-`scripts/vendor-trading-signals.sh <version>` and `scripts/vendor-uplot.sh <version>`.
+`scripts/vendor-trading-signals.sh <version> <commit>` and
+`scripts/vendor-uplot.sh <version> <commit>`. A script takes a tag only when it is at the
+commit given, compares the new copy with the package as published, and replaces the old copy
+only when both hold; whatever stops it leaves `vendor/` as it was.
 
 ## Licence
 

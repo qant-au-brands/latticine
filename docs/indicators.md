@@ -135,7 +135,8 @@ as it is read, so none of these waits for the first chart that asks for the indi
 
 ## Keeping It Current
 
-`scripts/vendor-trading-signals.sh <version>` refreshes the library. The descriptor test then
+`scripts/vendor-trading-signals.sh <version> <commit>` refreshes the library, and takes the
+release only when its tag is at the commit given. The descriptor test then
 lists every indicator class the library exports that has no descriptor file and no entry in
 `packages/ta/library-coverage.json`, and fails until each has one or the other. So a new release
 cannot add an indicator that Latticine silently leaves out.
