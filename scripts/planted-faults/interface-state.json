@@ -93,7 +93,7 @@
     {
       "name": "Close This Tab closes nothing",
       "file": "packages/ui/src/App.tsx",
-      "old": "onCloseTab={() => close(current.uid)}",
+      "old": "onCloseTab={() => close(current.uid, true)}",
       "new": "onCloseTab={() => {}}"
     },
     {

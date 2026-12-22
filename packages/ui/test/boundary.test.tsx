@@ -41,7 +41,7 @@ describe('a fault while a tab is drawn', () => {
     expect(within(alert).getByRole('button', {name: 'Reload'})).toBeTruthy();
     // The top bar and both tabs are still there.
     expect(screen.getByText('Latticine')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Seasonality: BOOM H1×', 'Seasonality: CALM H1×']);
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Seasonality: BOOM H1', 'Seasonality: CALM H1']);
   });
 
   it('goes when that tab is closed, and the next tab is shown', async () => {
@@ -52,6 +52,8 @@ describe('a fault while a tab is drawn', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('The grid of CALM')).toBeTruthy();
     expect(screen.getAllByRole('tab')).toHaveLength(1);
+    // The button that was pressed went with the tab, so the focus goes to the tab that took its place.
+    expect(document.activeElement).toBe(screen.getByRole('tab'));
     expect(saved().docs.map((d: {uid: string}) => d.uid)).toEqual(['b']);
   });
 

@@ -67,6 +67,8 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   shorter file of the same instrument (an H1 bar through its M5, M1 and S1 files) down to the
   shortest there is, with a stated rule only below that, and why. See
   [docs/intrabar-path.md](docs/intrabar-path.md).
+- From the keyboard: in the tab strip, Left and Right move along the tabs, Home and End go to
+  its ends, Enter or Space opens the tab in focus and Delete closes it.
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the exchange is shut.
   A row is dropped and counted, with its line number, when its date or time does not exist

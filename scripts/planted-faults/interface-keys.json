@@ -1,0 +1,141 @@
+{
+  "about": "The interface from the keyboard: every control is reached and worked with keys, and has a name.",
+  "tests": [
+    "packages/ui/test/tabKeys.test.ts",
+    "packages/ui/test/tabs.test.tsx"
+  ],
+  "faults": [
+    {
+      "name": "Right stops at the last tab",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return {focus: (index + 1) % count};",
+      "new": "return {focus: Math.min(index + 1, count - 1)};"
+    },
+    {
+      "name": "Left moves the way Right does",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return {focus: (index + count - 1) % count};",
+      "new": "return {focus: (index + 1) % count};"
+    },
+    {
+      "name": "Home goes to the last tab",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return {focus: 0};",
+      "new": "return {focus: count - 1};"
+    },
+    {
+      "name": "End goes to the tab before the last",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return {focus: count - 1};",
+      "new": "return {focus: Math.max(0, count - 2)};"
+    },
+    {
+      "name": "Delete closes nothing",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return {close: index};",
+      "new": "return null;"
+    },
+    {
+      "name": "the first tab takes the place of a closed one",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "Math.min(index, left - 1);",
+      "new": "0;"
+    },
+    {
+      "name": "a tab takes the place of the last one closed",
+      "file": "packages/ui/src/tabKeys.ts",
+      "old": "return left === 0 ? null : Math.min",
+      "new": "return Math.min"
+    },
+    {
+      "name": "every tab is a stop for the Tab key",
+      "file": "packages/ui/src/App.tsx",
+      "old": "tabIndex={doc.uid === tabStop ? 0 : -1}\n                className=\"tab-title\"",
+      "new": "tabIndex={0}\n                className=\"tab-title\""
+    },
+    {
+      "name": "every close button is a stop for the Tab key",
+      "file": "packages/ui/src/App.tsx",
+      "old": "aria-label={`Close ${title(doc)}`}\n                tabIndex={doc.uid === tabStop ? 0 : -1}",
+      "new": "aria-label={`Close ${title(doc)}`}\n                tabIndex={0}"
+    },
+    {
+      "name": "the stop does not follow the focus along the strip",
+      "file": "packages/ui/src/App.tsx",
+      "old": "onFocus={() => setStop(doc.uid)}",
+      "new": "onFocus={() => undefined}"
+    },
+    {
+      "name": "moving to a tab opens it",
+      "file": "packages/ui/src/App.tsx",
+      "old": "onFocus={() => setStop(doc.uid)}",
+      "new": "onFocus={() => setState(s => ({...s, active: doc.uid}))}"
+    },
+    {
+      "name": "the stop stays where the arrows left it after the focus has gone",
+      "file": "packages/ui/src/App.tsx",
+      "old": "!e.currentTarget.contains(e.relatedTarget) && setStop(null)",
+      "new": "!e.currentTarget.contains(e.relatedTarget) && setStop(stop)"
+    },
+    {
+      "name": "a key with Alt, Ctrl or the command key is taken by the strip",
+      "file": "packages/ui/src/App.tsx",
+      "old": "const to = e.altKey || e.ctrlKey || e.metaKey ? null : tabKey(e.key, index, docs.length);",
+      "new": "const to = tabKey(e.key, index, docs.length);"
+    },
+    {
+      "name": "a key of the strip also does what the browser does with it",
+      "file": "packages/ui/src/App.tsx",
+      "old": "if (to === null) return;\n                  e.preventDefault();",
+      "new": "if (to === null) return;"
+    },
+    {
+      "name": "the focus is lost with a closed tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": "if (moveFocus) focusNext.current = {tab: next};",
+      "new": "if (moveFocus) focusNext.current = null;"
+    },
+    {
+      "name": "the focus is lost when the last tab is closed",
+      "file": "packages/ui/src/App.tsx",
+      "old": "(next.tab === null ? newButton.current : document.getElementById(tabId(next.tab)))?.focus();",
+      "new": "(next.tab === null ? null : document.getElementById(tabId(next.tab)))?.focus();"
+    },
+    {
+      "name": "the window is not named by its tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": " aria-labelledby={tabId(current.uid)}>",
+      "new": ">"
+    },
+    {
+      "name": "the window is not the panel of its tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": "<div className=\"tab-panel\" role=\"tabpanel\"",
+      "new": "<div className=\"tab-panel\""
+    },
+    {
+      "name": "no tab says it is the open one",
+      "file": "packages/ui/src/App.tsx",
+      "old": "aria-selected={doc.uid === active}",
+      "new": "aria-selected={false}"
+    },
+    {
+      "name": "the close button of a tab is part of its name",
+      "file": "packages/ui/src/App.tsx",
+      "old": "role=\"presentation\"\n              className={`tab${",
+      "new": "role=\"tab\"\n              className={`tab${"
+    },
+    {
+      "name": "a click on a close button also opens its tab",
+      "file": "packages/ui/src/App.tsx",
+      "old": "onClick={e => {\n                  e.stopPropagation();\n                  close(doc.uid, true);",
+      "new": "onClick={() => {\n                  close(doc.uid, true);"
+    },
+    {
+      "name": "a click beside the name of a tab does not open it",
+      "file": "packages/ui/src/App.tsx",
+      "old": "role=\"presentation\"\n              className={`tab${doc.uid === active ? ' active' : ''}`}\n              onClick={() => setState(s => ({...s, active: doc.uid}))}",
+      "new": "role=\"presentation\"\n              className={`tab${doc.uid === active ? ' active' : ''}`}"
+    }
+  ]
+}

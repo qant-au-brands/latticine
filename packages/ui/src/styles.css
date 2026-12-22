@@ -214,6 +214,14 @@ button.primary {
   background: var(--panel);
 }
 
+/* The window of the open tab: it fills the workspace as the window did before it had a panel round it. */
+.tab-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
 .empty {
   margin: auto;
   text-align: center;
@@ -606,10 +614,16 @@ button.primary {
   margin-top: 8px;
 }
 
+/* The tab itself: a button with the look of the text it was, so the keyboard reaches it. */
 .tab-title {
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  padding: 0;
 }
 
 /* The New dialog: the choice of tab, and an event study's files. */
