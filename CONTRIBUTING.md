@@ -29,6 +29,9 @@ npm ci             # Node 22 or later
 npm run dev        # http://127.0.0.1:4810/, the interface reloading as you edit
 ```
 
+The app runs on any Node from 22. The test tools ask for a recent one: 22.22.2 or later in
+the 22 line, 24.15 or later in the 24 line, or 26 on.
+
 ## Checks Before Opening a Pull Request
 
 ```bash
@@ -46,6 +49,11 @@ requires a test to fail for it. A fault names a piece of the code by its text, s
 moves that text needs the set changed with it; the run says which fault no longer applies.
 The whole run takes some minutes, so CI gives it a job of its own, and
 `npm run faults -- <set>` runs only the sets named.
+
+A test that renders a part of the interface is a `.test.tsx` file in `packages/ui/test`. Its
+first line is `// @vitest-environment jsdom`, which gives it a page, and it takes `render`,
+`screen` and `userEvent` from `./page.ts`. The other tests run without a page. The page tools
+are development dependencies and are in nothing the interface ships.
 
 ## What a Change Needs
 

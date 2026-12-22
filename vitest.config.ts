@@ -10,8 +10,9 @@ export default defineConfig({
   },
   // Given as a string so esbuild does not read the vendored tsconfig.json, which extends a file
   // upstream keeps at its monorepo root and the vendored copy does not have.
-  esbuild: {tsconfigRaw: JSON.stringify({compilerOptions: {target: 'es2022', useDefineForClassFields: true}})},
+  esbuild: {tsconfigRaw: JSON.stringify({compilerOptions: {target: 'es2022', useDefineForClassFields: true, jsx: 'react-jsx'}})},
   test: {
-    include: ['packages/*/test/**/*.test.ts'],
+    // A .test.tsx file renders a component, and asks for a page in its first line.
+    include: ['packages/*/test/**/*.test.{ts,tsx}'],
   },
 });
