@@ -6,6 +6,7 @@ import {DateField} from './DateField.tsx';
 import {ReadLines} from './ReadLines.tsx';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
 import {NumberField} from './NumberField.tsx';
+import {startRun, useRun} from './runs.ts';
 import {Select} from './Select.tsx';
 
 interface Props {
@@ -14,9 +15,6 @@ interface Props {
   calendars: CalendarSpec[];
   onChange(doc: SeasonDoc): void;
 }
-
-/** The last result of each tab, kept while the page is open. Results are not saved. */
-const lastRuns = new Map<string, {result: SeasonalityResult; seconds: number}>();
 
 const whole = (n: number) => n.toLocaleString();
 const pValue = (v: number | null) => (v === null ? '' : v < 0.001 ? v.toPrecision(1) : v.toFixed(3));
@@ -28,36 +26,29 @@ const TESTS: Record<SeasonMeasure['test'], string> = {
 };
 
 export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
-  const [run, setRun] = useState(() => lastRuns.get(doc.uid) ?? null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The run of this tab is kept outside the window, which is not there while another tab is shown. Results are not saved.
+  const {running, done: run, error} = useRun<SeasonalityResult>(doc.uid);
   const [measureKey, setMeasureKey] = useState<MeasureKey>('return');
   const [correction, setCorrection] = useState<Correction>('fwer');
-  const [picked, setPicked] = useState<string | null>(null);
+  // The figure picked, with the result it was picked in: a new result starts with none picked.
+  const [pick, setPick] = useState<{of: SeasonalityResult; key: string} | null>(null);
 
   const file = datasets.find(d => d.id === doc.dataset);
   const allowed = SEASON_TIMEFRAMES.filter(tf => !file || atLeast(tf, file.baseTimeframe));
   const set = (patch: Partial<SeasonDoc>) => onChange({...doc, ...patch});
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    setRunning(true);
-    setError(null);
-    const started = performance.now();
-    try {
-      const result = await api.seasonality({dataset: doc.dataset, calendar: doc.calendar, timeframe: doc.timeframe, from: doc.from, to: doc.to, simulations: doc.simulations, seed: doc.seed});
-      const next = {result, seconds: (performance.now() - started) / 1000};
-      lastRuns.set(doc.uid, next);
-      setRun(next);
-      setPicked(null);
-    } catch (err) {
-      setError(String((err as Error).message ?? err));
-    } finally {
-      setRunning(false);
-    }
+    const request = {dataset: doc.dataset, calendar: doc.calendar, timeframe: doc.timeframe, from: doc.from, to: doc.to, simulations: doc.simulations, seed: doc.seed};
+    startRun(
+      doc.uid,
+      signal => api.seasonality(request, signal),
+      err => String((err as Error).message ?? err),
+    );
   };
 
   const result = run?.result ?? null;
+  const picked = pick && pick.of === result ? pick.key : null;
   const measure = result?.measures.find(m => m.key === measureKey) ?? result?.measures[0] ?? null;
 
   return (
@@ -167,7 +158,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
             </div>
 
             <Summary result={result} measure={measure} correction={correction} />
-            <Heatmap result={result} measure={measure} correction={correction} picked={picked} onPick={f => setPicked(figureKey(f))} />
+            <Heatmap result={result} measure={measure} correction={correction} picked={picked} onPick={f => setPick({of: result, key: figureKey(f)})} />
             <Detail result={result} measure={measure} figure={measure.figures.find(f => figureKey(f) === picked) ?? null} />
           </>
         )}

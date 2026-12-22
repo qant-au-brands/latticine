@@ -315,8 +315,9 @@ async function send<T>(method: 'PUT' | 'DELETE', path: string, body?: unknown): 
   return json as T;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+/** `signal` closes the request when it is told to, which stops the work the server is doing for it. */
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body), signal});
   const json = await res.json();
   if (!res.ok) throw new ApiError(json?.error ?? `${res.status} ${res.statusText}`, typeof json?.at === 'number' ? json.at : undefined);
   return json as T;
@@ -355,8 +356,8 @@ export const api = {
   barPath: (request: {dataset: string; calendar: string; timeframe: Timeframe; t: number; rule: ViewRule}) => post<BarPathResult>('/api/bar-path', request),
   pathCoverage: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) =>
     post<PathCoverage>('/api/path-coverage', {dataset, calendar, timeframe, ...range}),
-  eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number; from?: number; to?: number}) =>
-    post<EventStudyResult>('/api/event-study', request),
-  seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}) =>
-    post<SeasonalityResult>('/api/seasonality', request),
+  eventStudy: (request: {datasets: string[]; timeframe: Timeframe; condition: string; horizons: number[]; simulations: number; seed: number; from?: number; to?: number}, signal?: AbortSignal) =>
+    post<EventStudyResult>('/api/event-study', request, signal),
+  seasonality: (request: {dataset: string; calendar: string; timeframe: Timeframe; from?: number; to?: number; simulations: number; seed: number}, signal?: AbortSignal) =>
+    post<SeasonalityResult>('/api/seasonality', request, signal),
 };

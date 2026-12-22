@@ -7,6 +7,7 @@ import {EventWindow} from './EventWindow.tsx';
 import {ImportList} from './ImportList.tsx';
 import {type Doc, loadDocs, type NewDoc, newUid, saveDocs} from './model.ts';
 import {NewChartDialog} from './NewChartDialog.tsx';
+import {closeRuns} from './runs.ts';
 import {SeasonWindow} from './SeasonWindow.tsx';
 import {SettingsDialog} from './SettingsDialog.tsx';
 import {applyTheme} from './theme.ts';
@@ -92,13 +93,16 @@ function Workspace() {
     setDialogOpen(false);
   };
 
-  const close = (uid: string) =>
+  const close = (uid: string) => {
+    // A run of the tab goes with it: its request is closed, which stops the work on the server.
+    closeRuns(uid);
     setState(s => {
       const index = s.docs.findIndex(d => d.uid === uid);
       const docs = s.docs.filter(d => d.uid !== uid);
       const next = s.active === uid ? (docs[Math.min(index, docs.length - 1)]?.uid ?? null) : s.active;
       return {docs, active: next};
     });
+  };
 
   const update = (doc: Doc) => setState(s => ({...s, docs: s.docs.map(d => (d.uid === doc.uid ? doc : d))}));
 

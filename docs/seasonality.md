@@ -118,6 +118,8 @@ result, byte for byte apart from the elapsed time each answer carries (`ms`).
 - Figures for a narrow date range have few bars per cell; more of them fall under the 10-bar
   minimum, and the corrections make the remaining ones harder to pass.
 - Seasonality runs on the server's request thread; very long runs will move to background jobs.
+  A run goes on while another tab is looked at, and its tab shows it as running until the result
+  arrives. Closing the tab stops it. A result is kept while the page is open and is not saved.
 - One read gives at most 2,000,000 bars, the latest in the dates (see
   [the data store](data-store.md#the-limit-on-one-read)). Every result states the bars read and
   the first and last of them, and says when the dates hold more bars than were read.

@@ -164,6 +164,146 @@
       "tests": [
         "packages/ui/test/settings.test.tsx"
       ]
+    },
+    {
+      "name": "the reply of an old run is taken",
+      "file": "packages/ui/src/runs.ts",
+      "old": "if (!now || now.run !== run) return;",
+      "new": "if (!now) return;",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a closed tab is left in the store of runs",
+      "file": "packages/ui/src/runs.ts",
+      "old": "  entries.delete(uid);\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "closing a tab leaves the request of its run open",
+      "file": "packages/ui/src/runs.ts",
+      "old": "  entry.stop?.();\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a second run leaves the first one working",
+      "file": "packages/ui/src/runs.ts",
+      "old": "  before?.stop?.();\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a run that starts drops the result before it",
+      "file": "packages/ui/src/runs.ts",
+      "old": "{running: true, done: before?.state.done ?? null, error: null}",
+      "new": "{running: true, done: null, error: null}",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "the failure of one run stays through the next",
+      "file": "packages/ui/src/runs.ts",
+      "old": "{running: true, done: before?.state.done ?? null, error: null}",
+      "new": "{running: true, done: before?.state.done ?? null, error: before?.state.error ?? null}",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "nobody is told that a run has ended",
+      "file": "packages/ui/src/runs.ts",
+      "old": "run, stop: null});\n    changed();\n",
+      "new": "run, stop: null});\n",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "nobody is told that a tab of runs has closed",
+      "file": "packages/ui/src/runs.ts",
+      "old": "  entries.delete(uid);\n  changed();\n",
+      "new": "  entries.delete(uid);\n",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "the request of a run cannot be closed",
+      "file": "packages/ui/src/api.ts",
+      "old": "body: JSON.stringify(body), signal});",
+      "new": "body: JSON.stringify(body)});",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a tab that is closed keeps its run",
+      "file": "packages/ui/src/App.tsx",
+      "old": "    closeRuns(uid);\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "Run of an event study is enabled while its tab runs",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": "disabled={running || !doc.condition.trim()}",
+      "new": "disabled={!doc.condition.trim()}",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "Run of a seasonality grid is enabled while its tab runs",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": "disabled={running || !allowed.includes(doc.timeframe)}",
+      "new": "disabled={!allowed.includes(doc.timeframe)}",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a refused condition loses the place of its fault",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": "at: err instanceof ApiError ? err.at : undefined,",
+      "new": "at: undefined,",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "what the form of an event study refused stays after it is put right",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": "    setInvalid(null);\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/runs.test.ts",
+        "packages/ui/test/runWindows.test.tsx"
+      ]
     }
   ]
 }

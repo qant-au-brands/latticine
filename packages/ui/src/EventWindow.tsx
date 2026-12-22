@@ -6,6 +6,7 @@ import {DateField} from './DateField.tsx';
 import {Distribution} from './Distribution.tsx';
 import type {EventDoc} from './model.ts';
 import {NumberField} from './NumberField.tsx';
+import {startRun, useRun} from './runs.ts';
 import {ReadLines} from './ReadLines.tsx';
 import {eventRequest} from './study.ts';
 
@@ -16,8 +17,12 @@ interface Props {
   onChange(doc: EventDoc): void;
 }
 
-/** The last result of each tab, kept while the page is open. Results are not saved. */
-const lastRuns = new Map<string, {result: EventStudyResult; seconds: number}>();
+/** Why a study was not run, or what the server said of it. `at` is a place in `condition`, the condition as it was run. */
+interface Refusal {
+  message: string;
+  at?: number;
+  condition: string;
+}
 
 /** Basis points to two places, without a minus sign on a value that rounds to zero. */
 const bp = (v: number) => (Number.isFinite(v) ? (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) : '-');
@@ -33,9 +38,11 @@ function parseHorizons(text: string): number[] | null {
 }
 
 export function EventWindow({doc, datasets, calendars, onChange}: Props) {
-  const [run, setRun] = useState(() => lastRuns.get(doc.uid) ?? null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<{message: string; at?: number; condition: string} | null>(null);
+  // The run of this tab is kept outside the window, which is not there while another tab is shown. Results are not saved.
+  const {running, done: run, error: refused} = useRun<EventStudyResult, Refusal>(doc.uid);
+  // What the form itself refuses, before anything is asked of the server.
+  const [invalid, setInvalid] = useState<Refusal | null>(null);
+  const error = invalid ?? refused;
   const [horizonsText, setHorizonsText] = useState(doc.horizons.join(', '));
   const [picked, setPicked] = useState(0);
   const conditionInput = useRef<HTMLInputElement>(null);
@@ -46,37 +53,39 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
   const large = files.some(f => f?.large);
   const set = (patch: Partial<EventDoc>) => onChange({...doc, ...patch});
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const horizons = parseHorizons(horizonsText);
     if (!horizons) {
-      setError({message: 'bars ahead must be whole numbers, such as 1, 5, 20', condition: doc.condition});
+      setInvalid({message: 'bars ahead must be whole numbers, such as 1, 5, 20', condition: doc.condition});
       return;
     }
+    setInvalid(null);
     set({horizons});
-    setRunning(true);
-    setError(null);
-    const started = performance.now();
-    try {
-      const result = await api.eventStudy(eventRequest(doc, horizons));
-      const next = {result, seconds: (performance.now() - started) / 1000};
-      lastRuns.set(doc.uid, next);
-      setRun(next);
-      setPicked(k => Math.min(k, result.instruments.length - 1));
-    } catch (err) {
-      const at = err instanceof ApiError ? err.at : undefined;
-      setError({message: String((err as Error).message ?? err), at, condition: doc.condition});
-      if (at !== undefined && conditionInput.current) {
-        conditionInput.current.focus();
-        conditionInput.current.setSelectionRange(at, at);
-      }
-    } finally {
-      setRunning(false);
-    }
+    const request = eventRequest(doc, horizons);
+    startRun(
+      doc.uid,
+      signal => api.eventStudy(request, signal),
+      (err): Refusal => ({message: String((err as Error).message ?? err), at: err instanceof ApiError ? err.at : undefined, condition: request.condition}),
+    );
   };
 
+  // A refusal that names a place in the condition puts the caret there, when it arrives in a
+  // window that is shown: not again on a return to the tab.
+  const placed = useRef(refused);
+  useEffect(() => {
+    if (refused === placed.current) return;
+    placed.current = refused;
+    if (refused?.at !== undefined && conditionInput.current) {
+      conditionInput.current.focus();
+      conditionInput.current.setSelectionRange(refused.at, refused.at);
+    }
+  }, [refused]);
+
   const result = run?.result ?? null;
-  const instrument = result?.instruments[picked] ?? null;
+  // Held to the instruments of the result shown: the next result can have fewer.
+  const shown = result ? Math.min(picked, result.instruments.length - 1) : 0;
+  const instrument = result?.instruments[shown] ?? null;
 
   return (
     <section className="chart-window event-window">
@@ -172,7 +181,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
             {result.instruments.length > 1 && (
               <div className="segmented instrument-picker" role="group" aria-label="Instrument">
                 {result.instruments.map((inst, k) => (
-                  <button key={inst.symbol} className={k === picked ? 'on' : ''} onClick={() => setPicked(k)}>
+                  <button key={inst.symbol} className={k === shown ? 'on' : ''} onClick={() => setPicked(k)}>
                     {inst.symbol}
                   </button>
                 ))}
