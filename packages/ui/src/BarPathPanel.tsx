@@ -82,7 +82,6 @@ function explain(r: BarPathResult): string[] {
 }
 
 export function BarPathPanel({dataset, calendar, timeframe, t, hasPrevious, hasNext, onStep, onClose}: Props) {
-  const panel = useRef<HTMLElement>(null);
   const [rule, setRule] = useState<ViewRule>('shortest');
   const [result, setResult] = useState<BarPathResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,9 +101,6 @@ export function BarPathPanel({dataset, calendar, timeframe, t, hasPrevious, hasN
       live = false;
     };
   }, [dataset, calendar, timeframe, t, rule]);
-
-  // Keep the arrow keys working after a click on the chart moves the focus away.
-  useEffect(() => panel.current?.focus({preventScroll: true}), [t]);
 
   const level = result?.levels.find(l => l.timeframe === levelChoice) ?? result?.levels[0] ?? null;
   const digits = result?.digits ?? 5;
@@ -130,7 +126,9 @@ export function BarPathPanel({dataset, calendar, timeframe, t, hasPrevious, hasN
   };
 
   return (
-    <aside className="bar-path" ref={panel} tabIndex={-1} onKeyDown={onKeyDown} aria-label="Bar Path">
+    // It takes the focus only by a click on it, never by itself: the chart keeps the focus when a
+    // bar is picked on it and has the same keys, and a button pressed in here keeps it too.
+    <aside className="bar-path" tabIndex={-1} onKeyDown={onKeyDown} aria-label="Bar Path">
       <div className="bar-path-head">
         <h3>Bar Path</h3>
         <button className="bar-path-close" aria-label="Close the bar path" onClick={onClose}>

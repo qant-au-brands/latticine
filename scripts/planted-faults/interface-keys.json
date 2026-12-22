@@ -4,7 +4,8 @@
     "packages/ui/test/tabKeys.test.ts",
     "packages/ui/test/tabs.test.tsx",
     "packages/ui/test/settingsNames.test.tsx",
-    "packages/ui/test/chartKeys.test.ts"
+    "packages/ui/test/chartKeys.test.ts",
+    "packages/ui/test/barPathPanel.test.tsx"
   ],
   "faults": [
     {
@@ -351,6 +352,30 @@
       "tests": [
         "packages/ui/test/chartWindow.test.tsx"
       ]
+    },
+    {
+      "name": "the Bar Path panel takes the focus each time it is drawn",
+      "file": "packages/ui/src/BarPathPanel.tsx",
+      "old": "<aside className=\"bar-path\" tabIndex={-1} onKeyDown={onKeyDown} aria-label=\"Bar Path\">",
+      "new": "<aside className=\"bar-path\" tabIndex={-1} ref={e => e?.focus()} onKeyDown={onKeyDown} aria-label=\"Bar Path\">"
+    },
+    {
+      "name": "the Bar Path panel cannot take the focus by a click on it",
+      "file": "packages/ui/src/BarPathPanel.tsx",
+      "old": "<aside className=\"bar-path\" tabIndex={-1} onKeyDown={onKeyDown}",
+      "new": "<aside className=\"bar-path\" onKeyDown={onKeyDown}"
+    },
+    {
+      "name": "Right in the Bar Path panel steps back",
+      "file": "packages/ui/src/BarPathPanel.tsx",
+      "old": "else if (e.key === 'ArrowRight' && hasNext) onStep(1);",
+      "new": "else if (e.key === 'ArrowRight' && hasNext) onStep(-1);"
+    },
+    {
+      "name": "Escape in the Bar Path panel closes nothing",
+      "file": "packages/ui/src/BarPathPanel.tsx",
+      "old": "else if (e.key === 'Escape') onClose();",
+      "new": "else if (e.key === 'Escape') void 0;"
     }
   ]
 }

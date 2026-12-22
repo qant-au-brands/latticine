@@ -230,6 +230,17 @@ describe('a bar picked on a chart with Path on', () => {
     expect(given.last!.picked).toBeNull();
   });
 
+  it('leaves the focus on the chart, which has the keys that move the picked bar', async () => {
+    await open(routes, {path: true});
+    const drawnChart = await screen.findByTestId('chart');
+    act(() => drawnChart.focus());
+    pick(1);
+    expect(panel()).toBeTruthy();
+    expect(document.activeElement).toBe(chart());
+    pick(2);
+    expect(document.activeElement).toBe(chart());
+  });
+
   it('hands the focus to the chart when the panel is closed with its own button', async () => {
     const {user} = await open(routes, {path: true});
     await screen.findByTestId('chart');
