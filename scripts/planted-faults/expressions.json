@@ -3,8 +3,7 @@
   "tests": [
     "packages/research/test/expr.test.ts",
     "packages/research/test/correlation.test.ts",
-    "packages/research/test/perfect.test.ts",
-    "packages/research/test/event.test.ts"
+    "packages/research/test/perfect.test.ts"
   ],
   "faults": [
     {
@@ -137,7 +136,10 @@
       "name": "an event study takes a condition that reads the next bar",
       "file": "packages/research/src/event/study.ts",
       "old": "  if (ahead) throw new ExprError(`${ahead.name} reads the next bar",
-      "new": "  if (ahead && false) throw new ExprError(`${ahead.name} reads the next bar"
+      "new": "  if (ahead && false) throw new ExprError(`${ahead.name} reads the next bar",
+      "tests": [
+        "packages/research/test/event.test.ts"
+      ]
     },
     {
       "name": "a value that looks ahead is placed where it is last named",
