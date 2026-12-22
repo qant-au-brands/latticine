@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
-import {computeIndicator, defaultParams, findIndicator, INDICATORS, SessionVWAP} from '../src/index.ts';
+import {computeIndicator, defaultParams, findIndicator, indicators, SessionVWAP} from '../src/index.ts';
 
 function bars(closes: number[], days?: number[]): SessionBars {
   return {
@@ -24,7 +24,7 @@ describe('indicators', () => {
     // Several trading days, so the indicators built on the previous day have one.
     const closes = Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01);
     const series = bars(closes, closes.map((_, i) => 20260302 + Math.floor(i / 24)));
-    for (const def of INDICATORS) {
+    for (const def of indicators()) {
       const out = computeIndicator(def, defaultParams(def), series);
       for (const output of def.outputs) {
         expect(out[output.key], `${def.id}.${output.key}`).toHaveLength(300);

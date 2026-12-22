@@ -69,6 +69,11 @@ a field neither knows is refused wherever it sits, in a parameter and an output 
 file adds the indicator everywhere; no code changes. The server reads the files when it starts,
 so restart it to see a new or changed one.
 
+A file that cannot be used stops the server as it starts, with a line that begins with the
+file's name: text that is not JSON, a field that breaks a rule above, a class name that is not
+an indicator, or a class that cannot be built from the file's defaults. Each file is built once
+as it is read, so none of these waits for the first chart that asks for the indicator.
+
 ```json
 {
   "$schema": "../../../schemas/indicator.schema.json",
@@ -98,13 +103,14 @@ so restart it to see a new or changed one.
   capitals. A test fails on any that is not.
 - `group`: trend, momentum, volatility, volume, price-action, statistics or session. The picker
   groups by it.
-- `class`: a class exported by the library or by `packages/ta/src/own/`.
+- `class`: an indicator class exported by the library or by `packages/ta/src/own/`.
 - `pane`: `price` to draw over the bars, `separate` for a pane below.
 - `description`: optional, a sentence saying what the indicator measures.
 - `params`: `integer`, `number` (with `min`, `max`, `step`) or `choice` (with `options`).
 - `construct`: the constructor's arguments. `"$period"` is a parameter's value, `{"$class": "$smoothing"}`
   the class a choice names, `{"$new": "EMA", "args": ["$fast"]}` a new instance (as
-  `macd.json` builds its three averages); anything else is passed as written.
+  `macd.json` builds its three averages); anything else is passed as written. Every option of
+  a choice that names a class must be an indicator class, as must the name after `$new`.
 - `outputs`: what it writes. `from` is the result's field when the result is an object; `style`
   can be `histogram`; `kind` is `number` (the default), `bool` for true or false, or `signal`
   for a position (1 long, -1 short, 0 flat); `"lookAhead": 1` marks the one output allowed to

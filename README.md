@@ -143,7 +143,8 @@ It reads bar files from `fixtures/bars/` unless `LATTICINE_DATA` names other fol
 `LATTICINE_HOME` the folder for your own exchanges, instruments and settings (`~/.latticine`),
 and `LATTICINE_STORE` the folder for imported bars (`store` inside the settings folder).
 A port already in use, or a data folder that is not there, is answered in one line. A damaged
-file in the settings folder is left out and named, and the app starts without it.
+file in the settings folder is left out and named, and the app starts without it. A damaged
+indicator file stops it, with a line that names the file.
 The server only listens on 127.0.0.1, and refuses requests addressed to any name but
 `127.0.0.1` or `localhost`.
 

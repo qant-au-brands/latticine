@@ -1,8 +1,10 @@
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
-import {checkDescriptor, computeIndicator, defaultParams, INDICATORS, instantiate} from '../src/index.ts';
+import {checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
 function walk() {
@@ -30,10 +32,10 @@ const coverage = JSON.parse(readFileSync(new URL('../library-coverage.json', imp
 
 describe('indicator descriptors', () => {
   it('loads every descriptor file', () => {
-    expect(INDICATORS.length).toBeGreaterThan(0);
+    expect(indicators().length).toBeGreaterThan(0);
   });
 
-  for (const def of INDICATORS) {
+  for (const def of indicators()) {
     it(`${def.id} gives every output it declares, and declares every field its class gives`, () => {
       const out = computeIndicator(def, defaultParams(def), bars);
       for (const o of def.outputs) {
@@ -60,13 +62,13 @@ describe('indicator descriptors', () => {
   }
 
   it('names every indicator, setting and output in Title Case', () => {
-    const wrong = INDICATORS.flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
+    const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(INDICATORS).toHaveLength(159);
+    expect(indicators()).toHaveLength(159);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {
-    const named = new Set(INDICATORS.map(d => d.descriptor.class));
+    const named = new Set(indicators().map(d => d.descriptor.class));
     const classes = Object.entries(library)
       .filter(([, v]) => typeof v === 'function' && (v as {prototype?: unknown}).prototype instanceof library.TechnicalIndicator)
       .map(([name]) => name)
@@ -90,7 +92,70 @@ describe('indicator descriptors', () => {
   });
 
   it('lets the perfect equity curve alone look ahead, by one bar, and only in its position', () => {
-    const ahead = INDICATORS.flatMap(d => d.outputs.filter(o => o.lookAhead).map(o => `${d.id}.${o.key} by ${o.lookAhead}`));
+    const ahead = indicators().flatMap(d => d.outputs.filter(o => o.lookAhead).map(o => `${d.id}.${o.key} by ${o.lookAhead}`));
     expect(ahead).toEqual(['perfect-equity.position by 1']);
   });
+});
+
+/*
+ * A folder of descriptors is read when the app starts, and one damaged file stops it. So the
+ * message must say which file, whatever the damage: text that is not JSON, JSON that is not a
+ * descriptor, a name that every object answers to, or a class that cannot be built.
+ */
+describe('a damaged descriptor file', () => {
+  const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8'));
+  const sma = {...read('sma'), id: 'damaged'};
+  const bands = {...read('abands'), id: 'damaged'};
+  const pivots = {...read('pivots'), id: 'damaged'};
+  const smoothing = bands.params.findIndex((p: {key: string}) => p.key === 'smoothing');
+
+  /** What a folder holding one good file and this one says when it is loaded. */
+  function loading(text: string): string {
+    const dir = mkdtempSync(path.join(tmpdir(), 'latticine-descriptors-'));
+    try {
+      writeFileSync(path.join(dir, 'aaa.json'), JSON.stringify({...sma, id: 'aaa'}));
+      writeFileSync(path.join(dir, 'damaged.json'), text);
+      return `loaded ${loadDescriptors(dir).length} files`;
+    } catch (error) {
+      return (error as Error).message;
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
+  }
+
+  it('is loaded when nothing is wrong with it', () => {
+    for (const good of [sma, bands, pivots]) expect(loading(JSON.stringify(good))).toBe('loaded 2 files');
+  });
+
+  const CASES: [what: string, text: string, says: string][] = [
+    ['cut short', JSON.stringify(sma).slice(0, 40), 'is not JSON'],
+    ['empty', '', 'is not JSON'],
+    ['holding null', 'null', 'not an object'],
+    ['holding a list', '[]', 'not an object'],
+    ['with null for its settings', JSON.stringify({...sma, params: null}), '.params: must be a list'],
+    ['with a null among its settings', JSON.stringify({...sma, params: [null]}), '.params[0]: must be an object'],
+    ['with a null among its outputs', JSON.stringify({...sma, outputs: [null]}), '.outputs[0]: must be an object'],
+    ['naming a class every object has', JSON.stringify({...sma, class: 'toString'}), '.class: toString is not an indicator class'],
+    ['naming the constructor every object has', JSON.stringify({...sma, class: 'constructor'}), '.class: constructor is not an indicator class'],
+    ['naming a class that is no indicator', JSON.stringify({...sma, class: 'NotEnoughDataError'}), '.class: NotEnoughDataError is not an indicator class'],
+    ['building an argument from a name every object has', JSON.stringify({...sma, construct: [{$new: 'valueOf', args: []}]}), '.$new: valueOf is not an indicator class'],
+    [
+      'offering a smoothing that is no class',
+      JSON.stringify({...bands, params: bands.params.map((p: {options: string[]}, i: number) => (i === smoothing ? {...p, options: [...p.options, 'hasOwnProperty']} : p))}),
+      '.$class: hasOwnProperty is not an indicator class',
+    ],
+    [
+      'that cannot be built with its defaults',
+      JSON.stringify({...pivots, params: pivots.params.map((p: {key: string}) => (p.key === 'method' ? {...p, default: 'other', options: ['other']} : p))}),
+      'cannot be built with its defaults: unknown pivot method other',
+    ],
+  ];
+
+  it.each(CASES)('%s is refused under its name', (_what, text, says) => {
+    const message = loading(text);
+    expect(message.startsWith('damaged.json'), message).toBe(true);
+    expect(message).toContain(says);
+  });
+
+  it('is thirteen kinds of damage', () => expect(CASES).toHaveLength(13));
 });

@@ -103,20 +103,28 @@ function define(d: IndicatorDescriptor): IndicatorDef {
   };
 }
 
-/** Every indicator, from the descriptor files, in file name order. */
-export const INDICATORS: IndicatorDef[] = loadDescriptors(INDICATOR_DIR).map(define);
+let catalogue: IndicatorDef[] | undefined;
+
+/**
+ * Every indicator, from the descriptor files, in file name order. The folder is read the first
+ * time this is called and not as this module loads, so a damaged file is a fault the caller can
+ * catch and report. Read as the module loaded, it stopped the program before it had run a line.
+ */
+export function indicators(): IndicatorDef[] {
+  return (catalogue ??= loadDescriptors(INDICATOR_DIR).map(define));
+}
 
 const normal = (id: string) => id.toLowerCase().replace(/_/g, '-');
 
 /** Finds an indicator by id. Underscores and upper case are accepted, as written in expressions. */
 export function findIndicator(id: string): IndicatorDef {
-  const def = INDICATORS.find(d => d.id === normal(id));
+  const def = indicators().find(d => d.id === normal(id));
   if (!def) throw new Error(`unknown indicator: ${id}`);
   return def;
 }
 
 export function hasIndicator(id: string): boolean {
-  return INDICATORS.some(d => d.id === normal(id));
+  return indicators().some(d => d.id === normal(id));
 }
 
 export function defaultParams(def: IndicatorDef): Record<string, ParamValue> {

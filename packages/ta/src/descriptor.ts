@@ -37,7 +37,8 @@ export type ParamValue = number | string;
  * One constructor argument:
  * - `"$key"`: the value of parameter `key`;
  * - a number, a plain string, true or false: itself;
- * - `{"$class": value}`: the class of that name (for arguments such as the smoothing average);
+ * - `{"$class": name}`: the class of that name, where the name is a class or the `"$key"` of a
+ *   choice parameter (for arguments such as the smoothing average);
  * - `{"$new": "EMA", "args": [...]}`: a new instance of that class, built from the arguments;
  * - an array or any other object: built item by item, key by key.
  */
@@ -46,7 +47,7 @@ export type ConstructValue =
   | number
   | boolean
   | ConstructValue[]
-  | {$class: ConstructValue}
+  | {$class: string}
   | {$new: string; args: ConstructValue[]}
   | {[key: string]: ConstructValue};
 
@@ -66,10 +67,18 @@ export interface OutputDescriptor {
   lookAhead?: 1;
 }
 
-/** Every class a descriptor can name: the library's and our own. */
+/** Every class a descriptor can name: the indicator classes of the library and our own. */
 export const CLASSES: Record<string, new (...args: never[]) => unknown> = Object.fromEntries(
-  Object.entries({...library, ...own}).filter(([, v]) => typeof v === 'function' && /^class\b/.test(Function.prototype.toString.call(v))),
+  Object.entries({...library, ...own}).filter(([, v]) => typeof v === 'function' && (v as {prototype?: unknown}).prototype instanceof library.TechnicalIndicator),
 ) as Record<string, new (...args: never[]) => unknown>;
+
+/**
+ * The class of that name, or nothing. It is looked up as the list's own entry: every object
+ * answers to `toString` and `constructor`, and a file naming one of those must not pass.
+ */
+function classNamed(name: unknown): (new (...args: never[]) => unknown) | undefined {
+  return typeof name === 'string' && Object.hasOwn(CLASSES, name) ? CLASSES[name] : undefined;
+}
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
@@ -89,11 +98,13 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
   if (typeof o.name !== 'string' || !o.name) fault('.name', 'must be a name');
   if (!INDICATOR_GROUPS.includes(o.group as IndicatorGroup)) fault('.group', `must be one of ${INDICATOR_GROUPS.join(', ')}`);
-  if (typeof o.class !== 'string' || !(o.class in CLASSES)) fault('.class', `${String(o.class)} is not a class in the library or our own indicators`);
+  if (!classNamed(o.class)) fault('.class', `${String(o.class)} is not an indicator class in the library or our own indicators`);
   if (o.pane !== 'price' && o.pane !== 'separate') fault('.pane', "must be 'price' or 'separate'");
   if (o.description !== undefined && typeof o.description !== 'string') fault('.description', 'must be text');
 
   const keys = new Set<string>();
+  /** The names each choice parameter can take. */
+  const choices = new Map<string, string[]>();
   if (!Array.isArray(o.params)) fault('.params', 'must be a list');
   else
     o.params.forEach((p: Record<string, unknown>, i) => {
@@ -114,6 +125,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       } else if (p.type === 'choice') {
         if (!Array.isArray(p.options) || p.options.length === 0 || !p.options.every(x => typeof x === 'string')) fault(`${at}.options`, 'must be a list of names');
         else if (!p.options.includes(p.default as string)) fault(`${at}.default`, 'must be one of the options');
+        if (typeof p.key === 'string' && Array.isArray(p.options)) choices.set(p.key, p.options as string[]);
       } else fault(`${at}.type`, "must be 'integer', 'number' or 'choice'");
     });
 
@@ -128,9 +140,14 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if ('$class' in obj) {
         for (const k of Object.keys(obj)) if (k !== '$class') fault(`${at}.${k}`, 'is not a known field beside $class');
         checkValue(obj.$class, `${at}.$class`);
+        // The class is named outright or picked by a choice parameter, and every name it can take must be one.
+        const named = obj.$class;
+        const names = typeof named !== 'string' ? undefined : named.startsWith('$') ? choices.get(named.slice(1)) : [named];
+        if (names) for (const n of names) if (!classNamed(n)) fault(`${at}.$class`, `${String(n)} is not an indicator class`);
+        if (!names && (typeof named !== 'string' || keys.has(named.slice(1)))) fault(`${at}.$class`, 'must be a class name or a choice parameter');
       } else if ('$new' in obj) {
         for (const k of Object.keys(obj)) if (k !== '$new' && k !== 'args') fault(`${at}.${k}`, 'is not a known field beside $new and args');
-        if (typeof obj.$new !== 'string' || !(obj.$new in CLASSES)) fault(`${at}.$new`, `${String(obj.$new)} is not a known class`);
+        if (!classNamed(obj.$new)) fault(`${at}.$new`, `${String(obj.$new)} is not an indicator class`);
         if (!Array.isArray(obj.args)) fault(`${at}.args`, 'must be a list');
         else obj.args.forEach((x, i) => checkValue(x, `${at}.args[${i}]`));
       } else for (const [k, x] of Object.entries(obj)) checkValue(x, `${at}.${k}`);
@@ -167,13 +184,14 @@ function build(value: ConstructValue, params: Record<string, ParamValue>): unkno
   if (typeof value !== 'object' || value === null) return value;
   if (Array.isArray(value)) return value.map(v => build(v, params));
   if ('$class' in value) {
-    const name = build(value.$class as ConstructValue, params) as string;
-    const cls = CLASSES[name];
-    if (!cls) throw new Error(`${name} is not a known class`);
+    const name = build(value.$class as ConstructValue, params);
+    const cls = classNamed(name);
+    if (!cls) throw new Error(`${String(name)} is not an indicator class`);
     return cls;
   }
   if ('$new' in value && Array.isArray(value.args)) {
-    const cls = CLASSES[value.$new as string]!;
+    const cls = classNamed(value.$new);
+    if (!cls) throw new Error(`${String(value.$new)} is not an indicator class`);
     return new cls(...((value.args as ConstructValue[]).map(v => build(v, params)) as never[]));
   }
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, build(v, params)]));
@@ -189,21 +207,41 @@ export interface IndicatorInstance {
 /** A new instance of the descriptor's class, built from the parameters (defaults filled in). */
 export function instantiate(d: IndicatorDescriptor, params: Record<string, ParamValue> = {}): IndicatorInstance {
   const full = {...Object.fromEntries(d.params.map(p => [p.key, p.default])), ...params};
-  const cls = CLASSES[d.class];
-  if (!cls) throw new Error(`${d.class} is not a known class`);
+  const cls = classNamed(d.class);
+  if (!cls) throw new Error(`${d.class} is not an indicator class`);
   return new cls(...(d.construct.map(v => build(v, full)) as never[])) as IndicatorInstance;
 }
 
-/** Reads every descriptor file in a folder, failing on the first that breaks the schema's rules. */
+/**
+ * Reads every descriptor file in a folder, failing on the first that cannot be used. Whatever is
+ * wrong with a file, the message starts with its name: the app reads the folder as it starts, so
+ * the message is what the person who started it sees.
+ */
 export function loadDescriptors(dir: string): IndicatorDescriptor[] {
   const out: IndicatorDescriptor[] = [];
   const ids = new Set<string>();
   for (const name of readdirSync(dir).filter(n => n.endsWith('.json')).sort()) {
-    const d = JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')) as IndicatorDescriptor;
+    let d: IndicatorDescriptor;
+    try {
+      d = JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')) as IndicatorDescriptor;
+    } catch (error) {
+      const why = (error as Error).message;
+      throw new Error(error instanceof SyntaxError ? `${name}: is not JSON (${why})` : `${name}: could not be read (${why})`);
+    }
     const faults = checkDescriptor(d, name);
-    if (name !== `${d.id}.json`) faults.push(`${name}: the file must be named after its id, ${d.id}.json`);
-    if (ids.has(d.id)) faults.push(`${name}: the id ${d.id} is used twice`);
+    // What is not an object has no id to compare; the check above has said so.
+    const id = (d as {id?: unknown} | null)?.id;
+    if (typeof id === 'string') {
+      if (name !== `${id}.json`) faults.push(`${name}: the file must be named after its id, ${id}.json`);
+      if (ids.has(id)) faults.push(`${name}: the id ${id} is used twice`);
+    }
     if (faults.length) throw new Error(faults.join('\n'));
+    // A class that does not take what the file gives it is found here, not when a chart first asks for it.
+    try {
+      instantiate(d);
+    } catch (error) {
+      throw new Error(`${name}: cannot be built with its defaults: ${(error as Error).message}`);
+    }
     ids.add(d.id);
     out.push(d);
   }

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar, type Timeframe} from '@latticine/core';
-import {INDICATORS} from '@latticine/ta';
+import {indicators} from '@latticine/ta';
 import {buildFrame, CHAIN_LIMIT, evaluate, type ExprContext, ExprError, FUNCTIONS, instrumentsIn, NEST_LIMIT, parse, Rng, rollingSum, SIGNAL, type Source, sourceAt} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
@@ -176,7 +176,7 @@ describe('expressions on hand-built bars', () => {
 });
 
 it('has no function named like an indicator, which the function would hide', () => {
-  const ids = new Set(INDICATORS.map(d => d.id.replace(/-/g, '')));
+  const ids = new Set(indicators().map(d => d.id.replace(/-/g, '')));
   expect(Object.keys(FUNCTIONS).filter(f => ids.has(f))).toEqual([]);
 });
 

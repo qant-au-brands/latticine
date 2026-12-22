@@ -1,13 +1,13 @@
 import {atLeast, type Timeframe, TIMEFRAMES} from '@latticine/core';
 import {buildFrame, evaluate, ExprError, type ExprContext, instrumentsIn, type Source} from '@latticine/research';
-import {INDICATORS} from '@latticine/ta';
+import {indicators} from '@latticine/ta';
 import type {DataStore, ReadInfo} from './data.ts';
 import {instrument, otherSymbols} from './instruments.ts';
 import {noTurns, type Turn} from './work.ts';
 
 /** The indicator list for the chart's picker: everything the descriptor files declare. */
 export function indicatorList() {
-  return INDICATORS.map(d => ({
+  return indicators().map(d => ({
     id: d.id,
     name: d.name,
     group: d.group,

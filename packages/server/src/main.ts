@@ -3,6 +3,7 @@ import {stat} from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import {atLeast, resample, type Timeframe, TIMEFRAMES} from '@latticine/core';
+import {INDICATOR_DIR, indicators} from '@latticine/ta';
 import {dataDirs, home, readBarsSetting, root, storeDir} from './config.ts';
 import {DataStore} from './data.ts';
 import {type EventStudyRequest, runEventStudy} from './event.ts';
@@ -38,6 +39,13 @@ const store = new DataStore(dataDirs, markets, storeDir, {
   imported: (file, result) =>
     result instanceof Error ? console.warn(`could not import ${file}: ${result.message}`) : console.log(`imported ${file}: ${result.bars.toLocaleString('en')} bars`),
 });
+// The indicator files are read here, before anything asks for one, so that a damaged file is a
+// line that names it and not a fault in the first chart to be opened.
+try {
+  indicators();
+} catch (error) {
+  cannotStart(`Latticine could not start: an indicator file in ${INDICATOR_DIR} cannot be used.\n${(error as Error).message}`);
+}
 try {
   await markets.load();
   await store.load();

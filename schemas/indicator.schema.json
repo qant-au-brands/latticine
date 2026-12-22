@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Latticine indicator",
-  "description": "One indicator, described as data: the class it builds, its parameters, how its constructor takes them, and the outputs it gives. One file per indicator in packages/ta/indicators, named after its id. Checked when the file is read, beyond what this schema can state: each default lies between its min and max (whole numbers for an integer parameter), a choice default is one of its options, no key is used twice, a \"$key\" in construct names a parameter, each class name exists, and an indicator with several outputs names a field for each.",
+  "description": "One indicator, described as data: the class it builds, its parameters, how its constructor takes them, and the outputs it gives. One file per indicator in packages/ta/indicators, named after its id. Checked when the file is read, beyond what this schema can state: each default lies between its min and max (whole numbers for an integer parameter), a choice default is one of its options, no key is used twice, a \"$key\" in construct names a parameter, each class name is an indicator class (the options of a choice that picks a class as well), an indicator with several outputs names a field for each, and the class can be built from the defaults.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "group", "class", "pane", "params", "construct", "outputs"],
@@ -14,7 +14,7 @@
     },
     "name": {"type": "string", "minLength": 1},
     "group": {"enum": ["trend", "momentum", "volatility", "volume", "price-action", "statistics", "session"]},
-    "class": {"description": "A class exported by the vendored library or by packages/ta/src/own.", "type": "string", "minLength": 1},
+    "class": {"description": "An indicator class exported by the vendored library or by packages/ta/src/own.", "type": "string", "minLength": 1},
     "pane": {"description": "'price' draws over the bars; 'separate' gets a pane of its own.", "enum": ["price", "separate"]},
     "description": {"type": "string"},
     "params": {"type": "array", "items": {"$ref": "#/$defs/param"}},
@@ -53,13 +53,13 @@
       ]
     },
     "value": {
-      "description": "\"$key\" is a parameter's value; {\"$class\": value} is the class of that name; {\"$new\": name, \"args\": [...]} a new instance; other arrays and objects are built item by item.",
+      "description": "\"$key\" is a parameter's value; {\"$class\": name} is the class of that name, where the name is a class or the \"$key\" of a choice parameter; {\"$new\": name, \"args\": [...]} a new instance; other arrays and objects are built item by item.",
       "oneOf": [
         {"type": "string"},
         {"type": "number"},
         {"type": "boolean"},
         {"type": "array", "items": {"$ref": "#/$defs/value"}},
-        {"type": "object", "required": ["$class"], "additionalProperties": false, "properties": {"$class": {"$ref": "#/$defs/value"}}},
+        {"type": "object", "required": ["$class"], "additionalProperties": false, "properties": {"$class": {"type": "string"}}},
         {
           "type": "object",
           "required": ["$new", "args"],

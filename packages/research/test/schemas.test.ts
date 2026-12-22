@@ -50,7 +50,8 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/must be one of the options/, "a choice parameter's default is one of its options"],
   [/is used twice/, 'keys are not repeated'],
   [/names no parameter/, 'a "$key" in construct names a parameter'],
-  [/is not a class in the library or our own indicators|is not a known class/, 'a class name is one that exists'],
+  [/is not an indicator class/, 'a class name is an indicator class, and so is each option of a choice that picks one'],
+  [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
   [/must say which field each reads/, 'an indicator with several outputs names a field for each'],
 ];
 
@@ -167,6 +168,7 @@ describe('each rule only a validator can check', () => {
     [indicator, {...macd, params: [...macd.params, macd.params[0]!]}],
     [indicator, {...rsi, construct: ['$nope']}],
     [indicator, {...rsi, class: 'Nope'}],
+    [indicator, {...abands, construct: abands.construct.map(v => (typeof v === 'object' ? {$class: '$period'} : v))}],
     [indicator, {...macd, outputs: [{key: macd.outputs[0]!.key!, label: macd.outputs[0]!.label!}, ...macd.outputs.slice(1)]}],
   ];
 

@@ -2,7 +2,8 @@
   "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
-    "packages/ta/test/ta.test.ts"
+    "packages/ta/test/ta.test.ts",
+    "packages/ta/test/descriptors.test.ts"
   ],
   "faults": [
     {
@@ -28,6 +29,42 @@
       "file": "packages/ta/src/own/SessionVWAP.ts",
       "old": "if (totals.begun < 2 || totals.volume === 0) return null;",
       "new": "if (totals.volume === 0) return null;"
+    },
+    {
+      "name": "a file that is not JSON is refused without its name",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "`${name}: is not JSON (${why})`",
+      "new": "`is not JSON (${why})`"
+    },
+    {
+      "name": "a file holding null is read for its id",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "const id = (d as {id?: unknown} | null)?.id;",
+      "new": "const id = (d as {id?: unknown}).id;"
+    },
+    {
+      "name": "a class is looked up among the names every object has",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "typeof name === 'string' && Object.hasOwn(CLASSES, name) ? CLASSES[name] : undefined",
+      "new": "typeof name === 'string' && name in CLASSES ? CLASSES[name] : undefined"
+    },
+    {
+      "name": "any exported class is taken for an indicator",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "typeof v === 'function' && (v as {prototype?: unknown}).prototype instanceof library.TechnicalIndicator),",
+      "new": "typeof v === 'function' && /^class\\b/.test(Function.prototype.toString.call(v))),"
+    },
+    {
+      "name": "the options of a choice that picks a class are not checked",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        if (names) for (const n of names) if (!classNamed(n)) fault(`${at}.$class`, `${String(n)} is not an indicator class`);\n",
+      "new": ""
+    },
+    {
+      "name": "a file is not built as it is read",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "      instantiate(d);\n",
+      "new": ""
     }
   ]
 }
