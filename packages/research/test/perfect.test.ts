@@ -86,3 +86,73 @@ describe('the perfect equity curve against the look-ahead check', () => {
     }
   });
 });
+
+describe('a value that looks ahead is marked, wherever it goes', () => {
+  const source = closes([3, 8, 1, 9, 4, 4, 7, 2]);
+  const ctx: ExprContext = {frame: buildFrame(source, {timeframe: 'H1'}), source};
+  const POSITION = 'PERFECT_EQUITY().position';
+  /** For each output, what it read that looks ahead; and what the expression read, with its place in the text. */
+  const marks = (text: string, on = ctx) => {
+    const result = evaluate(text, on);
+    return {outputs: result.outputs.map(o => o.looksAhead ?? null), read: result.looksAhead};
+  };
+
+  it('marks the position of the curve and not its equity', () => {
+    expect(marks('PERFECT_EQUITY()')).toEqual({outputs: [null, [POSITION]], read: [{name: POSITION, at: 0}]});
+    expect(marks('PERFECT_EQUITY().equity')).toEqual({outputs: [null], read: []});
+    // With no field named, the first output is read: the equity.
+    expect(marks('close > PERFECT_EQUITY()')).toEqual({outputs: [null], read: []});
+    expect(marks('correl(close, PERFECT_EQUITY(), 4)')).toEqual({outputs: [null], read: []});
+    expect(marks('close > SMA(2) and close[1] < 5')).toEqual({outputs: [null], read: []});
+  });
+
+  it('keeps the mark on everything built from the position', () => {
+    for (const text of [
+      'PERFECT_EQUITY().position',
+      'PERFECT_EQUITY().position[1]',
+      '-PERFECT_EQUITY().position',
+      'PERFECT_EQUITY().position > 0',
+      'close > 5 and PERFECT_EQUITY().position > 0',
+      'not (close > 5 or PERFECT_EQUITY().position[2] > 0)',
+      'if(close > 5, PERFECT_EQUITY().position, 0)',
+      'if(PERFECT_EQUITY().position > 0, close, open)',
+      'correl(close, PERFECT_EQUITY().position, 4)',
+      'max(close, PERFECT_EQUITY().position)',
+      'abs(sum(PERFECT_EQUITY().position, 3)) + 1',
+      'SMA(2, PERFECT_EQUITY().position)',
+      'RSI(2, SMA(2, PERFECT_EQUITY().position)).reading',
+      'signal(long = PERFECT_EQUITY().position > 0)',
+      'signal(long = close > 5, flat = PERFECT_EQUITY().position < 0)',
+    ]) {
+      const found = marks(text);
+      expect(found.outputs, text).toEqual(found.outputs.map(() => [POSITION]));
+      expect(found.read, text).toEqual([{name: POSITION, at: text.indexOf('PERFECT')}]);
+    }
+  });
+
+  it('names each value that looks ahead once, at the first place it is read', () => {
+    const text = 'PERFECT_EQUITY().position > 0 and PERFECT_EQUITY(SMA(2)).position > 0 and PERFECT_EQUITY().position[1] > 0';
+    expect(marks(text)).toEqual({
+      outputs: [[POSITION, 'PERFECT_EQUITY(SMA(2)).position']],
+      read: [
+        {name: POSITION, at: 0},
+        {name: 'PERFECT_EQUITY(SMA(2)).position', at: 34},
+      ],
+    });
+  });
+
+  it('marks a frame column built from it, at any timeframe and from any instrument', () => {
+    const other = {...source, symbol: 'OTHER'};
+    const frame = buildFrame(source, {
+      timeframe: 'H1',
+      indicators: [{id: 'perfect-equity'}, {id: 'rsi', params: {period: 2}}],
+      higher: [{timeframe: 'H4', indicators: [{id: 'perfect-equity'}]}],
+      references: [{source: other, indicators: [{id: 'perfect-equity'}]}],
+    });
+    expect([...frame.columns.values()].filter(c => c.lookAhead).map(c => c.name)).toEqual(['perfect-equity.position', 'H4.perfect-equity.position', 'OTHER.perfect-equity.position']);
+    const on: ExprContext = {frame, source};
+    expect(marks("'perfect-equity.position' > 0", on)).toEqual({outputs: [['perfect-equity.position']], read: [{name: 'perfect-equity.position', at: 0}]});
+    expect(marks("close > 5 and SMA(2, 'H4.perfect-equity.position') > 0", on).read).toEqual([{name: 'H4.perfect-equity.position', at: 21}]);
+    expect(marks("'perfect-equity.equity' > 'rsi_2'", on)).toEqual({outputs: [null], read: []});
+  });
+});

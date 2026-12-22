@@ -10,7 +10,10 @@ It reports what the data shows. It is not advice to trade.
 
 - **The condition** is any true-or-false expression (see [expressions.md](expressions.md)):
   `RSI(14) < 30`, `C > C[1] and C[1] > C[2] and C[2] > C[3]`, `session.minute == 600`,
-  `XAUUSD.close > XAUUSD.close[1]`. Numbers, readings and signals are refused.
+  `XAUUSD.close > XAUUSD.close[1]`. Numbers, readings and signals are refused. So is a
+  condition worked out from a value that reads the next bar, the position of the perfect equity
+  curve: the study measures what follows a bar, and such a condition would find its own input.
+  The refusal names the value and points at it in the text.
 - **An event** is a bar where the condition is true. A run of true bars gives an event on each
   of them. To count only the first bar of a run, write it into the condition:
   `x and not x[1]`.

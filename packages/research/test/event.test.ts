@@ -7,6 +7,7 @@ import {
   buildFrame,
   evaluate,
   eventStudy,
+  ExprError,
   forwardReturns,
   minimumOffset,
   offsetFor,
@@ -170,6 +171,25 @@ describe('the event study', () => {
     expect(() => eventStudy([test], {condition: THREE_UP, timeframe: 'H1', horizons: [0]})).toThrow('from 1 to 500');
     expect(() => eventStudy([test], {condition: THREE_UP, timeframe: 'H1', simulations: 5})).toThrow('from 19');
     expect(() => eventStudy([test, test], {condition: THREE_UP, timeframe: 'H1'})).toThrow('once');
+  });
+
+  it('refuses a condition that reads a value from the next bar, at its place in the text', () => {
+    const refused = (condition: string) => {
+      try {
+        eventStudy([test], {condition, timeframe: 'H1', simulations: 19});
+      } catch (error) {
+        return [(error as Error).message, error instanceof ExprError ? error.at : 'no place'];
+      }
+      return 'taken';
+    };
+    const why = 'PERFECT_EQUITY().position reads the next bar, so a condition cannot use it: an event study measures what follows a bar';
+    expect(refused('PERFECT_EQUITY().position > 0')).toEqual([why, 0]);
+    expect(refused('close > close[1] and PERFECT_EQUITY().position > 0')).toEqual([why, 21]);
+    // One bar back it reads nothing ahead, and it is refused all the same: close > close[1] says it.
+    expect(refused('PERFECT_EQUITY().position[1] > 0')).toEqual([why, 0]);
+    expect(refused('SMA(3, PERFECT_EQUITY().position) > 0')).toEqual([why, 7]);
+    // The equity of the curve is booked on the bar each move happens, and may be read.
+    expect(refused('PERFECT_EQUITY().equity > PERFECT_EQUITY().equity[5]')).toBe('taken');
   });
 
   it('names the instrument a condition fails on when there are several', () => {

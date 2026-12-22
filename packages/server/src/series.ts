@@ -30,7 +30,7 @@ export interface SeriesRequest {
 }
 
 type SeriesItem =
-  | {uid: string; text: string; pane: 'price' | 'separate'; outputs: {key: string; label: string; kind: string; style?: string; pane?: 'separate'; values: (number | null)[]}[]}
+  | {uid: string; text: string; pane: 'price' | 'separate'; outputs: {key: string; label: string; kind: string; style?: string; pane?: 'separate'; looksAhead?: string[]; values: (number | null)[]}[]}
   | {uid: string; error: string; at?: number};
 
 type Frame = ExprContext['frame'];
@@ -85,7 +85,7 @@ export async function series(store: DataStore, request: SeriesRequest, turn: Tur
         uid: item.uid,
         text: result.text,
         pane: result.pane,
-        outputs: result.outputs.map(o => ({key: o.key, label: o.label, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), values: Array.from(o.values, v => (Number.isFinite(v) ? v : null))})),
+        outputs: result.outputs.map(o => ({key: o.key, label: o.label, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.looksAhead ? {looksAhead: o.looksAhead} : {}), values: Array.from(o.values, v => (Number.isFinite(v) ? v : null))})),
       });
     } catch (e) {
       items.push({uid: item.uid, error: (e as Error).message, at: e instanceof ExprError ? e.at : undefined});

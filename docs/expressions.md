@@ -133,6 +133,13 @@ the last bar: it reads the next bar's close, the only value in Latticine that lo
 bar. `correl(RSI(14), PERFECT_EQUITY().position, 200)` measures how well an indicator lines up
 with the next bar's direction. It is for measuring only; a rule must never read it.
 
+Latticine keeps track of it. Whatever is worked out from the position carries a mark: a
+comparison, a function or an indicator on it, the value a bar back (`PERFECT_EQUITY().position[1]`),
+and a frame column built from it at any timeframe. On a chart the legend says "looks ahead"
+beside every such line, and an [event study](event-study.md) refuses such a condition, naming the
+value and its place in the text. The equity of the curve carries no mark: it is booked on the bar
+each move happens.
+
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.
 

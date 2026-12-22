@@ -1,8 +1,10 @@
 {
-  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, and the sums the correlations share.",
+  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, and the mark on a value that reads the next bar.",
   "tests": [
     "packages/research/test/expr.test.ts",
-    "packages/research/test/correlation.test.ts"
+    "packages/research/test/correlation.test.ts",
+    "packages/research/test/perfect.test.ts",
+    "packages/research/test/event.test.ts"
   ],
   "faults": [
     {
@@ -76,6 +78,72 @@
       "file": "packages/research/src/stats/correlation.ts",
       "old": "    bb += db * db;",
       "new": "    bb += da * da;"
+    },
+    {
+      "name": "the position of the perfect equity curve is not marked",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "...(o.lookAhead ? {looksAhead: [this.#ahead(name, node.at)]} : {}), values:",
+      "new": "values:"
+    },
+    {
+      "name": "what is worked out from a value that looks ahead loses the mark",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      if (reads.size) value = {",
+      "new": "      if (reads.size < 0) value = {"
+    },
+    {
+      "name": "a function forgets what its inputs look ahead to",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "(v ? [this.#read(v.outputs[0]!)] : [])",
+      "new": "(v ? [v.outputs[0]!] : [])"
+    },
+    {
+      "name": "an indicator forgets what its input looks ahead to",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      const series = this.#read(inputValue.outputs[0]!);",
+      "new": "      const series = inputValue.outputs[0]!;"
+    },
+    {
+      "name": "a comparison forgets what its sides look ahead to",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    return this.#read(this.#series(v, at).outputs[0]!);",
+      "new": "    return this.#series(v, at).outputs[0]!;"
+    },
+    {
+      "name": "a frame column built from the position is not marked",
+      "file": "packages/research/src/frame/frame.ts",
+      "old": ".join(', ')})`, ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})});",
+      "new": ".join(', ')})`});"
+    },
+    {
+      "name": "a column of a longer timeframe loses the mark",
+      "file": "packages/research/src/frame/frame.ts",
+      "old": "kind: 'higher', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});",
+      "new": "kind: 'higher', source: from, values: gather(c.values, index)});"
+    },
+    {
+      "name": "a column of another instrument loses the mark",
+      "file": "packages/research/src/frame/frame.ts",
+      "old": "kind: 'reference', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});",
+      "new": "kind: 'reference', source: from, values: gather(c.values, index)});"
+    },
+    {
+      "name": "a marked column is read as any other",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "        if (column.lookAhead) value.outputs[0]!.looksAhead",
+      "new": "        if (column.lookAhead && false) value.outputs[0]!.looksAhead"
+    },
+    {
+      "name": "an event study takes a condition that reads the next bar",
+      "file": "packages/research/src/event/study.ts",
+      "old": "  if (ahead) throw new ExprError(`${ahead.name} reads the next bar",
+      "new": "  if (ahead && false) throw new ExprError(`${ahead.name} reads the next bar"
+    },
+    {
+      "name": "a value that looks ahead is placed where it is last named",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    if (at < (this.#aheadAt.get(name) ?? Infinity)) this.#aheadAt.set(name, at);",
+      "new": "    this.#aheadAt.set(name, at);"
     }
   ]
 }

@@ -101,8 +101,8 @@
     {
       "name": "the pane of an output is lost on the way out of an expression",
       "file": "packages/research/src/expr/evaluate.ts",
-      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), values: values.get(o.key)!",
-      "new": "style: o.style, values: values.get(o.key)!"
+      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ?",
+      "new": "style: o.style, ...(o.lookAhead ?"
     },
     {
       "name": "the first output may ask for a pane of its own",

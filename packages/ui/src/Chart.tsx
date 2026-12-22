@@ -262,8 +262,9 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
             const v = o.values[i];
             const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : paneNumber(v);
             return (
-              <span key={`${p.uid}-${o.key}`} className="legend-indicator">
+              <span key={`${p.uid}-${o.key}`} className="legend-indicator" title={o.looksAhead ? `Worked out from ${o.looksAhead.join(', ')}, which reads the next bar` : undefined}>
                 {o.label} {text}
+                {o.looksAhead ? <em className="muted"> looks ahead</em> : null}
               </span>
             );
           })

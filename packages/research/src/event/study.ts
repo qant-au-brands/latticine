@@ -213,6 +213,9 @@ function measure(closes: ArrayLike<number>, sample: Sample, horizons: number[]):
 function conditionOn(text: string, ctx: ExprContext): {values: Float64Array; readsOwnPrices: boolean; warmup: number; work: number; indicatorMs: number} {
   const result = evaluate(text, ctx);
   const first = result.outputs[0]!;
+  // A study measures what follows a bar. A condition that already reads the next bar would find its own input.
+  const ahead = result.looksAhead.find(a => first.looksAhead?.includes(a.name));
+  if (ahead) throw new ExprError(`${ahead.name} reads the next bar, so a condition cannot use it: an event study measures what follows a bar`, ahead.at);
   if (first.kind !== 'bool') throw new ExprError(`the condition must be true or false, such as RSI(14) < 30; this gives ${first.kind === 'number' ? 'numbers' : `a ${first.kind}`}`, 0);
   return {values: first.values, readsOwnPrices: result.readsOwnPrices, warmup: result.warmup, work: result.work, indicatorMs: result.indicatorMs};
 }

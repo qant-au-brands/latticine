@@ -7,8 +7,14 @@
     {
       "name": "the pane of an output is left out of the answer",
       "file": "packages/server/src/series.ts",
-      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), values:",
-      "new": "style: o.style, values:"
+      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.looksAhead",
+      "new": "style: o.style, ...(o.looksAhead"
+    },
+    {
+      "name": "the look-ahead mark of an output is left out of the answer",
+      "file": "packages/server/src/series.ts",
+      "old": " ...(o.looksAhead ? {looksAhead: o.looksAhead} : {}), values:",
+      "new": " values:"
     }
   ]
 }

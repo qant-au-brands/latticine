@@ -12,6 +12,7 @@ const DATASET = 'AUDUSD-H1-2025-11-to-2026-10';
 interface Output {
   key: string;
   pane?: string;
+  looksAhead?: string[];
   values: (number | null)[];
 }
 type Item = {uid: string; pane: string; outputs: Output[]} | {uid: string; error: string};
@@ -25,6 +26,24 @@ async function lines(...exprs: string[]): Promise<Item[]> {
 const drawn = (item: Item) => ('error' in item ? item.error : {pane: item.pane, outputs: item.outputs.map(o => [o.key, o.pane ?? 'with the item'])});
 
 describe('the lines of a chart', () => {
+  it('say which output reads the next bar, and an event study refuses such a condition', async () => {
+    const [curve, built, plain] = await lines('PERFECT_EQUITY()', 'SMA(3, PERFECT_EQUITY().position)', 'RSI(14)');
+    const ahead = (item: Item) => (item as {outputs: Output[]}).outputs.map(o => [o.key, o.looksAhead ?? 'no']);
+    expect(ahead(curve!)).toEqual([
+      ['equity', 'no'],
+      ['position', ['PERFECT_EQUITY().position']],
+    ]);
+    expect(ahead(built!)).toEqual([
+      ['value', ['PERFECT_EQUITY().position']],
+      ['reading', ['PERFECT_EQUITY().position']],
+    ]);
+    expect(ahead(plain!).every(([, mark]) => mark === 'no')).toBe(true);
+
+    const study = await send(server.port, 'POST', '/api/event-study', {datasets: [DATASET], calendar: 'fx-new-york', timeframe: 'D1', condition: 'close > open and PERFECT_EQUITY().position > 0', simulations: 19});
+    expect(study.status, study.body).toBe(400);
+    expect(study.json()).toEqual({error: 'PERFECT_EQUITY().position reads the next bar, so a condition cannot use it: an event study measures what follows a bar', at: 17});
+  });
+
   it('say which output of an indicator over the price has a pane of its own', async () => {
     const [line, slope, bands] = await lines('LINREG(14)', 'LINREG(14).slope', 'BBANDS(20, 2)');
     expect(drawn(line!)).toEqual({

@@ -56,6 +56,8 @@ export interface Column {
   source: string;
   /** One value per bar of the frame, NaN where there is none. */
   values: Float64Array;
+  /** 1 when the value on a bar reads a later bar: an indicator output marked so, at any timeframe and from any instrument. */
+  lookAhead?: 1;
 }
 
 /** How a series of another timeframe or instrument met the frame's bars. */
@@ -104,20 +106,20 @@ function toFloat(values: ArrayLike<number | null>): Float64Array {
   return out;
 }
 
-function indicatorColumns(bars: SessionBars, refs: IndicatorRef[]): {name: string; values: Float64Array; source: string}[] {
-  const out: {name: string; values: Float64Array; source: string}[] = [];
+function indicatorColumns(bars: SessionBars, refs: IndicatorRef[]): {name: string; values: Float64Array; source: string; lookAhead?: 1}[] {
+  const out: {name: string; values: Float64Array; source: string; lookAhead?: 1}[] = [];
   for (const ref of refs) {
     const def = findIndicator(ref.id);
     const params = {...defaultParams(def), ...ref.params};
     const outputs = computeIndicator(def, params, bars);
     for (const o of def.outputs) {
-      out.push({name: indicatorName(ref, o.key), values: toFloat(outputs[o.key]!), source: `${def.name} (${def.params.map(p => `${p.label} ${params[p.key]}`).join(', ')})`});
+      out.push({name: indicatorName(ref, o.key), values: toFloat(outputs[o.key]!), source: `${def.name} (${def.params.map(p => `${p.label} ${params[p.key]}`).join(', ')})`, ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})});
     }
   }
   return out;
 }
 
-function priceColumns(bars: SessionBars): {name: string; values: Float64Array}[] {
+function priceColumns(bars: SessionBars): {name: string; values: Float64Array; lookAhead?: 1}[] {
   return [
     {name: 'open', values: Float64Array.from(bars.o)},
     {name: 'high', values: Float64Array.from(bars.h)},
@@ -197,7 +199,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     joins.push(report);
     const from = `${source.symbol} ${higher.timeframe}, as of its last closed bar`;
     for (const c of [...priceColumns(hb), ...indicatorColumns(hb, higher.indicators ?? [])]) {
-      add({name: `${higher.timeframe}.${c.name}`, kind: 'higher', source: from, values: gather(c.values, index)});
+      add({name: `${higher.timeframe}.${c.name}`, kind: 'higher', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});
     }
   }
 
@@ -211,7 +213,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     joins.push(report);
     const from = `${rs.symbol} ${tf} on its own calendar (${rs.calendar.id}), as of its last closed bar`;
     for (const c of [...priceColumns(rb), ...indicatorColumns(rb, ref.indicators ?? [])]) {
-      add({name: `${rs.symbol}.${c.name}`, kind: 'reference', source: from, values: gather(c.values, index)});
+      add({name: `${rs.symbol}.${c.name}`, kind: 'reference', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});
     }
   }
 

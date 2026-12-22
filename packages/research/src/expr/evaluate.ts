@@ -23,7 +23,18 @@ export interface SeriesOutput {
   style?: 'line' | 'histogram';
   /** 'separate' for an output that is not on the scale of the others, to be drawn in a pane of its own. */
   pane?: 'separate';
+  /**
+   * What it was worked out from that reads a later bar, by name; left out when nothing. The mark
+   * stays on everything built from such a value, a bar back included.
+   */
+  looksAhead?: string[];
   values: Float64Array;
+}
+
+/** A value an expression read that looks ahead, and the first place in the text it is named. */
+export interface LooksAhead {
+  name: string;
+  at: number;
 }
 
 export interface ExprResult {
@@ -44,6 +55,11 @@ export interface ExprResult {
    * known sooner, as false, when one side of an `and` already is; its true values wait this long.
    */
   warmup: number;
+  /**
+   * What the outputs were worked out from that reads a later bar, in the order of the text. Empty
+   * for every expression but one that reads the position of the perfect equity curve.
+   */
+  looksAhead: LooksAhead[];
   /** The steps its functions took, as counted before they ran; see {@link WORK_LIMIT}. */
   work: number;
   /** The milliseconds its indicators ran for, by the context's clock; see {@link INDICATOR_SECONDS}. */
@@ -108,7 +124,7 @@ export function evaluate(text: string, ctx: ExprContext): ExprResult {
   const work = plannedWork(tree, ctx.frame.bars.t.length);
   const value = ev.eval(tree);
   if (value.type !== 'series') throw new ExprError(value.type === 'bars' ? `${value.scope.label} is bars, not a series: pick a field such as ${value.scope.label}.close` : `${value.name} needs a field after it`, 0);
-  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices, warmup: ev.warmup, work, indicatorMs: ev.indicatorMs};
+  return {text, outputs: value.outputs, pane: value.pane, readsOwnPrices: ev.readsOwnPrices, warmup: ev.warmup, looksAhead: ev.aheadIn(value.outputs), work, indicatorMs: ev.indicatorMs};
 }
 
 /** The steps the functions of an expression take on that many bars; throws where they pass {@link WORK_LIMIT}. */
@@ -175,6 +191,10 @@ class Evaluator {
   warmup = 0;
   /** The milliseconds the indicators evaluated so far have run for. */
   indicatorMs = 0;
+  /** The look-ahead values the node being worked out has read so far. */
+  #reads = new Set<string>();
+  /** The first place in the text each look-ahead value is named. */
+  readonly #aheadAt = new Map<string, number>();
 
   constructor(ctx: ExprContext) {
     this.#ctx = ctx;
@@ -182,8 +202,14 @@ class Evaluator {
   }
 
   eval(node: Node): Value {
-    const value = this.#evalNode(node);
+    // What this node reads is kept apart from what the node around it reads.
+    const outer = this.#reads;
+    const reads = (this.#reads = new Set());
+    let value = this.#evalNode(node);
+    this.#reads = outer;
     if (value.type === 'series') {
+      // Whatever a node works out from a value that looks ahead looks ahead too.
+      if (reads.size) value = {...value, outputs: value.outputs.map(o => ({...o, looksAhead: [...new Set([...(o.looksAhead ?? []), ...reads])]}))};
       const first = value.outputs[0]!.values.findIndex(v => !Number.isNaN(v));
       if (first > this.warmup) this.warmup = first;
     }
@@ -198,7 +224,9 @@ class Evaluator {
         const column = this.#ctx.frame.columns.get(node.name);
         if (!column) throw new ExprError(`there is no column named '${node.name}'`, node.at);
         if (OWN_COLUMNS.has(column.kind)) this.readsOwnPrices = true;
-        return this.#single(column.values, 'number', node.name);
+        const value = this.#single(column.values, 'number', node.name);
+        if (column.lookAhead) value.outputs[0]!.looksAhead = [this.#ahead(node.name, node.at)];
+        return value;
       }
       case 'name':
         return this.#name(node.name, node.at);
@@ -220,7 +248,7 @@ class Evaluator {
     }
   }
 
-  #single(values: Float64Array, kind: SeriesKind, label: string, pane: 'price' | 'separate' = 'separate'): Value {
+  #single(values: Float64Array, kind: SeriesKind, label: string, pane: 'price' | 'separate' = 'separate'): Extract<Value, {type: 'series'}> {
     return {type: 'series', outputs: [{key: 'value', label, kind, values}], pane};
   }
 
@@ -231,7 +259,25 @@ class Evaluator {
   }
 
   #first(v: Value, at: number): SeriesOutput {
-    return this.#series(v, at).outputs[0]!;
+    return this.#read(this.#series(v, at).outputs[0]!);
+  }
+
+  /** Notes that the node being worked out reads this output, so its own outputs carry what this one looks ahead to. */
+  #read(output: SeriesOutput): SeriesOutput {
+    for (const name of output.looksAhead ?? []) this.#reads.add(name);
+    return output;
+  }
+
+  /** Names a value that looks ahead, keeping the first place in the text it is named. */
+  #ahead(name: string, at: number): string {
+    if (at < (this.#aheadAt.get(name) ?? Infinity)) this.#aheadAt.set(name, at);
+    return name;
+  }
+
+  /** What these outputs were worked out from that looks ahead, in the order of the text. */
+  aheadIn(outputs: SeriesOutput[]): LooksAhead[] {
+    const names = new Set(outputs.flatMap(o => o.looksAhead ?? []));
+    return [...names].map(name => ({name, at: this.#aheadAt.get(name)!})).sort((a, b) => a.at - b.at);
   }
 
   #name(name: string, at: number): Value {
@@ -380,7 +426,7 @@ class Evaluator {
     };
     const fixed = spec.whole ?? {};
     const series = nodes.map((n, i) => (i in fixed ? null : this.#series(this.eval(n), n.at)));
-    const inputs = series.flatMap(v => (v ? [v.outputs[0]!] : []));
+    const inputs = series.flatMap(v => (v ? [this.#read(v.outputs[0]!)] : []));
     const label = `${name}(${nodes.map((n, i) => (series[i] ? series[i]!.outputs[0]!.label : this.#describe(n))).join(', ')})`;
     // Keeps the price's scale when every series it reads is on it and nothing changes the units.
     const onPrice = spec.keepsScale && series.every((v, i) => !v || (spec.scaleFrom && !spec.scaleFrom.includes(i)) || nodes[i]!.type === 'number' || (v.pane === 'price' && v.outputs[0]!.kind === 'number'));
@@ -473,7 +519,7 @@ class Evaluator {
       if (def.input !== 'price' && def.input !== 'volume') {
         throw new ExprError(`${def.name} reads ${def.input.replace(/-/g, ', ')}, so its input must be bars (an instrument or a timeframe), not a single series`, input!.value.at);
       }
-      const series = inputValue.outputs[0]!;
+      const series = this.#read(inputValue.outputs[0]!);
       const step = def.createSeries(params);
       let before = -1;
       this.#timed(node, this.#n, i => {
@@ -486,7 +532,10 @@ class Evaluator {
     }
     return {
       type: 'series',
-      outputs: def.outputs.map(o => ({key: o.key, label: o.key === 'value' ? label : `${label}.${o.key}`, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), values: values.get(o.key)!})),
+      outputs: def.outputs.map(o => {
+        const name = o.key === 'value' ? label : `${label}.${o.key}`;
+        return {key: o.key, label: name, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ? {looksAhead: [this.#ahead(name, node.at)]} : {}), values: values.get(o.key)!};
+      }),
       pane: def.pane === 'price' && onAxis ? 'price' : 'separate',
     };
   }
