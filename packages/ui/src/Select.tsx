@@ -19,6 +19,8 @@ interface Props<T extends string> {
   onChange(value: T): void;
   /** The accessible name, when no visible label names it. */
   label?: string;
+  /** The id of what describes it, such as a hint beside it. */
+  'aria-describedby'?: string;
   /** Shown when the value is none of the options. */
   placeholder?: string;
   /** A search field above the list; on by default for more than 12 options. */
@@ -37,7 +39,7 @@ const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
  * keys, Home and End move, Enter picks, Escape closes, and typing jumps to the next option that
  * starts with what was typed (or, with a search field, filters the list).
  */
-export function Select<T extends string>({value, options, onChange, label, placeholder, search, title, className, disabled, autoFocus}: Props<T>) {
+export function Select<T extends string>({value, options, onChange, label, 'aria-describedby': describedBy, placeholder, search, title, className, disabled, autoFocus}: Props<T>) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -206,6 +208,7 @@ export function Select<T extends string>({value, options, onChange, label, place
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
+        aria-describedby={describedBy}
         title={title ?? selected?.title}
         disabled={disabled}
         autoFocus={autoFocus}

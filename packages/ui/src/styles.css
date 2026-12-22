@@ -1345,6 +1345,14 @@ button.danger {
   grid-column: 1 / -1;
 }
 
+/* The word and its control are one label, laid out as the two were before the label was round them. */
+.dialog .settings-field > label {
+  margin: 0;
+  min-width: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
 .settings-label {
   font-size: 12px;
   color: var(--muted);

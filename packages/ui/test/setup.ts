@@ -16,3 +16,9 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
     this.removeAttribute('open');
   };
 }
+
+// The test page lays nothing out, so it has no way to scroll to an element. A drop-down asks
+// for the option in focus to be in view, which here is nothing to do.
+if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}

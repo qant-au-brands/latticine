@@ -2,7 +2,8 @@
   "about": "The interface from the keyboard: every control is reached and worked with keys, and has a name.",
   "tests": [
     "packages/ui/test/tabKeys.test.ts",
-    "packages/ui/test/tabs.test.tsx"
+    "packages/ui/test/tabs.test.tsx",
+    "packages/ui/test/settingsNames.test.tsx"
   ],
   "faults": [
     {
@@ -136,6 +137,60 @@
       "file": "packages/ui/src/App.tsx",
       "old": "role=\"presentation\"\n              className={`tab${doc.uid === active ? ' active' : ''}`}\n              onClick={() => setState(s => ({...s, active: doc.uid}))}",
       "new": "role=\"presentation\"\n              className={`tab${doc.uid === active ? ' active' : ''}`}"
+    },
+    {
+      "name": "the word of a Settings field is beside its control, not round it",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "        <label>\n          <span className=\"settings-label\">{label}</span>\n          {hint ? cloneElement(children, {'aria-describedby': hintId}) : children}\n        </label>",
+      "new": "        <div>\n          <span className=\"settings-label\">{label}</span>\n          {hint ? cloneElement(children, {'aria-describedby': hintId}) : children}\n        </div>"
+    },
+    {
+      "name": "the hint of a Settings field describes nothing",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "{hint ? cloneElement(children, {'aria-describedby': hintId}) : children}",
+      "new": "{children}"
+    },
+    {
+      "name": "the hint of a Settings field cannot be found by its control",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "<span id={hintId} className=\"hint\">",
+      "new": "<span className=\"hint\">"
+    },
+    {
+      "name": "the clock field drops its description",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "onChange={onChange} {...more} />",
+      "new": "onChange={onChange} />"
+    },
+    {
+      "name": "a drop-down drops its description",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "        aria-describedby={describedBy}\n",
+      "new": ""
+    },
+    {
+      "name": "a click on the words Trading Days changes a day",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "<Field label=\"Trading Days\" wide group>",
+      "new": "<Field label=\"Trading Days\" wide>"
+    },
+    {
+      "name": "the patterns of an exchange have no name",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "          aria-labelledby={symbolsId}\n",
+      "new": ""
+    },
+    {
+      "name": "the hint under the patterns of an exchange describes nothing",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "          aria-describedby={`${symbolsId}-hint`}\n",
+      "new": ""
+    },
+    {
+      "name": "a choice in a drop-down inside a label opens the drop-down again",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "maxHeight: place.maxHeight}} onClick={e => e.preventDefault()}>",
+      "new": "maxHeight: place.maxHeight}}>"
     }
   ]
 }

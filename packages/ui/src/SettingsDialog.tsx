@@ -1,4 +1,4 @@
-import {Fragment, type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {cloneElement, Fragment, type ReactElement, useDeferredValue, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {
   Calendar,
   exchangeFaults,
@@ -392,16 +392,40 @@ const timeZones = (() => {
 })();
 
 /** A time of day as HH:MM on a 24-hour clock, whatever the browser's own clock style. */
-function ClockInput({value, onChange}: {value: string; onChange(e: {target: {value: string}}): void}) {
-  return <input type="text" className="clock" inputMode="numeric" placeholder="17:00" maxLength={5} spellCheck={false} value={value} onChange={onChange} />;
+function ClockInput({value, onChange, ...more}: {value: string; onChange(e: {target: {value: string}}): void; 'aria-describedby'?: string}) {
+  return <input type="text" className="clock" inputMode="numeric" placeholder="17:00" maxLength={5} spellCheck={false} value={value} onChange={onChange} {...more} />;
 }
 
-function Field({label, hint, children, wide}: {label: string; hint?: string; children: ReactNode; wide?: boolean}) {
+/** What a control inside a Field must take, so that the hint of the field can be its description. */
+type Described = ReactElement<{'aria-describedby'?: string}>;
+
+/**
+ * A setting under its word. The word and the control are one label, so the control is named by
+ * the word and a click on the word reaches it. The hint is outside the label: it is what the
+ * control is described by, and no part of its name. With `group`, for several controls under
+ * one word, the word stays beside them and they name themselves: a label round them would hand
+ * a click on the word to the first of them.
+ */
+function Field({label, hint, children, wide, group}: {label: string; hint?: string; children: Described; wide?: boolean; group?: boolean}) {
+  const hintId = useId();
   return (
     <div className={`settings-field${wide ? ' wide' : ''}`}>
-      <span className="settings-label">{label}</span>
-      {children}
-      {hint && <span className="hint">{hint}</span>}
+      {group ? (
+        <>
+          <span className="settings-label">{label}</span>
+          {children}
+        </>
+      ) : (
+        <label>
+          <span className="settings-label">{label}</span>
+          {hint ? cloneElement(children, {'aria-describedby': hintId}) : children}
+        </label>
+      )}
+      {hint && (
+        <span id={hintId} className="hint">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }
@@ -418,6 +442,7 @@ function ExchangesPane(props: PaneProps<ExchangeSpec>) {
   );
   const {draft, setDraft, isNew} = editor;
   const set = (patch: Partial<ExchangeSpec>) => setDraft({...draft, ...patch});
+  const symbolsId = useId();
   const breaks = draft.breaks ?? [];
   const holidays = draft.holidays ?? [];
   const earlyCloses = draft.earlyCloses ?? [];
@@ -447,7 +472,7 @@ function ExchangesPane(props: PaneProps<ExchangeSpec>) {
           <Field label="Trading Day Starts" hint="A day is named by the date it ends on: with 17:00, Sunday 17:00 starts Monday.">
             <ClockInput value={draft.dayStart} onChange={e => set({dayStart: e.target.value})} />
           </Field>
-          <Field label="Trading Days" wide>
+          <Field label="Trading Days" wide group>
             <div className="segmented" role="group" aria-label="Trading Days">
               {WEEKDAYS.map(day => {
                 const on = draft.weekdays.includes(day);
@@ -513,15 +538,19 @@ function ExchangesPane(props: PaneProps<ExchangeSpec>) {
         </button>
         <p className="hint">A date is MM-DD for every year or YYYY-MM-DD for one year.</p>
 
-        <h3>Default For Symbols</h3>
+        <h3 id={symbolsId}>Default For Symbols</h3>
         <textarea
           rows={2}
           className="code"
           spellCheck={false}
+          aria-labelledby={symbolsId}
+          aria-describedby={`${symbolsId}-hint`}
           value={(draft.symbols ?? []).join('\n')}
           onChange={e => set({symbols: e.target.value.split('\n')})}
         />
-        <p className="hint">One pattern (a regular expression) a line. A data file whose symbol matches opens on this exchange, unless an instrument names another.</p>
+        <p id={`${symbolsId}-hint`} className="hint">
+          One pattern (a regular expression) a line. A data file whose symbol matches opens on this exchange, unless an instrument names another.
+        </p>
 
         <ExchangePreview spec={draft} />
       </div>
