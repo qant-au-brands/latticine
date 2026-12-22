@@ -68,6 +68,10 @@ export class StandardDeviation extends Variance {
 
 /** The z-scores of a window, using the sample standard deviation; empty when the values are all equal. */
 function zScores(window: number[]): number[] {
+  // Equal values are found by comparing them. Their mean is often not the value itself in
+  // floating point, and the deviation then comes out near 1e-17 where it should be zero.
+  const first = window[0];
+  if (window.every(v => v === first)) return [];
   const m = mean(window);
   const sd = Math.sqrt(squares(window, m) / (window.length - 1));
   return sd === 0 ? [] : window.map(v => (v - m) / sd);

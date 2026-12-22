@@ -1,0 +1,14 @@
+{
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, and what a damaged or unusable indicator file is told.",
+  "tests": [
+    "packages/ta/test/own.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "a flat window found by its deviation, which is seldom exactly zero",
+      "file": "packages/ta/src/own/Statistics.ts",
+      "old": "  if (window.every(v => v === first)) return [];\n",
+      "new": ""
+    }
+  ]
+}

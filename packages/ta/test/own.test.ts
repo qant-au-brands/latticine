@@ -74,9 +74,16 @@ describe('rolling statistics', () => {
   it('give the adjusted skewness and excess kurtosis', () => {
     expectOutput('skewness', {period: 5}, X, 'value', [_, _, _, _, 0.19231559498464845, -0.008571278138071386, 0.08537969533198028, 0.4773798503633608]);
     expectOutput('kurtosis', {period: 5}, X, 'value', [_, _, _, _, -2.2344045368620025, -1.609747576207527, -0.6592797783933513, -1.0844999156687447]);
-    // A window of equal values has no shape to measure.
-    expect(new Skewness(3).updates([2, 2, 2], false).at(-1)).toBeNaN();
-    expect(new Kurtosis(4).updates([2, 2, 2, 2], false).at(-1)).toBeNaN();
+    // A window of equal values has no shape to measure. The values are ones whose mean is not
+    // the value itself in floating point: with 2, which sums exactly, a wrong test passes.
+    for (const flat of [0.1, 0.70344, 2]) {
+      expect(new Skewness(3).updates([flat, flat, flat], false).at(-1), `skewness of ${flat}`).toBeNaN();
+      expect(new Skewness(20).updates(Array<number>(20).fill(flat), false).at(-1), `skewness of twenty of ${flat}`).toBeNaN();
+      expect(new Kurtosis(4).updates([flat, flat, flat, flat], false).at(-1), `kurtosis of ${flat}`).toBeNaN();
+      expect(new Kurtosis(20).updates(Array<number>(20).fill(flat), false).at(-1), `kurtosis of twenty of ${flat}`).toBeNaN();
+    }
+    // One value that differs is a shape again.
+    expect(new Skewness(3).updates([0.1, 0.1, 0.1000001], false).at(-1)).toBeCloseTo(1.7320508, 5);
   });
 
   it('give the median of odd and even windows', () => {
