@@ -97,6 +97,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
             <button
               key={tf}
               className={tf === doc.timeframe ? 'on' : ''}
+              aria-pressed={tf === doc.timeframe}
               onClick={() => set({timeframe: tf as Timeframe})}
               disabled={!allowed.includes(tf)}
               title={allowed.includes(tf) ? undefined : 'Not every file in the study holds bars this short'}
@@ -181,7 +182,7 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
             {result.instruments.length > 1 && (
               <div className="segmented instrument-picker" role="group" aria-label="Instrument">
                 {result.instruments.map((inst, k) => (
-                  <button key={inst.symbol} className={k === shown ? 'on' : ''} onClick={() => setPicked(k)}>
+                  <button key={inst.symbol} className={k === shown ? 'on' : ''} aria-pressed={k === shown} onClick={() => setPicked(k)}>
                     {inst.symbol}
                   </button>
                 ))}

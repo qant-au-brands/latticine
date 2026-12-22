@@ -775,7 +775,7 @@ function InstrumentsPane(props: PaneProps<InstrumentSpec> & {exchanges: Exchange
             <Select label="Kind" value={draft.kind} onChange={kind => set({kind})} options={INSTRUMENT_KINDS.map(k => ({value: k, label: k === 'fx' ? 'FX' : k[0]!.toUpperCase() + k.slice(1)}))} />
           </Field>
           <Field label="Prices Are" hint="What the prices in its files are.">
-            <Select label="Price Basis" value={draft.priceBasis} onChange={priceBasis => set({priceBasis})} options={QUOTE_BASES.map(b => ({value: b, label: {bid: 'The Bid', mid: 'The Mid', last: 'The Last Trade'}[b]}))} />
+            <Select label="Prices Are" value={draft.priceBasis} onChange={priceBasis => set({priceBasis})} options={QUOTE_BASES.map(b => ({value: b, label: {bid: 'The Bid', mid: 'The Mid', last: 'The Last Trade'}[b]}))} />
           </Field>
           <Field label="Tick Size" hint="The smallest step the price moves in.">
             <input type="number" min={0} step="any" value={Number.isFinite(draft.tickSize) ? draft.tickSize : ''} onChange={e => set({tickSize: number(e.target.value)})} />

@@ -248,6 +248,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
             <button
               key={tf}
               className={tf === doc.timeframe ? 'on' : ''}
+              aria-pressed={tf === doc.timeframe}
               onClick={() => set({timeframe: tf as Timeframe})}
               disabled={dataset !== undefined && !atLeast(tf, dataset.baseTimeframe)}
               title={dataset && !atLeast(tf, dataset.baseTimeframe) ? `This file holds ${dataset.baseTimeframe} bars` : undefined}
@@ -308,9 +309,17 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
             const name = instance.id === EXPR ? 'expression' : (def?.name ?? instance.id);
             return (
               <span key={instance.uid} className={`chip${failed ? ' chip-error' : ''}`} title={failed ?? def?.name}>
-                <button className="chip-label" onClick={() => setEditing(editing === instance.uid ? null : instance.uid)} title="Change settings">
+                {/* A failure is said in a word as well as by the colour, and the reason is what the chip is described by. */}
+                <button className="chip-label" aria-describedby={failed ? `why-${doc.uid}-${instance.uid}` : undefined} onClick={() => setEditing(editing === instance.uid ? null : instance.uid)} title="Change settings">
+                  {failed && <span className="chip-mark">Failed</span>}
+                  {failed && ' '}
                   {label}
                 </button>
+                {failed && (
+                  <span id={`why-${doc.uid}-${instance.uid}`} hidden>
+                    {failed}
+                  </span>
+                )}
                 <button className="chip-close" aria-label={`Remove ${name}`} onClick={() => setIndicators(doc.indicators.filter(i => i.uid !== instance.uid))}>
                   ×
                 </button>
@@ -371,7 +380,9 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
             Importing, {Math.floor((importing ?? 0) * 100)}%. The chart opens when the file is in.
           </p>
         ) : area === 'error' ? (
-          <p className="error">{errors.bars}</p>
+          <p className="error" role="alert">
+            {errors.bars}
+          </p>
         ) : area === 'loading' ? (
           <p className="muted">Loading…</p>
         ) : area === 'empty' ? (

@@ -17,7 +17,7 @@ interface Props<T extends string> {
   value: T | '';
   options: SelectOption<T>[];
   onChange(value: T): void;
-  /** The accessible name, when no visible label names it. */
+  /** What it is, as a screen reader hears it. The button is named by this and the value chosen, together. */
   label?: string;
   /** The id of what describes it, such as a hint beside it. */
   'aria-describedby'?: string;
@@ -201,13 +201,20 @@ export function Select<T extends string>({value, options, onChange, label, 'aria
 
   return (
     <span className={`select${className ? ` ${className}` : ''}`}>
+      {/* Not shown: the word beside a drop-down is the page's. It is here to be the first part of the button's name. */}
+      {label !== undefined && (
+        <span id={`${id}-name`} hidden>
+          {label}
+        </span>
+      )}
       <button
         ref={button}
         type="button"
         className="select-button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={label}
+        // A label on the button itself would stand in place of its text, and the value would not be read.
+        aria-labelledby={label === undefined ? undefined : selected ? `${id}-name ${id}-value` : `${id}-name`}
         aria-describedby={describedBy}
         title={title ?? selected?.title}
         disabled={disabled}
@@ -215,7 +222,9 @@ export function Select<T extends string>({value, options, onChange, label, 'aria
         onClick={() => (open ? hide() : show())}
         onKeyDown={onButtonKey}
       >
-        <span className={selected ? 'select-value' : 'select-value muted'}>{selected ? selected.label : (placeholder ?? '')}</span>
+        <span id={`${id}-value`} className={selected ? 'select-value' : 'select-value muted'}>
+          {selected ? selected.label : (placeholder ?? '')}
+        </span>
         <span className="select-caret" aria-hidden="true" />
       </button>
       {open && place && (

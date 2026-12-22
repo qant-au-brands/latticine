@@ -61,6 +61,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
             <button
               key={tf}
               className={tf === doc.timeframe ? 'on' : ''}
+              aria-pressed={tf === doc.timeframe}
               onClick={() => set({timeframe: tf as Timeframe})}
               disabled={!allowed.includes(tf)}
               title={allowed.includes(tf) ? undefined : 'The file does not hold bars this short'}
@@ -142,16 +143,16 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
             <div className="season-controls">
               <div className="segmented" role="group" aria-label="Measure">
                 {result.measures.map(m => (
-                  <button key={m.key} className={m.key === measure.key ? 'on' : ''} onClick={() => setMeasureKey(m.key)}>
+                  <button key={m.key} className={m.key === measure.key ? 'on' : ''} aria-pressed={m.key === measure.key} onClick={() => setMeasureKey(m.key)}>
                     {m.label}
                   </button>
                 ))}
               </div>
               <div className="segmented" role="group" aria-label="Correction">
-                <button className={correction === 'fwer' ? 'on' : ''} onClick={() => setCorrection('fwer')} title="Max-T: the chance of any false finding in the grid is about 5%">
+                <button className={correction === 'fwer' ? 'on' : ''} aria-pressed={correction === 'fwer'} onClick={() => setCorrection('fwer')} title="Max-T: the chance of any false finding in the grid is about 5%">
                   Family-Wise 5%
                 </button>
-                <button className={correction === 'bh' ? 'on' : ''} onClick={() => setCorrection('bh')} title="Benjamini-Hochberg: about 5% of the figures that pass are expected to be false">
+                <button className={correction === 'bh' ? 'on' : ''} aria-pressed={correction === 'bh'} onClick={() => setCorrection('bh')} title="Benjamini-Hochberg: about 5% of the figures that pass are expected to be false">
                   False Discovery 5%
                 </button>
               </div>

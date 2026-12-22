@@ -122,12 +122,29 @@ describe('a field of an exchange', () => {
 
   it('opens a drop-down when its word is clicked, and a choice in the list is taken once', async () => {
     const user = await open('Exchanges');
-    await user.click(screen.getByText('Time Zone'));
+    await user.click(screen.getByText('Time Zone', {selector: '.settings-label'}));
     const list = screen.getByRole('listbox', {name: 'Time Zone'});
-    expect(described(screen.getByRole('button', {name: /^Time Zone/}))).toBe('The clock every time below is in.');
-    await user.click(within(list).getAllByRole('option')[1]!);
+    expect(described(screen.getByRole('button', {name: 'Time Zone UTC'}))).toBe('The clock every time below is in.');
+    const second = within(list).getAllByRole('option')[1]!;
+    const zone = second.textContent;
+    await user.click(second);
     // The click on the choice did not reach the word round the drop-down, which would open it again.
     expect(screen.queryByRole('listbox', {name: 'Time Zone'})).toBeNull();
+    // The value chosen is part of the name, after the word.
+    expect(zone).not.toBe('UTC');
+    expect(screen.getByRole('button', {name: 'Time Zone ' + zone})).toBeTruthy();
+  });
+
+  it('is named by the word beside it and its value, in every field', async () => {
+    await open('Instruments');
+    const fields = [...document.querySelectorAll<HTMLElement>('.settings-field')].filter(f => f.querySelector('.select-button'));
+    const names = fields.map(f => {
+      const word = f.querySelector('.settings-label')!.textContent!;
+      const value = f.querySelector('.select-value')!.textContent!;
+      // Found by the name it should have: the word, then the value.
+      return within(f).queryByRole('button', {name: word + ' ' + value}) ? 'named' : word;
+    });
+    expect(names).toEqual(['named', 'named', 'named']);
   });
 });
 

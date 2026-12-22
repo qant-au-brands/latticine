@@ -1,5 +1,5 @@
 {
-  "about": "The interface from the keyboard: every control is reached and worked with keys, and has a name.",
+  "about": "The interface from the keyboard and to a screen reader: every control is reached and worked with keys, has a name, and says in words what its colour says.",
   "tests": [
     "packages/ui/test/tabKeys.test.ts",
     "packages/ui/test/tabs.test.tsx",
@@ -376,6 +376,174 @@
       "file": "packages/ui/src/BarPathPanel.tsx",
       "old": "else if (e.key === 'Escape') onClose();",
       "new": "else if (e.key === 'Escape') void 0;"
+    },
+    {
+      "name": "a drop-down is named by its label alone, whatever is chosen",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "selected ? `${id}-name ${id}-value` : `${id}-name`",
+      "new": "`${id}-name`",
+      "tests": [
+        "packages/ui/test/select.test.tsx"
+      ]
+    },
+    {
+      "name": "a drop-down with nothing chosen is named by the words that stand where a value would",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "selected ? `${id}-name ${id}-value` : `${id}-name`",
+      "new": "`${id}-name ${id}-value`",
+      "tests": [
+        "packages/ui/test/select.test.tsx"
+      ]
+    },
+    {
+      "name": "the label of a drop-down stands in place of its text",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "aria-labelledby={label === undefined ? undefined : selected ? `${id}-name ${id}-value` : `${id}-name`}",
+      "new": "aria-label={label}",
+      "tests": [
+        "packages/ui/test/select.test.tsx"
+      ]
+    },
+    {
+      "name": "the label of a drop-down is shown beside the word of the page",
+      "file": "packages/ui/src/Select.tsx",
+      "old": "<span id={`${id}-name`} hidden>",
+      "new": "<span id={`${id}-name`}>",
+      "tests": [
+        "packages/ui/test/select.test.tsx"
+      ]
+    },
+    {
+      "name": "the chosen timeframe of a chart is not said",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "              aria-pressed={tf === doc.timeframe}\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "every timeframe of a chart says it is the one chosen",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "aria-pressed={tf === doc.timeframe}",
+      "new": "aria-pressed={true}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a failed chip has no word that says so",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "{failed && <span className=\"chip-mark\">Failed</span>}",
+      "new": "{null}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "the word of a failed chip runs into what failed",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "{failed && ' '}",
+      "new": "{null}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a failed chip does not give its reason",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "aria-describedby={failed ? `why-${doc.uid}-${instance.uid}` : undefined}",
+      "new": "aria-describedby={undefined}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a chip that worked says it failed",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "{failed && <span className=\"chip-mark\">Failed</span>}",
+      "new": "{<span className=\"chip-mark\">Failed</span>}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "the message for bars that could not be read is not announced",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "<p className=\"error\" role=\"alert\">",
+      "new": "<p className=\"error\">",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "the chosen timeframe of an event study is not said",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": "              aria-pressed={tf === doc.timeframe}\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the instrument shown is not said",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": " aria-pressed={k === shown}",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the instruments not shown say they are",
+      "file": "packages/ui/src/EventWindow.tsx",
+      "old": "aria-pressed={k === shown}",
+      "new": "aria-pressed={k !== shown}",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the chosen timeframe of a seasonality grid is not said",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": "              aria-pressed={tf === doc.timeframe}\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the measure shown is not said",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": " aria-pressed={m.key === measure.key}",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the correction not used says it is",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": "aria-pressed={correction === 'fwer'}",
+      "new": "aria-pressed={correction === 'bh'}",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "the second correction does not say whether it is used",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": " aria-pressed={correction === 'bh'}",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chosen.test.tsx"
+      ]
+    },
+    {
+      "name": "a drop-down in Settings is named by another word than the one beside it",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "<Select label=\"Prices Are\" value={draft.priceBasis}",
+      "new": "<Select label=\"Price Basis\" value={draft.priceBasis}"
     }
   ]
 }

@@ -3,7 +3,7 @@ import {type RefObject, useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import type {DatasetInfo, IndicatorInfo} from '../src/api.ts';
 import type {ChartDoc} from '../src/model.ts';
-import {act, later, refuse, render, screen, serve, userEvent, waitFor} from './page.ts';
+import {act, later, refuse, render, screen, serve, userEvent, waitFor, within} from './page.ts';
 
 // A chart makes four requests and kept one failure for all of them, shown in place of the
 // chart and cleared only by new bars. A failed shading request hid a chart that had loaded,
@@ -182,6 +182,8 @@ describe('a chart whose bars cannot be read', () => {
       '/api/bars': (body: unknown, url: string) => (timeframeOf(url) === 'H1' ? refuse(400, 'this file holds no bars at H1') : bars(body, url)),
     });
     expect(await screen.findByText('this file holds no bars at H1')).toBeTruthy();
+    // It is announced, as the lines beside a chart are.
+    expect(screen.getByRole('alert').textContent).toBe('this file holds no bars at H1');
     expect(chart()).toBeNull();
     await user.click(screen.getByRole('button', {name: 'D1'}));
     expect(await screen.findByTestId('chart')).toBeTruthy();
@@ -258,5 +260,54 @@ describe('a bar picked on a chart with Path on', () => {
     await user.keyboard('{Escape}');
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(chart());
+  });
+});
+
+// The chosen timeframe and a failed indicator were marked by colour alone.
+
+describe('what a chart says by colour', () => {
+  const described = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? null;
+  const timeframes = () => within(screen.getByRole('group', {name: 'Timeframe'})).getAllByRole('button');
+  const chosen = () =>
+    timeframes()
+      .filter(b => b.getAttribute('aria-pressed') === 'true')
+      .map(b => b.textContent);
+  /** One line worked and one did not. */
+  const oneFailed = (body: unknown) => ({
+    items: (body as {items: {uid: string}[]}).items.map(i =>
+      i.uid === 'bad' ? {uid: i.uid, error: 'the period must be from 2 to 1000'} : {uid: i.uid, text: 'SMA(20)', pane: 'price', outputs: [{key: 'value', label: 'SMA', kind: 'number', values: column}]},
+    ),
+    read,
+  });
+  const twoItems = {
+    indicators: [
+      {uid: 'good', id: 'sma', params: {period: 20}},
+      {uid: 'bad', id: 'sma', params: {period: 1}},
+    ],
+  };
+
+  it('is also said in words for the timeframe: which is chosen, and which are not', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars});
+    await screen.findByTestId('chart');
+    expect(chosen()).toEqual(['H1']);
+    expect(timeframes().filter(b => !['true', 'false'].includes(b.getAttribute('aria-pressed') ?? ''))).toEqual([]);
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    expect(chosen()).toEqual(['D1']);
+  });
+
+  it('is also said in words for an indicator that failed, with the reason as its description', async () => {
+    await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': oneFailed}, twoItems);
+    // The word and what failed, as two words.
+    const failed = await screen.findByRole('button', {name: 'Failed SMA(1)'});
+    expect(failed.textContent).toBe('Failed SMA(1)');
+    expect(described(failed)).toBe('the period must be from 2 to 1000');
+  });
+
+  it('says nothing of failure for an indicator that worked', async () => {
+    await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': oneFailed}, twoItems);
+    await screen.findByRole('button', {name: /^Failed/});
+    const worked = screen.getByRole('button', {name: 'SMA(20)'});
+    expect(worked.hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.getAllByRole('button', {name: /^Failed/})).toHaveLength(1);
   });
 });
