@@ -36,7 +36,7 @@ const GROUPS: [string, string][] = [
 const PRICE_INPUTS = ['close', 'open', 'high', 'low', 'volume', 'hl2', 'hlc3', 'ohlc4'];
 
 /** The expression an item stands for: `RSI(14)`, `SMA(20, H4)`, or the typed expression. */
-export function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefined): string {
+function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefined): string {
   if (item.id === EXPR) return item.expr ?? '';
   const args = (info?.params ?? []).map(p => String(item.params[p.key] ?? p.default));
   if (item.input?.trim()) args.push(item.input.trim());

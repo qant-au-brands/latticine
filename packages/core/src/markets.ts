@@ -1,6 +1,6 @@
 import {type CalendarSpec, defaultCalendarFor} from './calendar.ts';
 import {holidayFaults} from './holidays.ts';
-import {assertTimezone, parseClock, WEEKDAYS, type Weekday} from './time.ts';
+import {assertTimezone, WEEKDAYS, type Weekday} from './time.ts';
 
 /**
  * Exchanges and instruments, written as data (`exchanges/*.json`, `instruments/*.json`, with

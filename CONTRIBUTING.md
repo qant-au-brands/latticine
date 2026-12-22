@@ -36,13 +36,18 @@ the 22 line, 24.15 or later in the 24 line, or 26 on.
 
 ```bash
 npm run typecheck
+npm run lint
 npm test
 npm run faults
 npm run build
 npm audit
 ```
 
-CI runs the same five on every push to `main` and on every pull request.
+CI runs the same six on every push to `main` and on every pull request.
+
+`npm run lint` checks the two rules of React hooks, names that are declared and never used,
+and comments that switch a rule off where nothing would be reported. It is not a formatter and
+holds no rule of style. A comment that switches a rule off says why on the line above it.
 
 `npm run faults` makes each wrong change listed in `scripts/planted-faults/` in turn and
 requires a test to fail for it. A fault names a piece of the code by its text, so a change that

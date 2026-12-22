@@ -18,7 +18,8 @@
     "import": "tsx packages/server/src/import.ts",
     "faults": "tsx scripts/planted-faults.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
@@ -29,9 +30,12 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "ajv": "^8.20.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^31.3.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
+    "typescript-eslint": "^8.77.0",
     "vite": "^6.0.3",
     "vitest": "^5.1.2"
   }

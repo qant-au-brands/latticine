@@ -231,7 +231,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       panes.forEach(p => p.remove());
       plotsRef.current = [];
     };
-  }, [data, bars, indicators, n, decimals, timezone, themeVersion]);
+  }, [data, bars, indicators, n, timezone, themeVersion]);
 
   // Redraw for new shading, and bring a picked bar that is off screen into view.
   useEffect(() => {

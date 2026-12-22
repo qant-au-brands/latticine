@@ -39,7 +39,7 @@ export const CLASS_NAMES: Record<PathClass, string> = {data: 'From the Data', mi
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** How the path was built, in sentences, from the fields the server gives. */
-export function explain(r: BarPathResult): string[] {
+function explain(r: BarPathResult): string[] {
   const p = r.path;
   const out: string[] = [];
   const leaves = p.waypoints.length / 4;

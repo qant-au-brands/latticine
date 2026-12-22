@@ -7,8 +7,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
-      // The vendored copy ships source, not a build, so it is read from src/.
-      {find: /^trading-signals$/, replacement: fileURLToPath(new URL('../../vendor/trading-signals/src/index.ts', import.meta.url))},
       // uPlot is read straight from its vendored build. It is not an npm dependency: a file:
       // link would install its own build tools as well.
       {find: /^uplot$/, replacement: fileURLToPath(new URL('../../vendor/uplot/dist/uPlot.esm.js', import.meta.url))},

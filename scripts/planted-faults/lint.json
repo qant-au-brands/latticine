@@ -1,0 +1,50 @@
+{
+  "about": "The linter: the rules its configuration switches on, and the copies it leaves alone.",
+  "tests": [
+    "packages/ui/test/lint.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "the dependency lists of hooks are not checked",
+      "file": "eslint.config.js",
+      "old": "'react-hooks/exhaustive-deps': 'error'",
+      "new": "'react-hooks/exhaustive-deps': 'off'"
+    },
+    {
+      "name": "a hook on one branch is not reported",
+      "file": "eslint.config.js",
+      "old": "'react-hooks/rules-of-hooks': 'error'",
+      "new": "'react-hooks/rules-of-hooks': 'off'"
+    },
+    {
+      "name": "a comment that switches off nothing is not reported",
+      "file": "eslint.config.js",
+      "old": "reportUnusedDisableDirectives: 'error'",
+      "new": "reportUnusedDisableDirectives: 'off'"
+    },
+    {
+      "name": "an unused name is not reported",
+      "file": "eslint.config.js",
+      "old": "'@typescript-eslint/no-unused-vars': ['error',",
+      "new": "'@typescript-eslint/no-unused-vars': ['off',"
+    },
+    {
+      "name": "a lone underscore is reported as unused",
+      "file": "eslint.config.js",
+      "old": "varsIgnorePattern: '^_', ",
+      "new": ""
+    },
+    {
+      "name": "only the interface is linted",
+      "file": "eslint.config.js",
+      "old": "files: ['**/*.ts', '**/*.tsx'],",
+      "new": "files: ['packages/ui/**/*.ts', 'packages/ui/**/*.tsx'],"
+    },
+    {
+      "name": "the vendored copies are linted",
+      "file": "eslint.config.js",
+      "old": "'vendor/**', ",
+      "new": ""
+    }
+  ]
+}
