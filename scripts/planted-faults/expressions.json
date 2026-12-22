@@ -146,6 +146,18 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "    if (at < (this.#aheadAt.get(name) ?? Infinity)) this.#aheadAt.set(name, at);",
       "new": "    this.#aheadAt.set(name, at);"
+    },
+    {
+      "name": "a name that every object has passes for a function",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "if (entry(FUNCTIONS, lower)) return this.#function(lower, node);",
+      "new": "if (lower in FUNCTIONS) return this.#function(lower, node);"
+    },
+    {
+      "name": "a name that every object has passes for a price",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "const price = entry(SHORT, name) ?? (entry(PRICE_NAMES, lower) ? lower : undefined);",
+      "new": "const price = SHORT[name] ?? (lower in PRICE_NAMES ? lower : undefined);"
     }
   ]
 }

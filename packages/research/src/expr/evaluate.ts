@@ -102,6 +102,12 @@ const PRICE_NAMES: Record<string, (b: SessionBars, i: number) => number> = {
 const SHORT: Record<string, string> = {O: 'open', H: 'high', L: 'low', C: 'close', V: 'volume'};
 
 /**
+ * What a table of names holds under a name that was typed, and nothing the table merely
+ * inherits: `constructor` and `toString` are on every object, and are no price and no function.
+ */
+const entry = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
+
+/**
  * The most steps the functions of one expression may take. A function that works on a window
  * reads it again on every bar, so its work is the bars times the period (times the period again
  * for distCorrel), and without a limit one line can hold the program for minutes. The weights
@@ -147,7 +153,7 @@ function plannedWork(node: Node, bars: number, done = {steps: 0}): number {
       break;
     case 'call': {
       for (const arg of node.args) plannedWork(arg.value, bars, done);
-      const spec = FUNCTIONS[node.name.toLowerCase()];
+      const spec = entry(FUNCTIONS, node.name.toLowerCase());
       if (!spec?.work) break;
       const fixed = Object.entries(spec.whole ?? {});
       const params = fixed.map(([i, w]) => (node.args[Number(i)] ? written(compared(node.args[Number(i)]!)) : w.default));
@@ -282,7 +288,7 @@ class Evaluator {
 
   #name(name: string, at: number): Value {
     const lower = name.toLowerCase();
-    const price = SHORT[name] ?? (lower in PRICE_NAMES ? lower : undefined);
+    const price = entry(SHORT, name) ?? (entry(PRICE_NAMES, lower) ? lower : undefined);
     if (price) {
       const f = PRICE_NAMES[price]!;
       const b = this.#ctx.frame.bars;
@@ -306,7 +312,7 @@ class Evaluator {
       return this.#single(column.values, 'number', name);
     }
     if (of.type === 'bars') {
-      const f = PRICE_NAMES[SHORT[node.field] ?? node.field.toLowerCase()];
+      const f = entry(PRICE_NAMES, entry(SHORT, node.field) ?? node.field.toLowerCase());
       if (!f) throw new ExprError(`${node.field} is not a bar field; use open, high, low, close, volume, hl2, hlc3 or ohlc4`, node.at);
       const own = Float64Array.from({length: of.scope.bars.t.length}, (_, i) => f(of.scope.bars, i));
       return this.#single(of.scope.index ? gather(own, of.scope.index) : own, 'number', `${of.scope.label}.${node.field}`, of.scope.index && !this.#isAxisInstrument(of.scope) ? 'separate' : 'price');
@@ -398,7 +404,7 @@ class Evaluator {
       return this.#single(out, 'bool', `${name}(${a!.label}, ${b!.label})`);
     }
     if (lower === 'signal') return this.#signal(node);
-    if (lower in FUNCTIONS) return this.#function(lower, node);
+    if (entry(FUNCTIONS, lower)) return this.#function(lower, node);
     if (hasIndicator(name)) return this.#indicator(findIndicator(name), node.args, node);
     throw new ExprError(`unknown function ${name}`, node.at);
   }

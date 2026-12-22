@@ -206,6 +206,21 @@ describe('expressions on hand-built bars', () => {
       expect((e as {at: number}).at).toBe(7);
     }
   });
+
+  it('takes a name that every object has for no price, no function and no bar field', () => {
+    // The tables of names were looked in for anything they had or inherited, so constructor
+    // passed for a function and a price, and was answered with "spec.run is not a function".
+    for (const name of ['constructor', '__proto__']) {
+      expect(() => evaluate(`${name}(close)`, ctx), name).toThrow(`unknown function ${name}`);
+    }
+    for (const name of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty']) {
+      expect(() => evaluate(name, ctx), name).toThrow(`unknown name ${name}`);
+      expect(() => evaluate(`${name} + 1`, ctx), name).toThrow(`unknown name ${name}`);
+      expect(() => evaluate(`H4.${name}`, ctx), name).toThrow(`${name} is not a bar field`);
+    }
+    // And such a name asks for no work, as any name that is no function.
+    expect(() => evaluate('constructor(close, 50000)', ctx)).toThrow('unknown function constructor');
+  });
 });
 
 it('has no function named like an indicator, which the function would hide', () => {
