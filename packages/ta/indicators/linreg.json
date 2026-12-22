@@ -27,7 +27,8 @@
     {
       "key": "slope",
       "label": "Slope",
-      "from": "slope"
+      "from": "slope",
+      "pane": "separate"
     },
     {
       "key": "intercept",

@@ -1,0 +1,44 @@
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
+import {send, startServer, type TestServer} from './server.ts';
+
+let server: TestServer;
+beforeAll(async () => {
+  server = await startServer();
+}, 30_000);
+afterAll(() => server?.stop());
+
+const DATASET = 'AUDUSD-H1-2025-11-to-2026-10';
+
+interface Output {
+  key: string;
+  pane?: string;
+  values: (number | null)[];
+}
+type Item = {uid: string; pane: string; outputs: Output[]} | {uid: string; error: string};
+
+/** The lines of a chart, as POST /api/series gives them for these expressions. */
+async function lines(...exprs: string[]): Promise<Item[]> {
+  const reply = await send(server.port, 'POST', '/api/series', {dataset: DATASET, calendar: 'fx-new-york', timeframe: 'D1', items: exprs.map((expr, i) => ({uid: `u${i}`, expr}))});
+  expect(reply.status, reply.body).toBe(200);
+  return (reply.json() as {items: Item[]}).items;
+}
+const drawn = (item: Item) => ('error' in item ? item.error : {pane: item.pane, outputs: item.outputs.map(o => [o.key, o.pane ?? 'with the item'])});
+
+describe('the lines of a chart', () => {
+  it('say which output of an indicator over the price has a pane of its own', async () => {
+    const [line, slope, bands] = await lines('LINREG(14)', 'LINREG(14).slope', 'BBANDS(20, 2)');
+    expect(drawn(line!)).toEqual({
+      pane: 'price',
+      outputs: [
+        ['prediction', 'with the item'],
+        ['slope', 'separate'],
+        ['intercept', 'with the item'],
+        ['reading', 'with the item'],
+      ],
+    });
+    // Read by itself, the slope is an item of a pane of its own.
+    expect(drawn(slope!)).toEqual({pane: 'separate', outputs: [['slope', 'separate']]});
+    expect(drawn(bands!)).toMatchObject({pane: 'price'});
+    expect((bands as {outputs: Output[]}).outputs.every(o => o.pane === undefined)).toBe(true);
+  });
+});

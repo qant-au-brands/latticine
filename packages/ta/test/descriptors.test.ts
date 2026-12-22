@@ -88,6 +88,25 @@ describe('indicator descriptors', () => {
     expect(dead).toEqual([]);
   });
 
+  it('draws no line of an indicator over the price off the price scale, unless the output says so', () => {
+    // The lines of an indicator over the price share its scale. One that is not a price, such as
+    // the slope of a regression line, would drag that scale away from the bars.
+    const low = Math.min(...bars.l) * 0.8;
+    const high = Math.max(...bars.h) * 1.2;
+    const off: string[] = [];
+    for (const def of indicators()) {
+      if (def.pane !== 'price') continue;
+      const out = computeIndicator(def, defaultParams(def), bars);
+      for (const o of def.outputs) {
+        if (o.kind !== 'number' || o.pane === 'separate') continue;
+        const values = out[o.key]!.filter((v): v is number => v !== null);
+        if (values.filter(v => v >= low && v <= high).length < values.length * 0.99) off.push(`${def.id}.${o.key}`);
+      }
+    }
+    expect(off).toEqual([]);
+    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['linreg.slope separate']);
+  });
+
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
@@ -116,6 +135,14 @@ describe('indicator descriptors', () => {
     expect(checkDescriptor({...good, outputs: [{key: 'reading', label: 'R'}]})).toEqual([expect.stringContaining('added by itself')]);
     expect(checkDescriptor({...good, extra: 1})).toEqual([expect.stringContaining('not a known field')]);
     expect(checkDescriptor({...good, outputs: [{key: 'value', label: 'V', lookAhead: 2}]})).toEqual([expect.stringContaining('can only be 1')]);
+    // An output may ask for a pane of its own, and only where that says something.
+    const bands = JSON.parse(readFileSync(new URL('../indicators/abands.json', import.meta.url), 'utf8'));
+    const macd = JSON.parse(readFileSync(new URL('../indicators/macd.json', import.meta.url), 'utf8'));
+    const paned = (d: {outputs: object[]}, at: number, pane: string) => ({...d, outputs: d.outputs.map((o, i) => (i === at ? {...o, pane} : o))});
+    expect(checkDescriptor(paned(bands, 1, 'separate'))).toEqual([]);
+    expect(checkDescriptor(paned(bands, 1, 'price'))).toEqual([expect.stringContaining("can only be 'separate'")]);
+    expect(checkDescriptor(paned(bands, 0, 'separate'))).toEqual([expect.stringContaining('the first output')]);
+    expect(checkDescriptor(paned(macd, 1, 'separate'))).toEqual([expect.stringContaining('already has a pane of its own')]);
   });
 
   it('lets the perfect equity curve alone look ahead, by one bar, and only in its position', () => {

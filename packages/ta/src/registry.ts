@@ -30,6 +30,8 @@ export interface OutputDef {
   label: string;
   style?: 'line' | 'histogram';
   kind: OutputKind;
+  /** 'separate' for a line of an indicator over the price that is drawn in a pane of its own (see the descriptor's `pane`). */
+  pane?: 'separate';
   /** 1 when each value arrives one input late and belongs on the bar before (see the descriptor's `lookAhead`). */
   lookAhead?: 1;
 }
@@ -73,7 +75,7 @@ function reader(d: IndicatorDescriptor, withReading: boolean) {
 
 function define(d: IndicatorDescriptor): IndicatorDef {
   const sample = instantiate(d);
-  const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number', ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})}));
+  const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number', ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})}));
   const withReading = typeof sample.getSignal === 'function';
   if (withReading) outputs.push({key: 'reading', label: 'Reading', kind: 'reading'});
   const read = reader(d, withReading);

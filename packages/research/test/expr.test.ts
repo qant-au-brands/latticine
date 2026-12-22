@@ -138,6 +138,22 @@ describe('expressions on hand-built bars', () => {
     expect(evaluate('abs(L - 4)', ctx).pane).toBe('separate');
     expect(evaluate('sum(H, 3)', ctx).pane).toBe('separate');
     expect(evaluate('if(H > 6, 1, 0)', ctx).outputs[0]!.kind).toBe('number');
+    // A regression line is over the price; its slope is not a price and has a pane of its own,
+    // whether it is read with the line, by itself or through something else.
+    const line = evaluate('LINREG(3)', ctx);
+    expect(line.pane).toBe('price');
+    expect(line.outputs.map(o => [o.key, o.pane])).toEqual([
+      ['prediction', undefined],
+      ['slope', 'separate'],
+      ['intercept', undefined],
+      ['reading', undefined],
+    ]);
+    expect(evaluate('LINREG(3).prediction', ctx).pane).toBe('price');
+    expect(evaluate('LINREG(3).slope', ctx).pane).toBe('separate');
+    expect(evaluate('LINREG(3).slope[1]', ctx).pane).toBe('separate');
+    expect(evaluate('SMA(2, LINREG(3).slope)', ctx).pane).toBe('separate');
+    expect(evaluate('SMA(2, LINREG(3).intercept)', ctx).pane).toBe('price');
+    expect(evaluate('max(LINREG(3).slope, 0)', ctx).pane).toBe('separate');
     expect(evaluate('if(H > 6, L > 2, H < 9)', ctx).outputs[0]!.kind).toBe('bool');
   });
 

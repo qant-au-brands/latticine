@@ -96,6 +96,8 @@ export interface SeriesOutput {
   label: string;
   kind: SeriesKind;
   style?: 'line' | 'histogram';
+  /** 'separate' for an output of an item over the price that is drawn in a pane of its own. */
+  pane?: 'separate';
   values: (number | null)[];
 }
 

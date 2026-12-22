@@ -53,6 +53,8 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/is not an indicator class/, 'a class name is an indicator class, and so is each option of a choice that picks one'],
   [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
   [/must say which field each reads/, 'an indicator with several outputs names a field for each'],
+  [/already has a pane of its own/, 'an output asks for a pane of its own only in an indicator over the price'],
+  [/the first output is read when no field is named/, 'the first output is drawn where the indicator is'],
 ];
 
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json};
@@ -170,6 +172,8 @@ describe('each rule only a validator can check', () => {
     [indicator, {...rsi, class: 'Nope'}],
     [indicator, {...abands, construct: abands.construct.map(v => (typeof v === 'object' ? {$class: '$period'} : v))}],
     [indicator, {...macd, outputs: [{key: macd.outputs[0]!.key!, label: macd.outputs[0]!.label!}, ...macd.outputs.slice(1)]}],
+    [indicator, {...macd, outputs: macd.outputs.map((o, i) => (i === 1 ? {...o, pane: 'separate'} : o))}],
+    [indicator, {...abands, outputs: abands.outputs.map((o, i) => (i === 0 ? {...o, pane: 'separate'} : o))}],
   ];
 
   it('has a document that shows it', () => {

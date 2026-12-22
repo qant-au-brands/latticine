@@ -119,6 +119,11 @@ as it is read, so none of these waits for the first chart that asks for the indi
   can be `histogram`; `kind` is `number` (the default), `bool` for true or false, or `signal`
   for a position (1 long, -1 short, 0 flat); `"lookAhead": 1` marks the one output allowed to
   read the next bar. The `reading` output is added by itself when the class gives one.
+  `"pane": "separate"` is for a line of an indicator over the price that is not itself a price,
+  such as the slope in `linreg.json`: the chart draws it in a pane of its own below, and the
+  price scale is left to the prices. It is never the first output, which is the one read when
+  an expression names no field. A test runs every indicator over the price and fails on a line
+  that leaves the price scale without it.
 
 ## Keeping It Current
 

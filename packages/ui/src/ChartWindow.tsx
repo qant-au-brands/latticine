@@ -5,6 +5,7 @@ import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
 import {Chart, CLASS_TOKENS, type PlottedIndicator} from './Chart.tsx';
 import {daySpan, fromInput, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
+import {byPane} from './panes.ts';
 import {Select, type SelectOption} from './Select.tsx';
 
 interface Props {
@@ -133,7 +134,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       if (!r || 'error' in r) continue;
       // A picked indicator draws its values; its reading is there to use in an expression.
       const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading');
-      out.push({uid: item.uid, title: r.text, pane: r.pane, outputs});
+      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs}));
     }
     return out;
   }, [doc.indicators, results]);

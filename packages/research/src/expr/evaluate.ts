@@ -21,6 +21,8 @@ export interface SeriesOutput {
   label: string;
   kind: SeriesKind;
   style?: 'line' | 'histogram';
+  /** 'separate' for an output that is not on the scale of the others, to be drawn in a pane of its own. */
+  pane?: 'separate';
   values: Float64Array;
 }
 
@@ -265,7 +267,7 @@ class Evaluator {
     }
     const out = of.outputs.find(o => o.key === node.field);
     if (!out) throw new ExprError(`no output named ${node.field}; this has ${of.outputs.map(o => o.key).join(', ')}`, node.at);
-    return {type: 'series', outputs: [out], pane: out.kind === 'reading' ? 'separate' : of.pane};
+    return {type: 'series', outputs: [out], pane: out.kind === 'reading' || out.pane === 'separate' ? 'separate' : of.pane};
   }
 
   #isAxisInstrument(scope: BarsScope): boolean {
@@ -482,7 +484,7 @@ class Evaluator {
     }
     return {
       type: 'series',
-      outputs: def.outputs.map(o => ({key: o.key, label: o.key === 'value' ? label : `${label}.${o.key}`, kind: o.kind, style: o.style, values: values.get(o.key)!})),
+      outputs: def.outputs.map(o => ({key: o.key, label: o.key === 'value' ? label : `${label}.${o.key}`, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), values: values.get(o.key)!})),
       pane: def.pane === 'price' && onAxis ? 'price' : 'separate',
     };
   }

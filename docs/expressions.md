@@ -185,4 +185,8 @@ two limits above are set where they are.
 Marks are drawn on the bar where the value changes, not on every bar. An indicator picked from
 the list draws its numbers; its reading is there for an expression to use.
 
+One line of an indicator over the price may have a pane of its own. The slope of `LINREG` is not
+a price, so it is drawn below, while the forecast and the intercept stay over the bars.
+`LINREG(14).slope` by itself is a line of a pane below as well.
+
 Signals and readings describe the series under test, for research. They are not advice.

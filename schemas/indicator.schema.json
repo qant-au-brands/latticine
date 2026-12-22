@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Latticine indicator",
-  "description": "One indicator, described as data: the class it builds, its parameters, how its constructor takes them, and the outputs it gives. One file per indicator in packages/ta/indicators, named after its id. Checked when the file is read, beyond what this schema can state: each default lies between its min and max (whole numbers for an integer parameter), a choice default is one of its options, no key is used twice, a \"$key\" in construct names a parameter, each class name is an indicator class (the options of a choice that picks a class as well), an indicator with several outputs names a field for each, and the class can be built from the defaults.",
+  "description": "One indicator, described as data: the class it builds, its parameters, how its constructor takes them, and the outputs it gives. One file per indicator in packages/ta/indicators, named after its id. Checked when the file is read, beyond what this schema can state: each default lies between its min and max (whole numbers for an integer parameter), a choice default is one of its options, no key is used twice, a \"$key\" in construct names a parameter, each class name is an indicator class (the options of a choice that picks a class as well), an indicator with several outputs names a field for each, an output asks for a pane of its own only in an indicator over the price and never as the first output, and the class can be built from the defaults.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "group", "class", "pane", "params", "construct", "outputs"],
@@ -78,6 +78,10 @@
         "label": {"type": "string", "minLength": 1},
         "from": {"description": "The field of an object result to read; left out when the result is a single number.", "type": "string"},
         "style": {"enum": ["line", "histogram"]},
+        "pane": {
+          "description": "For a line of an indicator over the price that is not itself a price: it is drawn in a pane of its own. Never the first output.",
+          "const": "separate"
+        },
         "kind": {"description": "'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default.", "enum": ["number", "bool", "signal"]},
         "lookAhead": {"description": "1 when the class gives this output one input late, so it is placed back on the bar before, where it reads the next bar. Only the perfect equity curve may do this.", "const": 1}
       }

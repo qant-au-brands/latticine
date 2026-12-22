@@ -1,9 +1,11 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
-    "packages/ta/test/descriptors.test.ts"
+    "packages/ta/test/descriptors.test.ts",
+    "packages/research/test/expr.test.ts",
+    "packages/ui/test/panes.test.ts"
   ],
   "faults": [
     {
@@ -83,6 +85,42 @@
       "file": "packages/ta/src/own/StochasticRSILines.ts",
       "old": "    if (raw > 1) return this.setResult({value: NaN, k: NaN, d: NaN}, replace);\n",
       "new": ""
+    },
+    {
+      "name": "the slope of a regression line is on the price scale",
+      "file": "packages/ta/indicators/linreg.json",
+      "old": "      \"from\": \"slope\",\n      \"pane\": \"separate\"\n",
+      "new": "      \"from\": \"slope\"\n"
+    },
+    {
+      "name": "an output read by its field keeps the pane of its indicator",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "pane: out.kind === 'reading' || out.pane === 'separate' ? 'separate' : of.pane}",
+      "new": "pane: out.kind === 'reading' ? 'separate' : of.pane}"
+    },
+    {
+      "name": "the pane of an output is lost on the way out of an expression",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), values: values.get(o.key)!",
+      "new": "style: o.style, values: values.get(o.key)!"
+    },
+    {
+      "name": "the first output may ask for a pane of its own",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        else if (i === 0) fault(",
+      "new": "        else if (i < 0) fault("
+    },
+    {
+      "name": "the chart window leaves such an output in the price pane",
+      "file": "packages/ui/src/panes.ts",
+      "old": "  if (apart.length === 0) return [item];",
+      "new": "  if (apart.length >= 0) return [item];"
+    },
+    {
+      "name": "a small value of a pane below is shown as four zeros",
+      "file": "packages/ui/src/panes.ts",
+      "old": "  if (size === 0 || size >= 0.001) return v.toFixed(4);",
+      "new": "  if (size >= 0) return v.toFixed(4);"
     }
   ]
 }

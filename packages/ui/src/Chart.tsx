@@ -4,6 +4,7 @@ import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
 import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
+import {paneNumber} from './panes.ts';
 import {useThemeVersion} from './theme.ts';
 
 export interface PlottedIndicator {
@@ -259,7 +260,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
         {indicators.map(p =>
           p.outputs.map(o => {
             const v = o.values[i];
-            const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 4);
+            const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : paneNumber(v);
             return (
               <span key={`${p.uid}-${o.key}`} className="legend-indicator">
                 {o.label} {text}

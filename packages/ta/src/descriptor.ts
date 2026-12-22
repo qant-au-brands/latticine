@@ -60,6 +60,12 @@ export interface OutputDescriptor {
   /** 'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default. */
   kind?: 'number' | 'bool' | 'signal';
   /**
+   * 'separate' for a line of an indicator over the price that is not itself a price, such as the
+   * slope of a regression line: it is drawn in a pane of its own, and the price scale is left to
+   * the prices. Never the first output, which is the one read when no field is named.
+   */
+  pane?: 'separate';
+  /**
    * 1 when the class gives this output one input late, so it is placed back on the bar before:
    * that bar's value then reads the next bar. Only the perfect equity curve may do this, and a
    * test fails if any other indicator does.
@@ -84,7 +90,7 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
-const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'style', 'kind', 'lookAhead']);
+const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'style', 'kind', 'pane', 'lookAhead']);
 
 /** The schema's rules, checked by hand so no validator library is needed. Returns the faults found. */
 export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
@@ -172,6 +178,11 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if (out.style !== undefined && out.style !== 'line' && out.style !== 'histogram') fault(`${at}.style`, "must be 'line' or 'histogram'");
       if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool' && out.kind !== 'signal') fault(`${at}.kind`, "must be 'number', 'bool' or 'signal'");
       if (out.lookAhead !== undefined && out.lookAhead !== 1) fault(`${at}.lookAhead`, 'can only be 1');
+      if (out.pane !== undefined) {
+        if (out.pane !== 'separate') fault(`${at}.pane`, "can only be 'separate'");
+        else if (o.pane !== 'price') fault(`${at}.pane`, 'the indicator already has a pane of its own');
+        else if (i === 0) fault(`${at}.pane`, 'the first output is read when no field is named, and is drawn where the indicator is');
+      }
     });
   if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown> | null) => typeof x === 'object' && x !== null && x.from === undefined)) {
     fault('.outputs', 'an indicator with several outputs must say which field each reads');

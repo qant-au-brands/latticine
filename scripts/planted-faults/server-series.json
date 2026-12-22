@@ -1,0 +1,14 @@
+{
+  "about": "The lines of a chart as the server answers with them: what each output carries beside its values.",
+  "tests": [
+    "packages/server/test/series.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "the pane of an output is left out of the answer",
+      "file": "packages/server/src/series.ts",
+      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), values:",
+      "new": "style: o.style, values:"
+    }
+  ]
+}
