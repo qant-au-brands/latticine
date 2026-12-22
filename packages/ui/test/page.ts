@@ -56,5 +56,5 @@ export function serve(routes: Record<string, Reply>): Request[] {
   return calls;
 }
 
-export {act, fireEvent, render, screen, within} from '@testing-library/react';
+export {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 export {default as userEvent} from '@testing-library/user-event';

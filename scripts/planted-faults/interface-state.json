@@ -1,5 +1,5 @@
 {
-  "about": "The state the interface keeps: saved tabs are checked as they are read, a fault in one tab stays in that tab, and nothing outlives what it belongs to.",
+  "about": "The state the interface keeps: saved tabs are checked as they are read, a fault in one tab stays in that tab, a run and each request of a chart keep their own state, and nothing outlives what it belongs to.",
   "tests": [
     "packages/ui/test/saved.test.ts",
     "packages/ui/test/legend.test.ts",
@@ -303,6 +303,193 @@
       "tests": [
         "packages/ui/test/runs.test.ts",
         "packages/ui/test/runWindows.test.tsx"
+      ]
+    },
+    {
+      "name": "a failed shading request takes the place of the chart",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "if (state.errors.bars !== null) return 'error';",
+      "new": "if (state.errors.bars !== null || state.errors.shading !== null) return 'error';",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failure of the bars is not shown",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "  if (state.errors.bars !== null) return 'error';\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "the failure of one request of a chart wipes that of another",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "{...errors, [of]: message}",
+      "new": "{...NO_ERRORS, [of]: message}",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failed shading request is said after Path is turned off",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "if (wanted.shading && errors.shading !== null)",
+      "new": "if (errors.shading !== null)",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "failed lines are said when no indicator is left",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "if (wanted.lines && errors.lines !== null)",
+      "new": "if (errors.lines !== null)",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "old lines are drawn over new bars",
+      "file": "packages/ui/src/chartRequests.ts",
+      "old": "return bars !== null && held.of === bars ? held.items : none;",
+      "new": "return bars !== null ? held.items : none;",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failed list of indicators is kept for the life of the page",
+      "file": "packages/ui/src/api.ts",
+      "old": "      indicators = null;\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "the list of indicators is asked for every time",
+      "file": "packages/ui/src/api.ts",
+      "old": "(indicators ??= get<IndicatorInfo[]>('/api/indicators')",
+      "new": "(indicators = get<IndicatorInfo[]>('/api/indicators')",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "the list of indicators is not asked for again with the next bars",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "  }, [data, listed]);\n",
+      "new": "  }, [listed]);\n",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a list of indicators that arrives leaves its failure said",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "        setCatalogue(list);\n        setErrors(put('list', null));\n",
+      "new": "        setCatalogue(list);\n",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a shading that arrives leaves its failure said",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "        setCoverage(r);\n        setErrors(put('shading', null));\n",
+      "new": "        setCoverage(r);\n",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "an old shading failure is said while the shading is read again",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "      // No longer wanted: a failure of it is not said any more.\n      setErrors(put('shading', null));\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "lines that arrive leave their failure said",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "        setLines({of: data, items: new Map(r.items.map(i => [i.uid, i]))});\n        setErrors(put('lines', null));\n",
+      "new": "        setLines({of: data, items: new Map(r.items.map(i => [i.uid, i]))});\n",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failed request for lines leaves the lines of the request before",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "        // The lines of an earlier request are not those asked for now.\n        setLines({of: data, items: NO_LINES});\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "the failure of the bars outlives the next read",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "    setErrors(put('bars', null));\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failed shading still says it is being read",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "errors.shading === null ? 'Reading the shorter bars…' : 'Not shaded'",
+      "new": "'Reading the shorter bars…'",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
+      ]
+    },
+    {
+      "name": "a failure beside the chart is not announced",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "className=\"request-note\" role=\"alert\"",
+      "new": "className=\"request-note\"",
+      "tests": [
+        "packages/ui/test/chartRequests.test.ts",
+        "packages/ui/test/chartWindow.test.tsx",
+        "packages/ui/test/api.test.ts"
       ]
     }
   ]

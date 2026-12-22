@@ -8,6 +8,7 @@ import {daySpan, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 import {NumberField} from './NumberField.tsx';
 import {byPane} from './panes.ts';
+import {chartArea, linesFor, NO_ERRORS, put, type RequestErrors, sideNotes} from './chartRequests.ts';
 import {Select, type SelectOption} from './Select.tsx';
 
 interface Props {
@@ -45,18 +46,38 @@ function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefined): str
   return `${item.id.toUpperCase().replace(/-/g, '_')}(${args.join(', ')})`;
 }
 
+const NO_LINES = new Map<string, SeriesItem>();
+const reason = (e: unknown) => String((e as Error).message ?? e);
+
 export function ChartWindow({doc, datasets, calendars, generation, importing, onListAgain, onChange}: Props) {
   const [data, setData] = useState<BarsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The failure of each request the chart makes, each on its own.
+  const [errors, setErrors] = useState<RequestErrors>(NO_ERRORS);
   const [editing, setEditing] = useState<string | null>(null);
   const [catalogue, setCatalogue] = useState<IndicatorInfo[]>([]);
-  const [results, setResults] = useState<Map<string, SeriesItem>>(new Map());
+  // The lines of the indicators, with the bars they were worked out for.
+  const [lines, setLines] = useState<{of: BarsResponse | null; items: Map<string, SeriesItem>}>({of: null, items: NO_LINES});
   const [picked, setPicked] = useState<number | null>(null);
   const [coverage, setCoverage] = useState<PathCoverage | null>(null);
 
+  // The list of indicators: asked for as the window opens and, while it is not in hand, again
+  // with each read of the bars.
+  const listed = catalogue.length > 0;
   useEffect(() => {
-    api.indicators().then(setCatalogue, e => setError(String(e.message ?? e)));
-  }, []);
+    if (listed) return;
+    let live = true;
+    api.indicators().then(
+      list => {
+        if (!live) return;
+        setCatalogue(list);
+        setErrors(put('list', null));
+      },
+      e => live && setErrors(put('list', reason(e))),
+    );
+    return () => {
+      live = false;
+    };
+  }, [data, listed]);
 
   const large = datasets.find(d => d.id === doc.dataset)?.large ?? false;
   const range = useMemo(() => (large ? daySpan(doc.from, doc.to) : {}), [large, doc.from, doc.to]);
@@ -65,7 +86,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
   const waiting = importing !== undefined;
   useEffect(() => {
     let live = true;
-    setError(null);
+    setErrors(put('bars', null));
     if (waiting) {
       setData(null);
       return;
@@ -79,7 +100,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       })
       .catch(e => {
         if (!live) return;
-        setError(String(e.message ?? e));
+        setErrors(put('bars', reason(e)));
         onListAgain?.();
       });
     return () => {
@@ -92,12 +113,20 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
   // How each bar's path was built, for shading the chart, read for the same bars.
   useEffect(() => {
     setCoverage(null);
-    if (!doc.path || !data) return;
+    if (!doc.path || !data) {
+      // No longer wanted: a failure of it is not said any more.
+      setErrors(put('shading', null));
+      return;
+    }
     let live = true;
     api
       .pathCoverage(doc.dataset, doc.calendar, doc.timeframe, range)
-      .then(r => live && setCoverage(r))
-      .catch(e => live && setError(String(e.message ?? e)));
+      .then(r => {
+        if (!live) return;
+        setCoverage(r);
+        setErrors(put('shading', null));
+      })
+      .catch(e => live && setErrors(put('shading', reason(e))));
     return () => {
       live = false;
     };
@@ -114,14 +143,24 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
 
   useEffect(() => {
     if (!data || requests.length === 0) {
-      setResults(new Map());
+      setLines({of: data, items: NO_LINES});
+      setErrors(put('lines', null));
       return;
     }
     let live = true;
     api
       .series(doc.dataset, doc.calendar, doc.timeframe, requests, range)
-      .then(r => live && setResults(new Map(r.items.map(i => [i.uid, i]))))
-      .catch(e => live && setError(String(e.message ?? e)));
+      .then(r => {
+        if (!live) return;
+        setLines({of: data, items: new Map(r.items.map(i => [i.uid, i]))});
+        setErrors(put('lines', null));
+      })
+      .catch(e => {
+        if (!live) return;
+        // The lines of an earlier request are not those asked for now.
+        setLines({of: data, items: NO_LINES});
+        setErrors(put('lines', reason(e)));
+      });
     return () => {
       live = false;
     };
@@ -131,15 +170,17 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
 
   const plotted = useMemo<PlottedIndicator[]>(() => {
     const out: PlottedIndicator[] = [];
+    // Until the lines of new bars arrive, there are none to draw: not those of the bars before.
+    const items = linesFor(lines, data, NO_LINES);
     for (const item of doc.indicators) {
-      const r = results.get(item.uid);
+      const r = items.get(item.uid);
       if (!r || 'error' in r) continue;
       // A picked indicator draws its values; its reading is there to use in an expression.
       const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading');
       out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs}));
     }
     return out;
-  }, [doc.indicators, results]);
+  }, [doc.indicators, lines, data]);
 
   const calendar = calendars.find(c => c.id === doc.calendar);
   const dataset = datasets.find(d => d.id === doc.dataset);
@@ -191,6 +232,8 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
     : [];
 
   const listId = `inputs-${doc.uid}`;
+  const area = chartArea({importing: waiting, errors, loaded: data !== null, bars: data?.bars.t.length ?? 0});
+  const beside = sideNotes(errors, {lines: data !== null && requests.length > 0, shading: data !== null && !!doc.path});
 
   return (
     <section className="chart-window">
@@ -257,7 +300,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         <div className="chips">
           {doc.indicators.map(instance => {
             const def = info(instance.id);
-            const result = results.get(instance.uid);
+            const result = lines.items.get(instance.uid);
             const failed = result && 'error' in result ? result.error : null;
             const label = instance.id === EXPR ? instance.expr || 'New expression' : result && !('error' in result) ? result.text : itemExpr(instance, def);
             const name = instance.id === EXPR ? 'expression' : (def?.name ?? instance.id);
@@ -288,7 +331,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       {doc.path && (
         <div className="path-legend">
           {!coverage ? (
-            <span>Reading the shorter bars…</span>
+            <span>{errors.shading === null ? 'Reading the shorter bars…' : 'Not shaded'}</span>
           ) : (
             <>
               {(['data', 'mixed', 'rule'] as const).map(cls => (
@@ -314,19 +357,25 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         </p>
       )}
 
+      {beside.map(note => (
+        <p key={note} className="request-note" role="alert">
+          {note}
+        </p>
+      ))}
+
       <div className="chart-area">
-        {waiting ? (
+        {area === 'importing' ? (
           <p className="muted" role="status">
-            Importing, {Math.floor(importing * 100)}%. The chart opens when the file is in.
+            Importing, {Math.floor((importing ?? 0) * 100)}%. The chart opens when the file is in.
           </p>
-        ) : error ? (
-          <p className="error">{error}</p>
-        ) : !data ? (
+        ) : area === 'error' ? (
+          <p className="error">{errors.bars}</p>
+        ) : area === 'loading' ? (
           <p className="muted">Loading…</p>
-        ) : data.bars.t.length === 0 ? (
+        ) : area === 'empty' ? (
           <p className="muted">This file has no bars.</p>
         ) : (
-          <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} />
+          data && <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} />
         )}
         {data && picked !== null && picked < data.bars.t.length && (
           <BarPathPanel

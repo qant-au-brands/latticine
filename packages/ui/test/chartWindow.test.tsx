@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import {useState} from 'react';
+import {describe, expect, it, vi} from 'vitest';
+import type {DatasetInfo, IndicatorInfo} from '../src/api.ts';
+import type {ChartDoc} from '../src/model.ts';
+import {later, refuse, render, screen, serve, userEvent, waitFor} from './page.ts';
+
+// A chart makes four requests and kept one failure for all of them, shown in place of the
+// chart and cleared only by new bars. A failed shading request hid a chart that had loaded,
+// and turning Path off did not bring it back.
+
+// The chart is drawn on a canvas, which the page of a test does not have. This stands where it
+// is drawn and notes what it was given each time.
+const {drawn} = vi.hoisted(() => ({drawn: [] as {timeframe: string; lines: number; shaded: boolean}[]}));
+vi.mock('../src/Chart.tsx', async original => ({
+  ...(await original<typeof import('../src/Chart.tsx')>()),
+  Chart: (props: {data: {timeframe: string}; indicators: unknown[]; classes: string | null}) => {
+    drawn.push({timeframe: props.data.timeframe, lines: props.indicators.length, shaded: props.classes !== null});
+    return <div data-testid="chart" />;
+  },
+}));
+
+const file: DatasetInfo = {id: 'A', symbol: 'A', file: 'A.csv', bytes: 1, defaultCalendar: 'utc', baseTimeframe: 'M15', first: 0, last: 1, bars: 2, large: false};
+const sma: IndicatorInfo = {
+  id: 'sma',
+  name: 'Simple Moving Average',
+  group: 'trend',
+  pane: 'price',
+  input: 'price',
+  params: [{key: 'period', label: 'Period', type: 'integer', default: 20, min: 1, max: 1000}],
+  outputs: [{key: 'value', label: 'SMA', kind: 'number'}],
+};
+const withSma = {indicators: [{uid: 'i', id: 'sma', params: {period: 20}}]};
+const read = {first: 0, last: 7200, bars: 3, inRange: 3, cut: false, limit: 1000};
+const report = {bars: 3, placeholders: 0, malformed: 0, malformedLines: [], notYearFirst: 0, duplicates: 0, outOfOrder: 0, inconsistentOhlc: 0, negativeVolume: 0, outsideSession: 0};
+const column = [1, 1, 1];
+const timeframeOf = (url: string) => new URL(url, 'http://page').searchParams.get('timeframe')!;
+/** The bars of the timeframe asked for: three of them. */
+const bars = (_body: unknown, url: string) => ({dataset: 'A', symbol: 'A', calendar: 'utc', timeframe: timeframeOf(url), range: null, read, report, bars: {t: [0, 3600, 7200], o: column, h: column, l: column, c: column, v: column, d: column}});
+const shading = {timeframe: 'H1', classes: 'ddd', counts: {data: 3, mixed: 0, rule: 0}, levels: [], read};
+/** A line for each item asked for. */
+const lines = (body: unknown) => ({
+  items: (body as {items: {uid: string}[]}).items.map(i => ({uid: i.uid, text: 'SMA(20)', pane: 'price', outputs: [{key: 'value', label: 'SMA', kind: 'number', values: column}]})),
+  read,
+});
+
+/** A chart tab on its own, with the server answering from the table. Each test has its own copy of the interface, with no list of indicators kept. */
+async function open(routes: Parameters<typeof serve>[0], start: Partial<ChartDoc> = {}) {
+  vi.resetModules();
+  drawn.length = 0;
+  const calls = serve(routes);
+  const {ChartWindow} = await import('../src/ChartWindow.tsx');
+  function Tab() {
+    const [doc, setDoc] = useState<ChartDoc>({kind: 'chart', uid: 'c', dataset: 'A', calendar: 'utc', timeframe: 'H1', indicators: [], ...start});
+    return <ChartWindow doc={doc} datasets={[file]} calendars={[]} generation={0} onChange={setDoc} />;
+  }
+  render(<Tab />);
+  return {user: userEvent.setup(), calls};
+}
+
+const chart = () => screen.queryByTestId('chart');
+const path = () => screen.getByRole('button', {name: 'Path'});
+/** Each reply in turn; the last one from then on. */
+const inTurn = (...replies: unknown[]) => {
+  let asked = 0;
+  return (body: unknown) => {
+    const reply = replies[Math.min(asked++, replies.length - 1)];
+    return typeof reply === 'function' ? reply(body) : reply;
+  };
+};
+
+describe('a chart whose shading cannot be read', () => {
+  it('stays, with the failure said beside it, until Path is turned off', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/path-coverage': refuse(500, 'the shorter bars could not be read')});
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    await user.click(path());
+    expect((await screen.findByRole('alert')).textContent).toContain('the shorter bars could not be read');
+    // The failure took the place of a chart that had loaded.
+    expect(chart()).toBeTruthy();
+    // Nothing is being read any more.
+    expect(screen.queryByText('Reading the shorter bars…')).toBeNull();
+    expect(screen.getByText('Not shaded')).toBeTruthy();
+    await user.click(path());
+    // And turning Path off did not bring the chart back.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(chart()).toBeTruthy();
+  });
+
+  it('is shaded by the next read that works, with the failure gone', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/path-coverage': inTurn(refuse(500, 'the shorter bars could not be read'), shading)});
+    await screen.findByTestId('chart');
+    await user.click(path());
+    await screen.findByRole('alert');
+    expect(drawn.at(-1)!.shaded).toBe(false);
+    await user.click(path());
+    await user.click(path());
+    await waitFor(() => expect(drawn.at(-1)!.shaded).toBe(true));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says nothing of the old failure while the shading is read again', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/path-coverage': inTurn(refuse(500, 'the shorter bars could not be read'), () => new Promise(() => {}))});
+    await screen.findByTestId('chart');
+    await user.click(path());
+    await screen.findByRole('alert');
+    await user.click(path());
+    await user.click(path());
+    expect(screen.getByText('Reading the shorter bars…')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is shaded by the read of other bars, with the failure gone', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/path-coverage': inTurn(refuse(500, 'the shorter bars could not be read'), shading)}, {path: true});
+    await screen.findByRole('alert');
+    expect(chart()).toBeTruthy();
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'D1', shaded: true}));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a chart whose indicators cannot be worked out', () => {
+  it('stays, with the failure said beside it, until the indicator is taken off', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': refuse(500, 'the indicators stopped')}, withSma);
+    expect((await screen.findByRole('alert')).textContent).toContain('the indicators stopped');
+    expect(chart()).toBeTruthy();
+    expect(drawn.at(-1)!.lines).toBe(0);
+    await user.click(screen.getByRole('button', {name: 'Remove Simple Moving Average'}));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(chart()).toBeTruthy();
+  });
+
+  it('draws them at the next request that works, with the failure gone', async () => {
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': inTurn(refuse(500, 'the indicators stopped'), lines)}, withSma);
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'D1', lines: 1}));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('draws none of the lines of the request before, which are not those asked for now', async () => {
+    const two = {indicators: [...withSma.indicators, {uid: 'j', id: 'sma', params: {period: 50}}]};
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': inTurn(lines, refuse(500, 'the indicators stopped'))}, two);
+    await waitFor(() => expect(drawn.at(-1)!.lines).toBe(2));
+    await user.click(screen.getAllByRole('button', {name: 'Remove Simple Moving Average'})[1]!);
+    await screen.findByRole('alert');
+    expect(chart()).toBeTruthy();
+    expect(drawn.at(-1)!.lines).toBe(0);
+  });
+});
+
+describe('a chart whose list of indicators cannot be read', () => {
+  it('stays, says so, and asks for the list again with the next read of the bars', async () => {
+    const first = later();
+    const {user, calls} = await open({'/api/indicators': inTurn(() => first.reply, [sma]), '/api/bars': bars, '/api/series': lines}, withSma);
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    first.answer(refuse(500, 'the indicator files could not be read'));
+    expect((await screen.findByRole('alert')).textContent).toContain('the indicator files could not be read');
+    expect(chart()).toBeTruthy();
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(calls.filter(c => c.path === '/api/indicators')).toHaveLength(2);
+    // With the list in hand, the indicator of the tab is worked out and drawn.
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'D1', lines: 1}));
+  });
+});
+
+describe('a chart whose bars cannot be read', () => {
+  it('shows the failure where the chart would be, and the chart at the next read that works', async () => {
+    const {user} = await open({
+      '/api/indicators': [sma],
+      '/api/bars': (body: unknown, url: string) => (timeframeOf(url) === 'H1' ? refuse(400, 'this file holds no bars at H1') : bars(body, url)),
+    });
+    expect(await screen.findByText('this file holds no bars at H1')).toBeTruthy();
+    expect(chart()).toBeNull();
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    expect(screen.queryByText('this file holds no bars at H1')).toBeNull();
+  });
+});
+
+describe('the lines of a chart', () => {
+  it('are not drawn over bars they were not worked out for', async () => {
+    const second = later();
+    const {user} = await open({'/api/indicators': [sma], '/api/bars': bars, '/api/series': inTurn(lines, () => second.reply)}, withSma);
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'H1', lines: 1}));
+    await user.click(screen.getByRole('button', {name: 'D1'}));
+    await waitFor(() => expect(drawn.some(d => d.timeframe === 'D1')).toBe(true));
+    // Until the lines of the new bars arrived, the old ones were drawn over them once.
+    expect(drawn.filter(d => d.timeframe === 'D1').map(d => d.lines)).toEqual(drawn.filter(d => d.timeframe === 'D1').map(() => 0));
+    second.answer(lines({items: [{uid: 'i'}]}));
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'D1', lines: 1}));
+  });
+});

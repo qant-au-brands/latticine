@@ -344,7 +344,12 @@ export const api = {
   resetInstrument: (symbol: string) => send<Entry<InstrumentSpec>[]>('DELETE', `/api/instruments/${encodeURIComponent(symbol)}`),
   settings: () => get<SettingsInfo>('/api/settings'),
   putSettings: (settings: Partial<SettingsInfo['settings']>) => send<SettingsInfo>('PUT', '/api/settings', settings),
-  indicators: () => (indicators ??= get<IndicatorInfo[]>('/api/indicators')),
+  // A list that arrived is kept for the life of the page. A failure is not: the next to ask, asks the server again.
+  indicators: () =>
+    (indicators ??= get<IndicatorInfo[]>('/api/indicators').catch(e => {
+      indicators = null;
+      throw e;
+    })),
   series: (dataset: string, calendar: string, timeframe: Timeframe, items: {uid: string; expr: string}[], range: {from?: number; to?: number} = {}) =>
     post<{items: SeriesItem[]; read: ReadInfo}>('/api/series', {dataset, calendar, timeframe, items, ...range}),
   bars: (dataset: string, calendar: string, timeframe: Timeframe, range: {from?: number; to?: number} = {}) => {
