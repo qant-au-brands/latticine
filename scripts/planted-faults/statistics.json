@@ -1,8 +1,7 @@
 {
   "about": "The statistics helpers: the block length of the bootstrap, and what the p-value functions answer for a value that is not a number.",
   "tests": [
-    "packages/research/test/stats.test.ts",
-    "packages/research/test/season.test.ts"
+    "packages/research/test/stats.test.ts"
   ],
   "faults": [
     {
