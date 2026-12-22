@@ -1,42 +1,25 @@
-# OS
+# OS files
 .DS_Store
 
-# Secrets / local env
+# Local environment files
 .env
 .env.*
 !.env.example
 
-# Service account keys - never commit
-*-firebase.json
-firebase-adminsdk-*.json
-
 # Dependencies
 node_modules/
 
-# Next.js build output (when the site materialises)
-.next/
-out/
-
-# Build artefacts
+# Build output
 dist/
-build/
 # Vendored packages keep their published dist/ folders.
 !vendor/*/dist/
+
+# Logs
 *.log
-.tsbuildinfo
 
-# graphify local index (rebuilt by post-commit hook)
-graphify-out/
-
-# IDE
+# Editor folders
 .idea/
 .vscode/
 
-# Scout posture scans - session artefacts, regenerable
-scout-out/
-
-# Superpowers per-session staging - never committed
-.superpowers/
-
-# Cloudflare Origin CA certificate + private key PEM - local-only, never commit
-.origin*
+# A local code index, where one is kept
+graphify-out/
