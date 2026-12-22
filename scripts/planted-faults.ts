@@ -10,9 +10,10 @@
  * by no test, when its text is no longer in the code (the code moved on and the set did not),
  * or when the tests of a set fail before anything is planted.
  *
- * It changes source files while it runs. Stopping it puts the file back first.
+ * It changes source files while it runs. Stopping it (Ctrl-C, or a signal to end it) puts the
+ * file back at once and ends the test run under way.
  */
-import {spawnSync} from 'node:child_process';
+import {type ChildProcess, spawn} from 'node:child_process';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -51,10 +52,27 @@ const vitest = path.join(root, 'node_modules', 'vitest', 'vitest.mjs');
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'planted-faults-'));
 process.on('exit', () => rmSync(scratch, {recursive: true, force: true}));
 
-function runTests(tests: string[]): Outcome {
+/** The test run under way. It is waited for, not run in one blocking call, so that a stop is heard while it runs. */
+let running: ChildProcess | null = null;
+
+async function runTests(tests: string[]): Promise<Outcome> {
   const reportFile = path.join(scratch, 'report.json');
   rmSync(reportFile, {force: true});
-  const run = spawnSync(process.execPath, [vitest, 'run', ...tests, '--reporter=json', `--outputFile=${reportFile}`], {cwd: root, encoding: 'utf8', maxBuffer: 1 << 28});
+  const run = await new Promise<{status: number | null; printed: string}>(resolve => {
+    const child = spawn(process.execPath, [vitest, 'run', ...tests, '--reporter=json', `--outputFile=${reportFile}`], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+    running = child;
+    // Only the end of what it printed is ever shown.
+    let printed = '';
+    const keep = (chunk: Buffer) => (printed = (printed + chunk.toString('utf8')).slice(-20_000));
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    const done = (status: number | null, more = '') => {
+      running = null;
+      resolve({status, printed: printed + more});
+    };
+    child.on('error', error => done(null, `\n${error.message}`));
+    child.on('close', status => done(status));
+  });
   const failed: string[] = [];
   try {
     const report = JSON.parse(readFileSync(reportFile, 'utf8')) as {testResults: {name: string; status: string; assertionResults: {fullName: string; status: string}[]}[]};
@@ -66,7 +84,7 @@ function runTests(tests: string[]): Outcome {
   } catch {
     // No report: the run itself broke, which the status below still shows.
   }
-  return {passed: run.status === 0, failed, detail: `${run.stdout}\n${run.stderr}`.trim().split('\n').slice(-12).join('\n')};
+  return {passed: run.status === 0, failed, detail: run.printed.trim().split('\n').slice(-12).join('\n')};
 }
 
 /** The file a fault is planted in right now, and its true bytes. */
@@ -82,7 +100,9 @@ function restore(): boolean {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    // The file first: whatever else happens, the source is as it was.
     restore();
+    running?.kill();
     process.exit(130);
   });
 }
@@ -110,7 +130,7 @@ for (const name of wanted.length ? wanted : names) {
     const tests = fault.tests ?? set.tests;
     const key = tests.join(' ');
     if (!clean.has(key)) {
-      const before = runTests(tests);
+      const before = await runTests(tests);
       clean.set(key, before.passed);
       if (!before.passed) {
         problems++;
@@ -132,7 +152,7 @@ for (const name of wanted.length ? wanted : names) {
     let outcome: Outcome;
     try {
       writeFileSync(file, text.replace(fault.old, () => fault.new));
-      outcome = runTests(tests);
+      outcome = await runTests(tests);
     } finally {
       if (!restore()) {
         console.error(`  COULD NOT PUT BACK ${fault.file}: restore it with git before going on`);
