@@ -3,10 +3,13 @@ import {defineConfig} from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: {
+    alias: [
       // The vendored copy ships source, not a build, so it is read from src/.
-      'trading-signals': fileURLToPath(new URL('./vendor/trading-signals/src/index.ts', import.meta.url)),
-    },
+      {find: /^trading-signals$/, replacement: fileURLToPath(new URL('./vendor/trading-signals/src/index.ts', import.meta.url))},
+      // The charting library, for the tests that render a window: as the interface build reads it.
+      {find: /^uplot$/, replacement: fileURLToPath(new URL('./vendor/uplot/dist/uPlot.esm.js', import.meta.url))},
+      {find: /^uplot\//, replacement: fileURLToPath(new URL('./vendor/uplot/', import.meta.url))},
+    ],
   },
   // Given as a string so esbuild does not read the vendored tsconfig.json, which extends a file
   // upstream keeps at its monorepo root and the vendored copy does not have.
@@ -14,5 +17,6 @@ export default defineConfig({
   test: {
     // A .test.tsx file renders a component, and asks for a page in its first line.
     include: ['packages/*/test/**/*.test.{ts,tsx}'],
+    setupFiles: ['packages/ui/test/setup.ts'],
   },
 });

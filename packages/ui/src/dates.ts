@@ -1,7 +1,16 @@
-/** yyyymmdd to the yyyy-mm-dd a date input takes, and back. */
+/** The first year a date field hands on. A year below it is one still being typed: a field reports 0002, 0020 and 0202 on the way to 2026. */
+export const FIRST_YEAR = 1900;
+
+/** yyyymmdd to the yyyy-mm-dd a date input takes: the year in four digits, the only form it takes. */
 export const toInput = (ymd: number | undefined) =>
-  ymd ? `${Math.floor(ymd / 10_000)}-${String(Math.floor(ymd / 100) % 100).padStart(2, '0')}-${String(ymd % 100).padStart(2, '0')}` : '';
-export const fromInput = (text: string) => (text ? Number(text.replaceAll('-', '')) : undefined);
+  ymd ? `${String(Math.floor(ymd / 10_000)).padStart(4, '0')}-${String(Math.floor(ymd / 100) % 100).padStart(2, '0')}-${String(ymd % 100).padStart(2, '0')}` : '';
+
+/** The text of a date input to yyyymmdd. No date for an empty field, for text that is not a whole date, or for a year before FIRST_YEAR. */
+export const fromInput = (text: string): number | undefined => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m || Number(m[1]) < FIRST_YEAR) return undefined;
+  return Number(m[1]) * 10_000 + Number(m[2]) * 100 + Number(m[3]);
+};
 
 /** UTC seconds to the UTC date, yyyymmdd. */
 export const ymdOfSeconds = (seconds: number) => {

@@ -2,7 +2,7 @@ import {type FormEvent, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe} from '@latticine/core';
 import {api, type DatasetInfo, type MeasureKey, type SeasonalityResult, type SeasonFigure, type SeasonMeasure} from './api.ts';
 import {type Correction, figureKey, figureName, formatDifference, formatValue, Heatmap, passes} from './Heatmap.tsx';
-import {fromInput, toInput} from './dates.ts';
+import {DateField} from './DateField.tsx';
 import {ReadLines} from './ReadLines.tsx';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
 import {Select} from './Select.tsx';
@@ -94,7 +94,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
           }
         >
           From
-          <input type="date" value={toInput(doc.from)} onChange={e => set({from: fromInput(e.target.value)})} />
+          <DateField value={doc.from} onChange={from => set({from})} />
         </label>
         <label
           title={
@@ -104,7 +104,7 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
           }
         >
           To
-          <input type="date" value={toInput(doc.to)} onChange={e => set({to: fromInput(e.target.value)})} />
+          <DateField value={doc.to} onChange={to => set({to})} />
         </label>
         <label title="Simulated draws behind each p-value, 999 to 99,999">
           Simulations

@@ -3,7 +3,8 @@ import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAME
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type PathCoverage, type SeriesItem} from './api.ts';
 import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
 import {Chart, CLASS_TOKENS, type PlottedIndicator} from './Chart.tsx';
-import {daySpan, fromInput, toInput, ymdOfSeconds} from './dates.ts';
+import {DateField} from './DateField.tsx';
+import {daySpan, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 import {byPane} from './panes.ts';
 import {Select, type SelectOption} from './Select.tsx';
@@ -214,10 +215,10 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
           <>
             <label title="A large file is read by date range. Empty dates show the last few weeks.">
               From{' '}
-              <input type="date" value={toInput(doc.from ?? (data?.range?.from !== undefined ? ymdOfSeconds(data.range.from) : undefined))} onChange={e => set({from: fromInput(e.target.value)})} />
+              <DateField value={doc.from} shown={data?.range?.from !== undefined ? ymdOfSeconds(data.range.from) : undefined} onChange={from => set({from})} />
             </label>
             <label>
-              To <input type="date" value={toInput(doc.to ?? (data?.range?.to !== undefined ? ymdOfSeconds(data.range.to) : undefined))} onChange={e => set({to: fromInput(e.target.value)})} />
+              To <DateField value={doc.to} shown={data?.range?.to !== undefined ? ymdOfSeconds(data.range.to) : undefined} onChange={to => set({to})} />
             </label>
           </>
         )}

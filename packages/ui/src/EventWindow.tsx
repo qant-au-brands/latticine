@@ -2,7 +2,7 @@ import {type FormEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, ApiError, type BarsResponse, type DatasetInfo, type EventRow, type EventStudyResult} from './api.ts';
 import {Chart, type PlottedIndicator} from './Chart.tsx';
-import {fromInput, toInput} from './dates.ts';
+import {DateField} from './DateField.tsx';
 import {Distribution} from './Distribution.tsx';
 import type {EventDoc} from './model.ts';
 import {ReadLines} from './ReadLines.tsx';
@@ -114,11 +114,11 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
           <>
             <label title="A large file is read by date range: its last 42 days when both dates are empty. Any other file is read whole. The result states what was read.">
               From
-              <input type="date" value={toInput(doc.from)} onChange={e => set({from: fromInput(e.target.value)})} />
+              <DateField value={doc.from} onChange={from => set({from})} />
             </label>
             <label title="The last day to read of a large file; its last bar when empty.">
               To
-              <input type="date" value={toInput(doc.to)} onChange={e => set({to: fromInput(e.target.value)})} />
+              <DateField value={doc.to} onChange={to => set({to})} />
             </label>
           </>
         )}

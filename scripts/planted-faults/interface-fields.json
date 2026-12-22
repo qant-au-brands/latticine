@@ -1,0 +1,51 @@
+{
+  "about": "The date and number fields of the interface: what is typed stays in the field, and only a whole value in range is handed on.",
+  "tests": [
+    "packages/ui/test/dates.test.ts",
+    "packages/ui/test/dateFields.test.tsx"
+  ],
+  "faults": [
+    {
+      "name": "a year that is still being typed is taken as a date",
+      "file": "packages/ui/src/dates.ts",
+      "old": "if (!m || Number(m[1]) < FIRST_YEAR) return undefined;",
+      "new": "if (!m) return undefined;"
+    },
+    {
+      "name": "text that is not a whole date is taken as one",
+      "file": "packages/ui/src/dates.ts",
+      "old": "const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);",
+      "new": "const m = /^(\\d+)-(\\d+)-(\\d+)$/.exec(text);"
+    },
+    {
+      "name": "a year is written to the field without its leading zeros",
+      "file": "packages/ui/src/dates.ts",
+      "old": "${String(Math.floor(ymd / 10_000)).padStart(4, '0')}-",
+      "new": "${Math.floor(ymd / 10_000)}-"
+    },
+    {
+      "name": "a date field is given back the date held while it is typed in",
+      "file": "packages/ui/src/DateField.tsx",
+      "old": "value={typed ?? toInput(value ?? shown)}",
+      "new": "value={toInput(value ?? shown)}"
+    },
+    {
+      "name": "a date field left half typed keeps its text",
+      "file": "packages/ui/src/DateField.tsx",
+      "old": "onBlur={() => setTyped(null)}",
+      "new": "onBlur={() => {}}"
+    },
+    {
+      "name": "an emptied date field keeps its bound",
+      "file": "packages/ui/src/DateField.tsx",
+      "old": "if (text === '' || date !== undefined) onChange(date);",
+      "new": "if (date !== undefined) onChange(date);"
+    },
+    {
+      "name": "the date a chart shows is handed on as the date held",
+      "file": "packages/ui/src/DateField.tsx",
+      "old": "onBlur={() => setTyped(null)}",
+      "new": "onBlur={() => (setTyped(null), shown !== undefined && value === undefined && onChange(shown))}"
+    }
+  ]
+}
