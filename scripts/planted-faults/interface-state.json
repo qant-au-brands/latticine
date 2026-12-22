@@ -119,6 +119,51 @@
       "file": "packages/ui/src/legend.ts",
       "old": "  if (n === 0) return null;\n",
       "new": ""
+    },
+    {
+      "name": "a section button of Settings drops a draft without asking",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "onClick={() => pick(key)}",
+      "new": "onClick={() => setSection(key)}",
+      "tests": [
+        "packages/ui/test/settings.test.tsx"
+      ]
+    },
+    {
+      "name": "a draft of Settings that is gone is still asked about",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "    return () => onUnsaved(false);\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/settings.test.tsx"
+      ]
+    },
+    {
+      "name": "pressing the section shown asks about its draft",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "    if (next === section) return;\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/settings.test.tsx"
+      ]
+    },
+    {
+      "name": "a refused question changes the section anyway",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "if (unsaved.current[section] && !window.confirm('Discard your changes?')) return;",
+      "new": "if (unsaved.current[section]) window.confirm('Discard your changes?');",
+      "tests": [
+        "packages/ui/test/settings.test.tsx"
+      ]
+    },
+    {
+      "name": "Settings asks when nothing has changed",
+      "file": "packages/ui/src/SettingsDialog.tsx",
+      "old": "if (unsaved.current[section] && !window.confirm('Discard your changes?')) return;",
+      "new": "if (!window.confirm('Discard your changes?')) return;",
+      "tests": [
+        "packages/ui/test/settings.test.tsx"
+      ]
     }
   ]
 }

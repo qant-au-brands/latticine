@@ -64,6 +64,13 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
 
   const leave = () => !Object.values(unsaved.current).some(Boolean) || window.confirm('Close without saving your changes?');
   const close = () => leave() && onClose();
+  // Another section takes the place of this one, and a draft in this one goes with it: so the
+  // same question is asked as when another entry is chosen. The pane clears its own mark as it goes.
+  const pick = (next: Section) => {
+    if (next === section) return;
+    if (unsaved.current[section] && !window.confirm('Discard your changes?')) return;
+    setSection(next);
+  };
 
   // A save can mend a file that was left out, so the list of those is read again.
   const saved = () => {
@@ -96,7 +103,7 @@ export function SettingsDialog({datasets, onChanged, onClose}: Props) {
       <div className="settings-body">
         <nav className="settings-nav" role="tablist" aria-label="Settings Sections" aria-orientation="vertical">
           {SECTIONS.map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'on' : ''} onClick={() => setSection(key)}>
+            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'on' : ''} onClick={() => pick(key)}>
               {label}
             </button>
           ))}
@@ -237,8 +244,10 @@ function useEntryEditor<T extends object>({entries, onSaved, onUnsaved}: PanePro
   const [saved, setSaved] = useState<string | null>(null);
   const dirty = isNew || canonical(tidy(draft)) !== canonical(current?.spec);
 
+  // The mark goes with the pane: a draft that is no longer there is not asked about.
   useEffect(() => {
     onUnsaved(dirty);
+    return () => onUnsaved(false);
   }, [dirty, onUnsaved]);
 
   const discard = () => !dirty || window.confirm('Discard your changes?');
