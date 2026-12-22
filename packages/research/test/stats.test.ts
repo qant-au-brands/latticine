@@ -12,6 +12,7 @@ import {
   circularMeanVarianceBartlett,
   clopperPearson,
   exactPermutationP,
+  maxTAdjusted,
   optimalBlockLength,
   permutationP,
   permutationPFrom,
@@ -92,6 +93,21 @@ describe('permutation p-values', () => {
     expect(() => permutationP(5, 4)).toThrow();
   });
 
+  it('give no p-value for an observed value that is not a number, and count only the simulations that are', () => {
+    // NaN compares false with everything, so it was "at least as extreme as nothing": the
+    // smallest p there is, for a figure that could not be worked out.
+    for (const side of ['greater', 'less', 'both'] as const) expect(permutationPFrom(NaN, [1, 2, 3], side)).toBeNaN();
+    expect(twoSidedP(NaN, [1, 2, 3, 4, 5, 6, 7, 8, 9])).toBeNaN();
+    // Two of four simulations gave nothing. Neither of the other two reaches 10: 1 of 3, not 1 of 5.
+    expect(permutationPFrom(10, [1, 2, NaN, NaN])).toBeCloseTo(1 / 3, 12);
+    expect(permutationPFrom(2, [NaN, 1, 2, NaN, 3])).toBe(0.75);
+    expect(permutationPFrom(-2, [NaN, 1, -3, 2], 'both')).toBe(0.75);
+    // As without the three that gave nothing: (1 + 1) / 10, doubled.
+    expect(twoSidedP(8.5, [1, 2, 3, NaN, 4, 5, 6, NaN, 7, 8, 9, NaN])).toBeCloseTo(0.4, 12);
+    // An infinite value is a value, and is counted.
+    expect(permutationPFrom(10, [1, Infinity, 3])).toBe(0.5);
+  });
+
   // Phipson and Smyth (2010), "Permutation P-values Should Never Be Zero", Table 1: a one-sided
   // test between two groups of five (mt + 1 = C(10, 5) = 252 arrangements), m = 100 draws.
   const TABLE_1 = [
@@ -131,6 +147,21 @@ describe('corrections for many tests', () => {
     shuffled.forEach((p, i) => expect(adjusted[i]).toBeGreaterThanOrEqual(p));
     expect(adjusted[1]).toBeLessThan(adjusted[0]!);
     expect(() => bonferroni([1.2])).toThrow('not a p-value');
+  });
+
+  it('max-T: no adjusted value for a figure that is not a number, and a simulation that gave nothing is not counted', () => {
+    const four = [1, 2, 3, 4];
+    // Neither figure's 5 is reached by the largest of any simulation: 1 of 5.
+    expect(maxTAdjusted([5, 5], [four, four])).toEqual([0.2, 0.2]);
+    const [first, second] = maxTAdjusted([NaN, 5], [four, four]);
+    expect(first).toBeNaN();
+    expect(second).toBe(0.2);
+    // A fifth simulation with no value for either figure is not a fifth chance: still 1 of 5, not 1 of 6.
+    expect(maxTAdjusted([5, 5], [[...four, NaN], [...four, NaN]])).toEqual([0.2, 0.2]);
+    // One with a value for either figure is: 1 of 6.
+    const mixed = maxTAdjusted([5, 5], [[...four, NaN], [...four, 2.5]]);
+    expect(mixed[0]).toBeCloseTo(1 / 6, 12);
+    expect(mixed[1]).toBeCloseTo(1 / 6, 12);
   });
 });
 
@@ -232,8 +263,38 @@ describe('block bootstrap', () => {
       expect(Math.abs(got.stationary / stationary - 1)).toBeLessThan(0.05);
       expect(Math.abs(got.circular / circular - 1)).toBeLessThan(0.05);
     }
-    // White noise needs no blocks.
+  });
+
+  it('searches from lag 1, so white noise gets the block its first autocorrelation calls for', () => {
+    // The published method takes the smallest lag of 1 or more after which the autocorrelations
+    // are quiet, and a bandwidth of twice that lag. On white noise that lag is 1 and the
+    // bandwidth 2. The window is 1 at lag 1 and 0 at lag 2, so G = 2 R(1) and g = R(0) + 2 R(1),
+    // and the block is the cube root of n G^2 / g^2, worked out here from the series.
+    // A search from lag 0 gave a bandwidth of 1, a G of exactly 0 and a block of exactly 1,
+    // whatever the series: a block bootstrap with no blocks.
+    for (const [phi, n, seed] of [
+      [0, 500, 3],
+      [0, 500, 4],
+      [0, 2000, 5],
+      [0, 10000, 6],
+      [0.05, 5000, 8],
+    ] as const) {
+      const x = ar1(phi, n, seed);
+      const got = optimalBlockLength(x);
+      const r1 = autocovariance(x, 1) / autocovariance(x, 0);
+      const byHand = Math.cbrt((n * 4 * r1 * r1) / (1 + 2 * r1) ** 2);
+      expect(got.bandwidth, `n ${n}, seed ${seed}`).toBe(2);
+      expect(got.stationary, `n ${n}, seed ${seed}`).toBeCloseTo(Math.max(1, byHand), 10);
+      expect(got.circular, `n ${n}, seed ${seed}`).toBeCloseTo(Math.max(1, byHand * Math.cbrt(1.5)), 10);
+    }
+    // The last has a small dependence on its past, which the old search answered with a block of 1.
+    expect(optimalBlockLength(ar1(0.05, 5000, 8)).stationary).toBeGreaterThan(3);
+    // Where the first autocorrelation is next to nothing, the block is still 1.
     expect(optimalBlockLength(ar1(0, 500, 3)).stationary).toBe(1);
+    // A series that does depend on its past is found at the same lag as before.
+    expect(optimalBlockLength(ar1(0.6, 1000, 7)).bandwidth).toBe(8);
+    expect(optimalBlockLength(ar1(0.9, 2000, 11)).bandwidth).toBe(46);
+    expect(optimalBlockLength(ar1(-0.4, 800, 5)).bandwidth).toBe(6);
   });
 });
 

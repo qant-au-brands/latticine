@@ -40,7 +40,8 @@ export function benjaminiHochberg(p: readonly number[]): number[] {
  * mean and spread; the adjusted value of figure k is the share of simulations whose largest
  * |z| over the family is at least figure k's observed |z|, counted as `permutationP` counts.
  * Standardising lets a figure with a narrow null pass beside figures with wide ones. Simulated
- * values that are not finite are skipped.
+ * values that are not finite are skipped, and a simulation with no finite value for any figure
+ * is not counted. A figure whose observed value is not a number has no adjusted value (NaN).
  */
 export function maxTAdjusted(observed: readonly number[], nulls: readonly ArrayLike<number>[]): number[] {
   const m = observed.length;
@@ -81,7 +82,11 @@ export function maxTAdjusted(observed: readonly number[], nulls: readonly ArrayL
     }
   }
   largest.sort();
+  // Simulations that gave no figure a value sort first, at minus infinity, and leave the count.
+  let empty = 0;
+  while (empty < sims && largest[empty] === -Infinity) empty++;
   return observed.map((o, k) => {
+    if (Number.isNaN(o)) return NaN;
     const t = z(k, o);
     // How many simulated maxima are at least t: everything from the first index holding >= t.
     let lo = 0;
@@ -91,7 +96,7 @@ export function maxTAdjusted(observed: readonly number[], nulls: readonly ArrayL
       if (largest[mid]! >= t) hi = mid;
       else lo = mid + 1;
     }
-    return (sims - lo + 1) / (sims + 1);
+    return (sims - lo + 1) / (sims - empty + 1);
   });
 }
 

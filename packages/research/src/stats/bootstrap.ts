@@ -120,9 +120,11 @@ export interface BlockLength {
  * The block length that minimises the mean squared error of the bootstrap variance of the
  * mean (Politis and White, 2004, with the correction of Patton, Politis and White, 2009).
  *
- * The bandwidth M is twice the smallest lag m after which K = max(5, sqrt(log10 n))
+ * The bandwidth M is twice the smallest lag m of 1 or more after which K = max(5, sqrt(log10 n))
  * autocorrelations in a row are all smaller than 2 sqrt(log10 n / n) in size; it is at most
- * ceil(sqrt(n)) + K. With the flat-top window w(t) = 1 for |t| <= 1/2 and 2(1 - |t|) up to 1,
+ * ceil(sqrt(n)) + K. The search starts at lag 1 and not at lag 0: from lag 0, a series with no
+ * dependence got a bandwidth of 1, where the window gives lag 1 no weight, and so a block of
+ * exactly 1 whatever its first autocorrelation was. With the flat-top window w(t) = 1 for |t| <= 1/2 and 2(1 - |t|) up to 1,
  * G = sum over |k| <= M of w(k/M) |k| R(k) and g = sum over |k| <= M of w(k/M) R(k); then
  * b = (2 G^2 / D)^(1/3) n^(1/3) with D = 2 g^2 (stationary) or (4/3) g^2 (circular),
  * each at most min(3 sqrt(n), n / 3).
@@ -138,12 +140,12 @@ export function optimalBlockLength(x: ArrayLike<number>): BlockLength {
   for (let k = 0; k <= mMax + K; k++) R.push(autocovariance(x, k));
 
   let mHat = -1;
-  for (let m = 0; m <= mMax && mHat < 0; m++) {
+  for (let m = 1; m <= mMax && mHat < 0; m++) {
     let quiet = true;
     for (let j = 1; j <= K && quiet; j++) if (Math.abs(R[m + j]! / R[0]!) >= critical) quiet = false;
     if (quiet) mHat = m;
   }
-  const M = mHat < 0 ? mMax : Math.min(Math.max(2 * mHat, 1), mMax);
+  const M = mHat < 0 ? mMax : Math.min(2 * mHat, mMax);
 
   let G = 0;
   let g = R[0]!;

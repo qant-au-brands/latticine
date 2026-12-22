@@ -1,0 +1,57 @@
+{
+  "about": "The statistics helpers: the block length of the bootstrap, and what the p-value functions answer for a value that is not a number.",
+  "tests": [
+    "packages/research/test/stats.test.ts",
+    "packages/research/test/season.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "the block length search starts at lag 0",
+      "file": "packages/research/src/stats/bootstrap.ts",
+      "old": "  for (let m = 1; m <= mMax && mHat < 0; m++) {",
+      "new": "  for (let m = 0; m <= mMax && mHat < 0; m++) {"
+    },
+    {
+      "name": "the bandwidth is the lag and not twice the lag",
+      "file": "packages/research/src/stats/bootstrap.ts",
+      "old": "Math.min(2 * mHat, mMax);",
+      "new": "Math.min(mHat, mMax);"
+    },
+    {
+      "name": "an observed NaN gets the smallest p of a permutation test",
+      "file": "packages/research/src/stats/pvalue.ts",
+      "old": "  if (Number.isNaN(observed)) return NaN;\n  let count = 0;",
+      "new": "  let count = 0;"
+    },
+    {
+      "name": "an observed NaN gets the smallest two-sided p",
+      "file": "packages/research/src/stats/pvalue.ts",
+      "old": "  if (Number.isNaN(observed)) return NaN;\n  let above = 0;",
+      "new": "  let above = 0;"
+    },
+    {
+      "name": "a rearrangement that gave nothing is counted in a permutation test",
+      "file": "packages/research/src/stats/pvalue.ts",
+      "old": "    if (Number.isNaN(v)) continue;\n    m++;\n    if (side ===",
+      "new": "    m++;\n    if (side ==="
+    },
+    {
+      "name": "a simulation that gave nothing is counted in the two-sided p",
+      "file": "packages/research/src/stats/pvalue.ts",
+      "old": "    if (Number.isNaN(v)) continue;\n    m++;\n    if (v >= observed) above++;",
+      "new": "    m++;\n    if (v >= observed) above++;"
+    },
+    {
+      "name": "max-T gives an observed NaN the smallest adjusted value",
+      "file": "packages/research/src/stats/multiple.ts",
+      "old": "    if (Number.isNaN(o)) return NaN;\n",
+      "new": ""
+    },
+    {
+      "name": "max-T counts a simulation that gave no figure a value",
+      "file": "packages/research/src/stats/multiple.ts",
+      "old": "    return (sims - lo + 1) / (sims - empty + 1);",
+      "new": "    return (sims - lo + 1) / (sims + 1);"
+    }
+  ]
+}

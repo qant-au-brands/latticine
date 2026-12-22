@@ -13,30 +13,45 @@ export function permutationP(atLeast: number, m: number): number {
   return (atLeast + 1) / (m + 1);
 }
 
-/** The permutation p-value for an observed statistic against the statistics from the rearrangements. */
+/**
+ * The permutation p-value for an observed statistic against the statistics from the
+ * rearrangements. An observed value that is not a number has no p-value (NaN), and a
+ * rearrangement that gave none is not counted, on either side of the fraction.
+ */
 export function permutationPFrom(observed: number, nulls: ArrayLike<number>, side: 'greater' | 'less' | 'both' = 'greater'): number {
+  if (Number.isNaN(observed)) return NaN;
   let count = 0;
+  let m = 0;
   for (let i = 0; i < nulls.length; i++) {
     const v = nulls[i]!;
+    if (Number.isNaN(v)) continue;
+    m++;
     if (side === 'greater' ? v >= observed : side === 'less' ? v <= observed : Math.abs(v) >= Math.abs(observed)) count++;
   }
-  return permutationP(count, nulls.length);
+  return permutationP(count, m);
 }
 
 /**
  * The two-sided permutation p-value by equal tails: twice the smaller of the two one-sided
  * values (each counted as `permutationP` counts it), capped at 1. Unlike comparing sizes, it
  * needs no assumption that the simulated statistics centre on zero, so it suits a null that
- * expects an effect of its own. Its smallest value is 2 / (m + 1).
+ * expects an effect of its own. Its smallest value is 2 / (m + 1). As in `permutationPFrom`, an
+ * observed value that is not a number has no p-value and a simulation that gave none is not
+ * counted.
  */
 export function twoSidedP(observed: number, nulls: ArrayLike<number>): number {
+  if (Number.isNaN(observed)) return NaN;
   let above = 0;
   let below = 0;
+  let m = 0;
   for (let i = 0; i < nulls.length; i++) {
-    if (nulls[i]! >= observed) above++;
-    if (nulls[i]! <= observed) below++;
+    const v = nulls[i]!;
+    if (Number.isNaN(v)) continue;
+    m++;
+    if (v >= observed) above++;
+    if (v <= observed) below++;
   }
-  return Math.min(1, 2 * Math.min(permutationP(above, nulls.length), permutationP(below, nulls.length)));
+  return Math.min(1, 2 * Math.min(permutationP(above, m), permutationP(below, m)));
 }
 
 /**
