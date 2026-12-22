@@ -3,7 +3,8 @@
   "id": "stoch-rsi",
   "name": "Stochastic RSI",
   "group": "momentum",
-  "class": "StochasticRSI",
+  "class": "StochasticRSILines",
+  "description": "Where the RSI sits between its lowest and highest of the period, from 0 to 1, with %K, that value smoothed, and %D, %K smoothed. No value while the RSI has not moved over the period.",
   "pane": "separate",
   "params": [
     {
@@ -98,7 +99,18 @@
   "outputs": [
     {
       "key": "value",
-      "label": "StochRSI"
+      "label": "StochRSI",
+      "from": "value"
+    },
+    {
+      "key": "k",
+      "label": "%K",
+      "from": "k"
+    },
+    {
+      "key": "d",
+      "label": "%D",
+      "from": "d"
     }
   ]
 }

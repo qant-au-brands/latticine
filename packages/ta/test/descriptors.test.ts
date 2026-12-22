@@ -61,6 +61,33 @@ describe('indicator descriptors', () => {
     });
   }
 
+  it('has no setting that changes nothing', () => {
+    // Each setting is moved to a few other values in its range. One of them must change an
+    // output or the reading, or the setting is offered for nothing.
+    const dead: string[] = [];
+    for (const def of indicators()) {
+      const defaults = defaultParams(def);
+      const base = JSON.stringify(computeIndicator(def, defaults, bars));
+      for (const p of def.params) {
+        const others =
+          p.type === 'choice'
+            ? p.options.filter(o => o !== p.default)
+            : [p.min, p.max, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
+                .map(v => (p.type === 'integer' ? Math.round(v) : v))
+                .filter((v, i, all) => v !== p.default && v >= p.min && v <= p.max && all.indexOf(v) === i);
+        const moved = others.some(v => {
+          try {
+            return JSON.stringify(computeIndicator(def, {...defaults, [p.key]: v}, bars)) !== base;
+          } catch {
+            return false;
+          }
+        });
+        if (!moved) dead.push(`${def.id}.${p.key}`);
+      }
+    }
+    expect(dead).toEqual([]);
+  });
+
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);

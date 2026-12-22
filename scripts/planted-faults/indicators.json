@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -64,6 +64,24 @@
       "name": "a file is not built as it is read",
       "file": "packages/ta/src/descriptor.ts",
       "old": "      instantiate(d);\n",
+      "new": ""
+    },
+    {
+      "name": "the %K line is the raw value",
+      "file": "packages/ta/src/own/StochasticRSILines.ts",
+      "old": "k: k.getResult() ?? NaN,",
+      "new": "k: raw,"
+    },
+    {
+      "name": "the %D line is the %K line",
+      "file": "packages/ta/src/own/StochasticRSILines.ts",
+      "old": "d: d.getResult() ?? NaN}",
+      "new": "d: k.getResult() ?? NaN}"
+    },
+    {
+      "name": "a flat RSI window keeps the 100 the library answers",
+      "file": "packages/ta/src/own/StochasticRSILines.ts",
+      "old": "    if (raw > 1) return this.setResult({value: NaN, k: NaN, d: NaN}, replace);\n",
       "new": ""
     }
   ]

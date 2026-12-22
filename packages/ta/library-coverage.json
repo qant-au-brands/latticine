@@ -1,6 +1,7 @@
 {
   "$comment": "Classes in the vendored library with no descriptor in packages/ta/indicators, each with the reason. The descriptor test fails when a library update adds a class that is in neither place.",
   "skipped": {
-    "Period": "A base helper (the rolling window behind StochasticRSI), not an indicator; its highest and lowest are the highest and lowest descriptors."
+    "Period": "A base helper (the rolling window behind StochasticRSI), not an indicator; its highest and lowest are the highest and lowest descriptors.",
+    "StochasticRSI": "Run inside our own StochasticRSILines, which gives the %K and %D lines the class works out and keeps to itself; stoch-rsi names that one."
   }
 }

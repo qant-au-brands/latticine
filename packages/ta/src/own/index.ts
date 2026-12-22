@@ -5,5 +5,6 @@ export * from './PerfectEquity.ts';
 export * from './Session.ts';
 export * from './SessionVWAP.ts';
 export * from './Statistics.ts';
+export * from './StochasticRSILines.ts';
 export * from './Streak.ts';
 export * from './Volatility.ts';

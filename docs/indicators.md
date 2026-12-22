@@ -35,6 +35,10 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
 - `HeikinAshi`: Heikin-Ashi candles as outputs beside the real bars, with a reading.
+- `StochasticRSILines`: Stochastic RSI with its two smoothed lines, %K and %D. The library's
+  class works the two out and returns the raw value alone, so this one runs it and gives all
+  three. A bar on which the RSI has not moved over the period has no value; the library answers
+  100 there, on a scale that runs from 0 to 1.
 - `PerfectEquity`: the perfect equity curve, one unit long over every rise and short over every
   fall with no costs, and the position that takes it. The position is the one output allowed to
   look ahead, by one bar: its descriptor marks it `"lookAhead": 1`, the code that runs indicators

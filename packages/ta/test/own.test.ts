@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
+import {StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AverageRange,
@@ -25,6 +26,7 @@ import {
   PreviousDay,
   ShootingStar,
   Skewness,
+  StochasticRSILines,
   StandardDeviation,
   Variance,
   YangZhangVolatility,
@@ -349,4 +351,49 @@ describe('perfect equity curve', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new PerfectEquity(), inputs: [3, 8, 1], divergentInput: 20}));
+});
+
+describe('Stochastic RSI', () => {
+  // Two waves on a slow rise, so the RSI moves over every window of five bars.
+  const W = closes(Array.from({length: 80}, (_v, i) => 100 + 6 * Math.sin(i / 3) + 3 * Math.sin(i * 1.7) + i * 0.05));
+  const stoch = (params: Record<string, number | string> = {}) => computeIndicator(findIndicator('stoch-rsi'), {period: 5, ...params}, W);
+  const meanTo = (values: (number | null)[], to: number, n: number) => values.slice(to - n + 1, to + 1).reduce((sum: number, v) => sum + v!, 0) / n;
+
+  it('gives the raw value the library gives, with %K and %D beside it', () => {
+    const out = stoch();
+    const raw = new StochasticRSI(5).updates(W.c, false);
+    expect(out.value).toEqual(raw.map(v => v ?? null));
+    // %K is the average of the last three raw values, and %D of the last three %K.
+    const first = out.value!.findIndex(v => v !== null);
+    expect(first).toBeGreaterThan(0);
+    for (let i = first + 2; i < W.t.length; i++) expect(out.k![i], `%K at ${i}`).toBeCloseTo(meanTo(out.value!, i, 3), 12);
+    for (let i = first + 4; i < W.t.length; i++) expect(out.d![i], `%D at ${i}`).toBeCloseTo(meanTo(out.k!, i, 3), 12);
+    expect(out.k!.slice(0, first + 2).every(v => v === null)).toBe(true);
+    expect(out.d!.slice(0, first + 4).every(v => v === null)).toBe(true);
+  });
+
+  it('moves a line when its smoothing is changed, and no line before it', () => {
+    const base = stoch();
+    const k = stoch({k: 5});
+    expect(k.value).toEqual(base.value);
+    expect(k.k).not.toEqual(base.k);
+    const d = stoch({d: 5});
+    expect(d.value).toEqual(base.value);
+    expect(d.k).toEqual(base.k);
+    expect(d.d).not.toEqual(base.d);
+  });
+
+  it('has no value while the RSI has not moved over the period', () => {
+    // Twenty rises in a row leave the RSI at 100 on every bar, so its highest and lowest are the
+    // same. The library answers 100 there, on a scale that runs from 0 to 1.
+    const rises = closes([...Array.from({length: 20}, (_v, i) => 100 + i), 119, 117, 118, 116, 119, 121, 118, 117, 120, 122]);
+    expect(new StochasticRSI(5).updates(rises.c, false)[15]).toBe(100);
+    const out = computeIndicator(findIndicator('stoch-rsi'), {period: 5}, rises);
+    for (const key of ['value', 'k', 'd', 'reading']) expect(out[key]![15], key).toBeNull();
+    for (const key of ['value', 'k', 'd']) expect(out[key]!.every(v => v === null || (v >= 0 && v <= 1)), `${key} stays between 0 and 1`).toBe(true);
+    // Once the RSI moves again there is a value, and the lines follow.
+    for (const key of ['value', 'k', 'd', 'reading']) expect(out[key]!.at(-1), key).not.toBeNull();
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new StochasticRSILines(3), inputs: W.c.slice(0, 14), divergentInput: 150}));
 });
