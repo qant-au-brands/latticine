@@ -11,7 +11,7 @@
       "label": "RSI Period",
       "type": "integer",
       "default": 3,
-      "min": 1,
+      "min": 2,
       "max": 1000
     },
     {
@@ -19,7 +19,7 @@
       "label": "Streak RSI Period",
       "type": "integer",
       "default": 2,
-      "min": 1,
+      "min": 2,
       "max": 1000
     },
     {
@@ -47,6 +47,14 @@
       "min": 0,
       "max": 100,
       "step": 1
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
     }
   ],
   "construct": [

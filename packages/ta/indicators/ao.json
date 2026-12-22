@@ -12,14 +12,14 @@
       "type": "integer",
       "default": 5,
       "min": 1,
-      "max": 1000
+      "max": 999
     },
     {
       "key": "long",
       "label": "Long",
       "type": "integer",
       "default": 34,
-      "min": 1,
+      "min": 2,
       "max": 1000
     },
     {
@@ -42,6 +42,14 @@
         "WMA",
         "WSMA",
         "ZLEMA"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "less": [
+        "short",
+        "long"
       ]
     }
   ],

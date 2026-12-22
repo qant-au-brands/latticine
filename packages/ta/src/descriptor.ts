@@ -19,6 +19,8 @@ export interface IndicatorDescriptor {
   pane: 'price' | 'separate';
   description?: string;
   params: ParamDescriptor[];
+  /** The orders two numeric parameters must keep (see {@link RuleDescriptor}). */
+  rules?: RuleDescriptor[];
   /** The constructor's arguments, in order (see {@link ConstructValue}). */
   construct: ConstructValue[];
   outputs: OutputDescriptor[];
@@ -32,6 +34,14 @@ export type ParamDescriptor =
   | {key: string; label: string; type: 'choice'; default: string; options: string[]};
 
 export type ParamValue = number | string;
+
+/**
+ * An order two numeric parameters must keep, which their ranges cannot say: `less` for the first
+ * below the second (a short period and a long one), `atMost` for the first no higher than the
+ * second (an oversold level and an overbought one). The defaults must keep it, and settings that
+ * break it are refused in a sentence that names both (see {@link brokenRule}).
+ */
+export type RuleDescriptor = {less: [string, string]} | {atMost: [string, string]};
 
 /**
  * One constructor argument:
@@ -98,7 +108,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const fault = (path: string, message: string) => faults.push(`${where}${path}: ${message}`);
   if (typeof d !== 'object' || d === null || Array.isArray(d)) return [`${where}: not an object`];
   const o = d as Record<string, unknown>;
-  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'construct', 'outputs']);
+  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'rules', 'construct', 'outputs']);
   for (const k of Object.keys(o)) if (!allowed.has(k)) fault(`.${k}`, 'is not a known field');
   if (o.$schema !== undefined && typeof o.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
@@ -111,6 +121,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const keys = new Set<string>();
   /** The names each choice parameter can take. */
   const choices = new Map<string, string[]>();
+  /** The default of each numeric parameter. */
+  const numbers = new Map<string, number>();
   if (!Array.isArray(o.params)) fault('.params', 'must be a list');
   else
     o.params.forEach((p: Record<string, unknown>, i) => {
@@ -128,12 +140,33 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         else if (!((p.min as number) <= (p.default as number) && (p.default as number) <= (p.max as number))) fault(`${at}.default`, 'must be between min and max');
         if (p.type === 'integer' && !nums.every(n => Number.isInteger(n))) fault(at, 'an integer parameter needs whole numbers');
         if (p.step !== undefined && !(typeof p.step === 'number' && p.step > 0)) fault(`${at}.step`, 'must be above 0');
+        if (typeof p.key === 'string' && typeof p.default === 'number' && Number.isFinite(p.default)) numbers.set(p.key, p.default);
       } else if (p.type === 'choice') {
         if (!Array.isArray(p.options) || p.options.length === 0 || !p.options.every(x => typeof x === 'string')) fault(`${at}.options`, 'must be a list of names');
         else if (!p.options.includes(p.default as string)) fault(`${at}.default`, 'must be one of the options');
         if (typeof p.key === 'string' && Array.isArray(p.options)) choices.set(p.key, p.options as string[]);
       } else fault(`${at}.type`, "must be 'integer', 'number' or 'choice'");
     });
+
+  if (o.rules !== undefined) {
+    if (!Array.isArray(o.rules)) fault('.rules', 'must be a list');
+    else
+      o.rules.forEach((rule: unknown, i) => {
+        const at = `.rules[${i}]`;
+        const kinds = typeof rule === 'object' && rule !== null && !Array.isArray(rule) ? Object.keys(rule) : [];
+        const kind = kinds[0];
+        if (kinds.length !== 1 || (kind !== 'less' && kind !== 'atMost')) return fault(at, 'must be {"less": [a, b]} or {"atMost": [a, b]}');
+        const pair = (rule as Record<string, unknown>)[kind];
+        if (!Array.isArray(pair) || pair.length !== 2) return fault(`${at}.${kind}`, 'must name two settings');
+        const [below, above] = pair as [unknown, unknown];
+        const unknown = pair.filter(k => typeof k !== 'string' || !numbers.has(k));
+        for (const k of unknown) fault(`${at}.${kind}`, `${String(k)} names no numeric parameter`);
+        if (unknown.length) return;
+        if (below === above) return fault(`${at}.${kind}`, 'must name two different settings');
+        const [a, b] = [numbers.get(below as string)!, numbers.get(above as string)!];
+        if (!(kind === 'less' ? a < b : a <= b)) fault(at, `the defaults break this rule: ${String(below)} (${a}) must be ${kind === 'less' ? 'below' : 'at most'} ${String(above)} (${b})`);
+      });
+  }
 
   const checkValue = (v: unknown, at: string): void => {
     if (typeof v === 'string') {
@@ -208,6 +241,22 @@ function build(value: ConstructValue, params: Record<string, ParamValue>): unkno
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, build(v, params)]));
 }
 
+/**
+ * The sentence for the first rule these settings break, or null when they keep every one. It
+ * names the indicator and both settings, with the values given, so it can be shown as it is.
+ */
+export function brokenRule(d: IndicatorDescriptor, params: Record<string, ParamValue>): string | null {
+  for (const rule of d.rules ?? []) {
+    const strict = 'less' in rule;
+    const [below, above] = strict ? rule.less : rule.atMost;
+    const [a, b] = [Number(params[below]), Number(params[above])];
+    if (strict ? a < b : a <= b) continue;
+    const label = (key: string) => d.params.find(p => p.key === key)!.label.toLowerCase();
+    return `${d.name}'s ${label(below)} (${a}) must be ${strict ? 'below' : 'at most'} its ${label(above)} (${b})`;
+  }
+  return null;
+}
+
 /** The library's interface, as far as we use it. */
 export interface IndicatorInstance {
   readonly inputShape: string;
@@ -218,6 +267,8 @@ export interface IndicatorInstance {
 /** A new instance of the descriptor's class, built from the parameters (defaults filled in). */
 export function instantiate(d: IndicatorDescriptor, params: Record<string, ParamValue> = {}): IndicatorInstance {
   const full = {...Object.fromEntries(d.params.map(p => [p.key, p.default])), ...params};
+  const broken = brokenRule(d, full);
+  if (broken) throw new Error(broken);
   const cls = classNamed(d.class);
   if (!cls) throw new Error(`${d.class} is not an indicator class`);
   return new cls(...(d.construct.map(v => build(v, full)) as never[])) as IndicatorInstance;

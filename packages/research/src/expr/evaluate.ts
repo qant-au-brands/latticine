@@ -1,5 +1,5 @@
 import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES, atLeast} from '@latticine/core';
-import {type BarInput, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
+import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
 import {autocorrelation, comoments, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
@@ -442,6 +442,8 @@ class Evaluator {
       if (!param) throw new ExprError(`${def.name} has no parameter ${key}; it takes ${def.params.map(p => p.key).join(', ') || 'none'}`, arg.value.at);
       params[param.key] = this.#constant(arg.value, param, def);
     }
+    const broken = brokenRule(def.descriptor, params);
+    if (broken) throw new ExprError(broken, node.at);
 
     const values = new Map<string, Float64Array>(def.outputs.map(o => [o.key, new Float64Array(this.#n).fill(NaN)]));
     // A look-ahead output arrives one input late and is placed on the input before (`before`, or -1 on the first).

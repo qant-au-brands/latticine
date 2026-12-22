@@ -49,6 +49,26 @@
       "step": 1
     }
   ],
+  "rules": [
+    {
+      "atMost": [
+        "short",
+        "long"
+      ]
+    },
+    {
+      "atMost": [
+        "medium",
+        "long"
+      ]
+    },
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
+    }
+  ],
   "construct": [
     {
       "longPeriod": "$long",

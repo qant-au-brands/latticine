@@ -111,6 +111,14 @@ as it is read, so none of these waits for the first chart that asks for the indi
 - `pane`: `price` to draw over the bars, `separate` for a pane below.
 - `description`: optional, a sentence saying what the indicator measures.
 - `params`: `integer`, `number` (with `min`, `max`, `step`) or `choice` (with `options`).
+  The range is what the class can run: a test builds every indicator with each setting at its
+  lowest and at its highest, and fails if one throws or if a lowest value never gives a value.
+- `rules`: optional, the orders two numeric parameters must keep, which their ranges cannot
+  say. `{"less": ["short", "long"]}` is a short period below a long one;
+  `{"atMost": ["oversold", "overbought"]}` is an oversold level no higher than an overbought
+  one. The defaults must keep every rule. Settings that break one are refused before the class
+  is built, in a sentence that names both: "Awesome Oscillator's short (40) must be below its
+  long (34)".
 - `construct`: the constructor's arguments. `"$period"` is a parameter's value, `{"$class": "$smoothing"}`
   the class a choice names, `{"$new": "EMA", "args": ["$fast"]}` a new instance (as
   `macd.json` builds its three averages); anything else is passed as written. Every option of

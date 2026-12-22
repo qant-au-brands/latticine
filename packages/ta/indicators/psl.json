@@ -33,6 +33,14 @@
       "step": 1
     }
   ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
+    }
+  ],
   "construct": [
     {
       "interval": "$period",

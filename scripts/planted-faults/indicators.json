@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, the orders two settings must keep, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -121,6 +121,54 @@
       "file": "packages/ui/src/panes.ts",
       "old": "  if (size === 0 || size >= 0.001) return v.toFixed(4);",
       "new": "  if (size >= 0) return v.toFixed(4);"
+    },
+    {
+      "name": "a rule is not checked when an indicator is built",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "  if (broken) throw new Error(broken);",
+      "new": "  if (broken && false) throw new Error(broken);"
+    },
+    {
+      "name": "a short period may equal a long one",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (strict ? a < b : a <= b) continue;",
+      "new": "    if (a <= b) continue;"
+    },
+    {
+      "name": "two thresholds may not meet",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (strict ? a < b : a <= b) continue;",
+      "new": "    if (a < b) continue;"
+    },
+    {
+      "name": "the defaults of a file may break its rule",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        if (!(kind === 'less' ? a < b : a <= b)) fault(",
+      "new": "        if (false) fault("
+    },
+    {
+      "name": "a rule may name a setting that is not a number",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        const unknown = pair.filter(k => typeof k !== 'string' || !numbers.has(k));",
+      "new": "        const unknown = pair.filter(k => typeof k !== 'string' || !keys.has(k));"
+    },
+    {
+      "name": "an expression is not told which rule its settings break",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    if (broken) throw new ExprError(broken, node.at);",
+      "new": "    if (broken && false) throw new ExprError(broken, node.at);"
+    },
+    {
+      "name": "the Awesome Oscillator loses its rule",
+      "file": "packages/ta/indicators/ao.json",
+      "old": "  \"rules\": [\n    {\n      \"less\": [\n        \"short\",\n        \"long\"\n      ]\n    }\n  ],\n",
+      "new": ""
+    },
+    {
+      "name": "the RSI may have a period of 1",
+      "file": "packages/ta/indicators/rsi.json",
+      "old": "      \"min\": 2,",
+      "new": "      \"min\": 1,"
     }
   ]
 }

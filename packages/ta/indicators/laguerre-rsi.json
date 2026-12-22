@@ -34,6 +34,14 @@
       "step": 0.05
     }
   ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
+    }
+  ],
   "construct": [
     {
       "gamma": "$gamma",

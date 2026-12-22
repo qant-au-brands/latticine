@@ -4,7 +4,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
-import {checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors} from '../src/index.ts';
+import {brokenRule, checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors, type ParamValue} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
 function walk() {
@@ -62,8 +62,9 @@ describe('indicator descriptors', () => {
   }
 
   it('has no setting that changes nothing', () => {
-    // Each setting is moved to a few other values in its range. One of them must change an
-    // output or the reading, or the setting is offered for nothing.
+    // Each setting is moved to a few other values in its range: its ends, its middle and around
+    // its default. One of them must change an output or the reading, or the setting is offered
+    // for nothing. A value a rule refuses changes nothing.
     const dead: string[] = [];
     for (const def of indicators()) {
       const defaults = defaultParams(def);
@@ -72,7 +73,7 @@ describe('indicator descriptors', () => {
         const others =
           p.type === 'choice'
             ? p.options.filter(o => o !== p.default)
-            : [p.min, p.max, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
+            : [p.min, p.max, (p.min + p.max) / 2, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
                 .map(v => (p.type === 'integer' ? Math.round(v) : v))
                 .filter((v, i, all) => v !== p.default && v >= p.min && v <= p.max && all.indexOf(v) === i);
         const moved = others.some(v => {
@@ -86,6 +87,77 @@ describe('indicator descriptors', () => {
       }
     }
     expect(dead).toEqual([]);
+  });
+
+  it('runs every indicator with each setting at its lowest and at its highest', () => {
+    // One setting goes to an end of its range and the rest stay at their defaults. Where a rule
+    // ties two settings in an order, the other goes to its own end, so every end is one a person
+    // can reach. Nothing may throw, and the lowest value of a setting must still give a value.
+    const faults: string[] = [];
+    let runs = 0;
+    for (const def of indicators()) {
+      for (const p of def.params) {
+        if (p.type === 'choice') continue;
+        for (const [end, value] of [
+          ['lowest', p.min],
+          ['highest', p.max],
+        ] as const) {
+          const at = `${def.id}.${p.key} at its ${end}, ${value}`;
+          const params: Record<string, ParamValue> = {...defaultParams(def), [p.key]: value};
+          for (const rule of def.descriptor.rules ?? []) {
+            const [below, above] = ('less' in rule ? rule.less : rule.atMost) as [string, string];
+            const other = (key: string) => def.params.find(q => q.key === key) as {min: number; max: number};
+            if (below === p.key && end === 'highest') params[above] = other(above).max;
+            if (above === p.key && end === 'lowest') params[below] = other(below).min;
+          }
+          const refused = brokenRule(def.descriptor, params);
+          if (refused) {
+            faults.push(`${at} can never be used: ${refused}`);
+            continue;
+          }
+          runs++;
+          try {
+            const out = computeIndicator(def, params, bars);
+            if (end === 'lowest' && !def.outputs.some(o => o.key !== 'reading' && out[o.key]!.some(v => v !== null))) faults.push(`${at}: never a value`);
+          } catch (error) {
+            faults.push(`${at}: ${(error as Error).message}`);
+          }
+        }
+      }
+    }
+    expect(faults).toEqual([]);
+    expect(runs).toBeGreaterThan(500);
+  });
+
+  it('refuses settings in an order a rule forbids, in a sentence that names both', () => {
+    const named = (id: string) => indicators().find(d => d.id === id)!;
+    const run = (id: string, change: Record<string, ParamValue>) => () => computeIndicator(named(id), {...defaultParams(named(id)), ...change}, bars);
+    expect(run('ao', {short: 40})).toThrow("Awesome Oscillator's short (40) must be below its long (34)");
+    expect(run('ao', {short: 34})).toThrow("Awesome Oscillator's short (34) must be below its long (34)");
+    expect(run('ao', {short: 33})).not.toThrow();
+    expect(run('psar', {step: 0.2})).toThrow("Parabolic SAR's step (0.2) must be below its maximum (0.2)");
+    expect(run('mfi', {oversold: 90})).toThrow("Money Flow Index's oversold (90) must be at most its overbought (80)");
+    // The two thresholds may meet.
+    expect(run('mfi', {oversold: 80})).not.toThrow();
+    expect(run('ultimate-oscillator', {long: 13})).toThrow("Ultimate Oscillator's medium (14) must be at most its long (13)");
+
+    // Every rule of every indicator refuses the order it forbids.
+    let rules = 0;
+    for (const def of indicators()) {
+      for (const rule of def.descriptor.rules ?? []) {
+        rules++;
+        const [below, above] = ('less' in rule ? rule.less : rule.atMost) as [string, string];
+        const defaults = defaultParams(def);
+        const label = (key: string) => def.params.find(p => p.key === key)!.label.toLowerCase();
+        const params = {...defaults, [below]: (defaults[above] as number) + ('less' in rule ? 0 : 1)};
+        expect(() => instantiate(def.descriptor, params), `${def.id}: ${JSON.stringify(rule)}`).toThrow(new RegExp(`^${def.name}'s ${label(below)} \\(.+\\) must be (below|at most) its ${label(above)} \\(.+\\)$`));
+        expect(brokenRule(def.descriptor, defaults), def.id).toBeNull();
+      }
+    }
+    // Short below long in three oscillators, the three periods of the Ultimate Oscillator, the two
+    // accelerations of the Parabolic SAR, and the two thresholds of every indicator that has them.
+    expect(indicators().filter(d => d.params.some(p => p.key === 'oversold')).every(d => d.descriptor.rules?.some(r => 'atMost' in r && r.atMost.join() === 'oversold,overbought'))).toBe(true);
+    expect(rules).toBe(27);
   });
 
   it('draws no line of an indicator over the price off the price scale, unless the output says so', () => {
@@ -135,6 +207,19 @@ describe('indicator descriptors', () => {
     expect(checkDescriptor({...good, outputs: [{key: 'reading', label: 'R'}]})).toEqual([expect.stringContaining('added by itself')]);
     expect(checkDescriptor({...good, extra: 1})).toEqual([expect.stringContaining('not a known field')]);
     expect(checkDescriptor({...good, outputs: [{key: 'value', label: 'V', lookAhead: 2}]})).toEqual([expect.stringContaining('can only be 1')]);
+    // A rule names two different numeric settings, and the defaults keep it.
+    const ao = JSON.parse(readFileSync(new URL('../indicators/ao.json', import.meta.url), 'utf8'));
+    const ruled = (rules: unknown) => checkDescriptor({...ao, rules});
+    expect(ruled([{less: ['short', 'long']}])).toEqual([]);
+    expect(ruled([{atMost: ['short', 'long']}])).toEqual([]);
+    expect(ruled({less: ['short', 'long']})).toEqual([expect.stringContaining('.rules: must be a list')]);
+    expect(ruled([{above: ['short', 'long']}])).toEqual([expect.stringContaining("must be {\"less\": [a, b]} or {\"atMost\": [a, b]}")]);
+    expect(ruled([{less: ['short', 'long'], atMost: ['short', 'long']}])).toEqual([expect.stringContaining('must be {"less"')]);
+    expect(ruled([{less: ['short']}])).toEqual([expect.stringContaining('must name two settings')]);
+    expect(ruled([{less: ['short', 'nope']}])).toEqual([expect.stringContaining('nope names no numeric parameter')]);
+    expect(ruled([{less: ['short', 'smoothing']}])).toEqual([expect.stringContaining('smoothing names no numeric parameter')]);
+    expect(ruled([{less: ['short', 'short']}])).toEqual([expect.stringContaining('must name two different settings')]);
+    expect(ruled([{less: ['long', 'short']}])).toEqual([expect.stringContaining('the defaults break this rule: long (34) must be below short (5)')]);
     // An output may ask for a pane of its own, and only where that says something.
     const bands = JSON.parse(readFileSync(new URL('../indicators/abands.json', import.meta.url), 'utf8'));
     const macd = JSON.parse(readFileSync(new URL('../indicators/macd.json', import.meta.url), 'utf8'));

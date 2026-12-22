@@ -12,7 +12,7 @@
       "label": "Period",
       "type": "integer",
       "default": 14,
-      "min": 1,
+      "min": 2,
       "max": 1000
     },
     {
@@ -70,6 +70,14 @@
       "min": 0,
       "max": 1,
       "step": 0.05
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
     }
   ],
   "construct": [

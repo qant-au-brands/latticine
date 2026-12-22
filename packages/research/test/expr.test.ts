@@ -131,6 +131,23 @@ describe('expressions on hand-built bars', () => {
     expect(values('nz(SMA(3), -1)', ctx).slice(0, 2)).toEqual([-1, -1]);
   });
 
+  it('refuses the settings of an indicator a rule forbids, at the indicator', () => {
+    const refused = (text: string) => {
+      try {
+        evaluate(text, ctx);
+      } catch (error) {
+        return [(error as Error).message, error instanceof ExprError ? error.at : 'no place'];
+      }
+      return 'taken';
+    };
+    expect(refused('close > AO(40, 34)')).toEqual(["Awesome Oscillator's short (40) must be below its long (34)", 8]);
+    expect(refused('MFI(3, oversold = 90)')).toEqual(["Money Flow Index's oversold (90) must be at most its overbought (80)", 0]);
+    expect(refused('AO(2, 3)')).toBe('taken');
+    // A period of 1 gives an RSI nothing to average, so the range starts at 2.
+    expect(refused('RSI(1)')).toEqual(["Relative Strength Index's period must be from 2 to 1000", 4]);
+    expect(refused('IQR(1)')).toEqual(["Interquartile Range's period must be from 2 to 1000", 4]);
+  });
+
   it('keeps the price scale only when the result is in price units', () => {
     expect(evaluate('if(H > 6, H, L)', ctx).pane).toBe('price');
     expect(evaluate('min(H, L, 3)', ctx).pane).toBe('price');
@@ -179,7 +196,7 @@ describe('expressions on hand-built bars', () => {
   it('says what is wrong, and where', () => {
     expect(() => evaluate('RSI(14', ctx)).toThrow('expected ")"');
     expect(() => evaluate('ATR(14, close)', ctx)).toThrow('its input must be bars');
-    expect(() => evaluate('RSI(0)', ctx)).toThrow('from 1 to 1000');
+    expect(() => evaluate('RSI(0)', ctx)).toThrow('from 2 to 1000');
     expect(() => evaluate('FOO(1)', ctx)).toThrow('unknown function FOO');
     expect(() => evaluate('XAUUSD.close', ctx)).toThrow('unknown name XAUUSD');
     expect(() => evaluate('BBANDS(20, 2).nope', ctx)).toThrow('this has upper, middle, lower');

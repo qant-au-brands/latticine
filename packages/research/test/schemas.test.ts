@@ -50,6 +50,8 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/must be one of the options/, "a choice parameter's default is one of its options"],
   [/is used twice/, 'keys are not repeated'],
   [/names no parameter/, 'a "$key" in construct names a parameter'],
+  [/names no numeric parameter/, 'a rule names numeric parameters'],
+  [/the defaults break this rule/, 'the defaults keep every rule'],
   [/is not an indicator class/, 'a class name is an indicator class, and so is each option of a choice that picks one'],
   [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
   [/must say which field each reads/, 'an indicator with several outputs names a field for each'],
@@ -155,6 +157,7 @@ describe('each rule only a validator can check', () => {
   const rsi = read('packages/ta/indicators/rsi.json') as Descriptor;
   const macd = read('packages/ta/indicators/macd.json') as Descriptor;
   const abands = read('packages/ta/indicators/abands.json') as Descriptor;
+  const ao = read('packages/ta/indicators/ao.json') as Descriptor;
   const plain = read('profiles/default.json') as {costs: Record<string, Json>[]} & Record<string, Json>;
   const choice = abands.params.findIndex(p => p.type === 'choice');
   const firstParam = (d: Descriptor, change: Record<string, Json>) => ({...d, params: [{...d.params[0]!, ...change}, ...d.params.slice(1)]});
@@ -169,6 +172,8 @@ describe('each rule only a validator can check', () => {
     [indicator, {...abands, params: abands.params.map((p, i) => (i === choice ? {...p, default: 'not an option'} : p))}],
     [indicator, {...macd, params: [...macd.params, macd.params[0]!]}],
     [indicator, {...rsi, construct: ['$nope']}],
+    [indicator, {...ao, rules: [{less: ['short', 'smoothing']}]}],
+    [indicator, {...ao, rules: [{less: ['long', 'short']}]}],
     [indicator, {...rsi, class: 'Nope'}],
     [indicator, {...abands, construct: abands.construct.map(v => (typeof v === 'object' ? {$class: '$period'} : v))}],
     [indicator, {...macd, outputs: [{key: macd.outputs[0]!.key!, label: macd.outputs[0]!.label!}, ...macd.outputs.slice(1)]}],
