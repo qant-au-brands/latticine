@@ -153,7 +153,10 @@ describe('Heikin-Ashi', () => {
 });
 
 // Day 1: open 10, high 14, low 9, close 13. Day 2: open 13, high 16, low 11, close 12.
+// A bar of the day before leads them: the first day an indicator is given may have begun before
+// the data did, so it gives nothing for that day and does not hand it on as a previous day.
 const DAYS = bars([
+  [9, 10, 8, 9, 20260227],
   [10, 12, 9, 11, 20260302],
   [11, 14, 10, 13, 20260302],
   [13, 15, 12, 14, 20260303],
@@ -163,22 +166,22 @@ const DAYS = bars([
 
 describe('session indicators', () => {
   it('give the previous trading day from its first bar on', () => {
-    expectOutput('previous-day', {}, DAYS, 'high', [_, _, 14, 14, 16]);
-    expectOutput('previous-day', {}, DAYS, 'low', [_, _, 9, 9, 11]);
-    expectOutput('previous-day', {}, DAYS, 'open', [_, _, 10, 10, 13]);
-    expectOutput('previous-day', {}, DAYS, 'close', [_, _, 13, 13, 12]);
+    expectOutput('previous-day', {}, DAYS, 'high', [_, _, _, 14, 14, 16]);
+    expectOutput('previous-day', {}, DAYS, 'low', [_, _, _, 9, 9, 11]);
+    expectOutput('previous-day', {}, DAYS, 'open', [_, _, _, 10, 10, 13]);
+    expectOutput('previous-day', {}, DAYS, 'close', [_, _, _, 13, 13, 12]);
   });
 
   it('give classic pivots and the central pivot range', () => {
     // P = (14 + 9 + 13) / 3 = 12. R1 = 24 - 9, S1 = 24 - 14, R2/S2 = 12 +/- 5, R3 = 14 + 2 * 3, S3 = 9 - 2 * 2.
-    const at = (key: string) => computeIndicator(findIndicator('pivots'), {method: 'classic'}, DAYS)[key]![2];
+    const at = (key: string) => computeIndicator(findIndicator('pivots'), {method: 'classic'}, DAYS)[key]![3];
     expect(['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'].map(at)).toEqual([12, 15, 17, 20, 10, 7, 5, 12.5, 11.5]);
   });
 
   it('give the Fibonacci, Camarilla and Woodie levels', () => {
     const levels = (method: string) => {
       const out = computeIndicator(findIndicator('pivots'), {method}, DAYS);
-      return ['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'].map(k => out[k]![2]!);
+      return ['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'].map(k => out[k]![3]!);
     };
     // Range 5: P +/- 0.382, 0.618 and 1 times it.
     levels('fibonacci').forEach((v, i) => expect(v).toBeCloseTo([12, 13.91, 15.09, 17, 10.09, 8.91, 7, 12.5, 11.5][i]!, 12));
@@ -190,9 +193,90 @@ describe('session indicators', () => {
   });
 
   it('give the opening range once its bars have closed, for the rest of the day', () => {
-    expectOutput('opening-range', {bars: 2}, DAYS, 'high', [_, 14, _, 16, _]);
-    expectOutput('opening-range', {bars: 2}, DAYS, 'low', [_, 9, _, 11, _]);
-    expectOutput('opening-range', {bars: 1}, DAYS, 'high', [12, 12, 15, 15, 13]);
+    expectOutput('opening-range', {bars: 2}, DAYS, 'high', [_, _, 14, _, 16, _]);
+    expectOutput('opening-range', {bars: 2}, DAYS, 'low', [_, _, 9, _, 11, _]);
+    expectOutput('opening-range', {bars: 1}, DAYS, 'high', [_, 12, 12, 15, 15, 13]);
+  });
+
+  // Nine bars over two days. Day 1 whole: open 110, high 120, low 90, close 101, so
+  // P = (120 + 90 + 101) / 3. Its last two bars alone: open 102, high 107, low 90, P = 99.33.
+  const NINE: Row[] = [
+    [110, 120, 108, 115, 20260302],
+    [115, 116, 104, 105, 20260302],
+    [105, 106, 100, 102, 20260302],
+    [102, 107, 99, 105, 20260302],
+    [105, 106, 90, 101, 20260302],
+    [101, 103, 98, 100, 20260303],
+    [100, 104, 99, 103, 20260303],
+    [103, 105, 101, 102, 20260303],
+    [102, 103, 100, 101, 20260303],
+  ];
+  const run = (id: string, params: Record<string, number | string>, data: SessionBars, key: string) => computeIndicator(findIndicator(id), params, data)[key]!;
+
+  it('give nothing for the first day they are given, which may have begun before the data did', () => {
+    const whole = bars([[100, 101, 99, 100, 20260227], ...NINE]);
+    const cut = bars(NINE.slice(3));
+    // Read whole, day 2 has all of day 1 behind it.
+    expect(run('previous-day', {}, whole, 'high').slice(6)).toEqual([120, 120, 120, 120]);
+    expect(run('pivots', {}, whole, 'pivot')[6]).toBeCloseTo(311 / 3, 12);
+    // The typical prices of the first four bars of day 1: 114.33, 108.33, 102.67 and 103.67.
+    expect(run('session-vwap', {}, whole, 'value')[4]).toBeCloseTo(107.25, 12);
+    expect(run('opening-range', {bars: 2}, whole, 'high').slice(1, 6)).toEqual([_, 120, 120, 120, 120]);
+    // Read from the fourth bar of day 1, what is left of that day is an afternoon. It has no
+    // opening range and no session VWAP, and day 2 is not given it as the previous day.
+    expect(run('previous-day', {}, cut, 'high')).toEqual([_, _, _, _, _, _]);
+    expect(run('pivots', {}, cut, 'pivot')).toEqual([_, _, _, _, _, _]);
+    expect(run('session-vwap', {}, cut, 'value').slice(0, 2)).toEqual([_, _]);
+    expect(run('opening-range', {bars: 2}, cut, 'high')).toEqual([_, _, _, 104, 104, 104]);
+    // Day 2 began in both readings, and what is its own is the same in both.
+    expect(run('session-vwap', {}, cut, 'value').slice(2)).toEqual(run('session-vwap', {}, whole, 'value').slice(6));
+    expect(run('opening-range', {bars: 2}, cut, 'low').slice(2)).toEqual(run('opening-range', {bars: 2}, whole, 'low').slice(6));
+  });
+
+  it('give the same values wherever the reading begins, from the day they can know', () => {
+    // Six trading days of five to eight bars, read whole and then from every bar in turn.
+    let seed = 11;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rows: Row[] = [];
+    let price = 100;
+    [5, 8, 6, 7, 5, 8].forEach((count, d) => {
+      for (let i = 0; i < count; i++) {
+        const open = price;
+        price = open + (rand() - 0.5) * 4;
+        rows.push([open, Math.max(open, price) + rand(), Math.min(open, price) - rand(), price, 20260302 + d]);
+      }
+    });
+    // How many days must begin in a reading before the indicator has what it needs.
+    const CASES: [id: string, params: Record<string, number | string>, daysBegun: number][] = [
+      ['previous-day', {}, 2],
+      ['pivots', {method: 'woodie'}, 2],
+      ['opening-range', {bars: 3}, 1],
+      ['session-vwap', {}, 1],
+    ];
+    let compared = 0;
+    for (const [id, params, daysBegun] of CASES) {
+      const whole = computeIndicator(findIndicator(id), params, bars(rows));
+      for (let from = 1; from < rows.length; from++) {
+        const cut = computeIndicator(findIndicator(id), params, bars(rows.slice(from)));
+        let begun = 0;
+        let knownFrom = rows.length;
+        for (let i = from + 1; i < rows.length && knownFrom === rows.length; i++) {
+          if (rows[i]![4] !== rows[i - 1]![4] && ++begun === daysBegun) knownFrom = i;
+        }
+        for (const key of Object.keys(whole)) {
+          for (let i = from; i < rows.length; i++) {
+            const got = cut[key]![i - from];
+            const what = `${id}.${key} read from bar ${from}, at bar ${i}`;
+            if (i < knownFrom) expect(got, what).toBeNull();
+            else {
+              expect(got, what).toBe(whole[key]![i]);
+              if (got !== null) compared++;
+            }
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(5000);
   });
 
   const day = (i: number) => ({open: DAYS.o[i]!, high: DAYS.h[i]!, low: DAYS.l[i]!, close: DAYS.c[i]!, day: DAYS.d[i]!});

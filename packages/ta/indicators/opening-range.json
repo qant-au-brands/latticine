@@ -5,7 +5,7 @@
   "group": "session",
   "class": "OpeningRange",
   "pane": "price",
-  "description": "The high and low of the first bars of each trading day, from the bar they complete on.",
+  "description": "The high and low of the first bars of each trading day, from the bar they complete on. None for the first day of the bars, which may have begun before they did.",
   "params": [
     {
       "key": "bars",

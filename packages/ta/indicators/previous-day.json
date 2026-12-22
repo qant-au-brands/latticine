@@ -5,7 +5,7 @@
   "group": "session",
   "class": "PreviousDay",
   "pane": "price",
-  "description": "The previous trading day's open, high, low and close, from the chart's calendar.",
+  "description": "The previous trading day's open, high, low and close, from the chart's calendar. The first day of the bars is not used as one: it may have begun before they did.",
   "params": [],
   "construct": [],
   "outputs": [

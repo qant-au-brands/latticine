@@ -5,7 +5,7 @@
   "group": "session",
   "class": "SessionVWAP",
   "pane": "price",
-  "description": "Volume-weighted average of the typical price, restarted at the start of each trading day in the chart's calendar.",
+  "description": "Volume-weighted average of the typical price, restarted at the start of each trading day in the chart's calendar. None for the first day of the bars, which may have begun before they did.",
   "params": [],
   "construct": [],
   "outputs": [

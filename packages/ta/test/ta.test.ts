@@ -34,13 +34,16 @@ describe('indicators', () => {
     }
   });
 
-  it('restarts the session VWAP on each trading day', () => {
-    const out = computeIndicator(findIndicator('session-vwap'), {}, bars([10, 20, 30, 40], [1, 1, 2, 2]));
-    expect(out.value).toEqual([10, 15, 30, 35]);
+  it('restarts the session VWAP on each trading day, and gives none for the first day it is given', () => {
+    // The first day may have begun before the data did, so it has no session VWAP.
+    const out = computeIndicator(findIndicator('session-vwap'), {}, bars([5, 7, 10, 20, 30, 40], [0, 0, 1, 1, 2, 2]));
+    expect(out.value).toEqual([null, null, 10, 15, 30, 35]);
   });
 
   it('extends the vendored library without changing it', () => {
     const vwap = new SessionVWAP();
+    expect(vwap.add({high: 6, low: 4, close: 5, volume: 1, day: 0})).toBeNull();
+    expect(vwap.isStable).toBe(false);
     vwap.add({high: 11, low: 9, close: 10, volume: 1, day: 1});
     expect(vwap.add({high: 21, low: 19, close: 20, volume: 3, day: 1})).toBe(17.5);
     expect(vwap.replace({high: 31, low: 29, close: 30, volume: 1, day: 1})).toBe(20);

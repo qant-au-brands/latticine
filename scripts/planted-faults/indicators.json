@@ -1,7 +1,8 @@
 {
   "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, and what a damaged or unusable indicator file is told.",
   "tests": [
-    "packages/ta/test/own.test.ts"
+    "packages/ta/test/own.test.ts",
+    "packages/ta/test/ta.test.ts"
   ],
   "faults": [
     {
@@ -9,6 +10,24 @@
       "file": "packages/ta/src/own/Statistics.ts",
       "old": "  if (window.every(v => v === first)) return [];\n",
       "new": ""
+    },
+    {
+      "name": "the first day given is handed on as a previous day",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "previous: begun > 1 ? current : null,",
+      "new": "previous: current,"
+    },
+    {
+      "name": "the first day given has an opening range",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "const next = s.begun > 1 && s.count < this.bars ? {",
+      "new": "const next = s.count < this.bars ? {"
+    },
+    {
+      "name": "the first day given has a session VWAP",
+      "file": "packages/ta/src/own/SessionVWAP.ts",
+      "old": "if (totals.begun < 2 || totals.volume === 0) return null;",
+      "new": "if (totals.volume === 0) return null;"
     }
   ]
 }

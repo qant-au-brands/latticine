@@ -5,7 +5,7 @@
   "group": "session",
   "class": "Pivots",
   "pane": "price",
-  "description": "Pivot levels from the previous trading day's high, low and close, with the central pivot range.",
+  "description": "Pivot levels from the previous trading day's high, low and close, with the central pivot range. The first day of the bars is not used as a previous day: it may have begun before they did.",
   "params": [
     {
       "key": "method",

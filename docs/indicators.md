@@ -53,6 +53,13 @@ zigzag only give a value on the bar where a pivot or count is confirmed, which i
 the pivot itself. The value sits on the bar where it became known, so they pass the look-ahead
 check, and the chart draws them there.
 
+**The first day.** The four indicators built on the trading day (previous day, pivots, opening
+range and session VWAP) give nothing for the first day of the bars they are given. A file read
+from a date, or the last weeks of a long one, usually opens part-way through a trading day, and
+nothing in the bars says so. So that day has no opening range and no session VWAP, and it is not
+used as a previous day: the previous day's levels and the pivots start on the third day. From
+there on the values are the same wherever the reading began, and a test holds them to that.
+
 ## The Descriptor Files
 
 Each indicator is one file, `packages/ta/indicators/<id>.json`, checked against

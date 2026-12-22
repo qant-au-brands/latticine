@@ -5,6 +5,11 @@ import {type DayCandle, MultiSeries, wholeNumber} from './base.ts';
  * Indicators built on the trading day, which comes with each candle from the chart's calendar.
  * A day's values are known once its last bar has closed, so they apply from the next day's first
  * bar.
+ *
+ * The first day a class is given may have begun before the data did: a file read from a date, or
+ * the last weeks of a long one, opens part-way through a day. Nothing in the bars says so, so that
+ * day is never taken for a whole one. It has no opening range, and it is not handed on as the
+ * previous day. A day counts from the first day change the class sees.
  */
 
 export interface DayPrices {
@@ -16,6 +21,8 @@ export interface DayPrices {
 
 interface Days {
   day: number;
+  /** How many trading days have begun in what was given, the first of them counted. */
+  begun: number;
   current: DayPrices | null;
   previous: DayPrices | null;
 }
@@ -26,22 +33,24 @@ abstract class ByDay<Result> extends MultiSeries<Result, DayCandle, Days> {
 
   constructor() {
     super();
-    this.state = {day: NaN, current: null, previous: null};
+    this.state = {day: NaN, begun: 0, current: null, previous: null};
   }
 
+  /** A bar of the first day, which is not used, one of a whole day, and one of the day after it. */
   override getRequiredInputs() {
-    return 2;
+    return 3;
   }
 
   protected abstract fromPrevious(previous: DayPrices): Result;
 
   override update({open, high, low, close, day}: DayCandle, replace: boolean) {
     this.trackState(replace);
-    const {current, previous} = this.state;
+    const {begun, current, previous} = this.state;
     this.state =
       day === this.state.day && current
-        ? {day, previous, current: {open: current.open, high: Math.max(current.high, high), low: Math.min(current.low, low), close}}
-        : {day, previous: current, current: {open, high, low, close}};
+        ? {day, begun, previous, current: {open: current.open, high: Math.max(current.high, high), low: Math.min(current.low, low), close}}
+        : // The day that ends here is handed on unless it is the first one given.
+          {day, begun: begun + 1, previous: begun > 1 ? current : null, current: {open, high, low, close}};
     const prior = this.state.previous;
     if (!prior) {
       if (replace) this.result = this.previousResult;
@@ -110,6 +119,8 @@ export class Pivots extends ByDay<PivotLevels> {
 
 interface Range {
   day: number;
+  /** How many trading days have begun in what was given, the first of them counted. */
+  begun: number;
   count: number;
   high: number;
   low: number;
@@ -119,7 +130,8 @@ interface Range {
 
 /**
  * The high and low of the first `bars` bars of each trading day. Empty until those bars have
- * closed; from then on the same for the rest of the day.
+ * closed; from then on the same for the rest of the day. The first day given has none: its first
+ * bars here are not known to be the first bars of the day.
  */
 export class OpeningRange extends MultiSeries<{high: number; low: number}, DayCandle, Range> {
   override readonly inputShape = IndicatorInputShape.OPEN_HIGH_LOW_CLOSE;
@@ -127,17 +139,18 @@ export class OpeningRange extends MultiSeries<{high: number; low: number}, DayCa
   constructor(readonly bars: number) {
     super();
     wholeNumber(bars, 1, 'the number of bars');
-    this.state = {day: NaN, count: 0, high: -Infinity, low: Infinity, seen: false};
+    this.state = {day: NaN, begun: 0, count: 0, high: -Infinity, low: Infinity, seen: false};
   }
 
+  /** A bar of the first day, which is not used, then the bars of the range. */
   override getRequiredInputs() {
-    return this.bars;
+    return this.bars + 1;
   }
 
   override update({high, low, day}: DayCandle, replace: boolean) {
     this.trackState(replace);
-    const s = day === this.state.day ? this.state : {...this.state, day, count: 0, high: -Infinity, low: Infinity};
-    const next = s.count < this.bars ? {...s, count: s.count + 1, high: Math.max(s.high, high), low: Math.min(s.low, low)} : {...s};
+    const s = day === this.state.day ? this.state : {...this.state, day, begun: this.state.begun + 1, count: 0, high: -Infinity, low: Infinity};
+    const next = s.begun > 1 && s.count < this.bars ? {...s, count: s.count + 1, high: Math.max(s.high, high), low: Math.min(s.low, low)} : {...s};
     const ready = next.count >= this.bars;
     this.state = {...next, seen: next.seen || ready};
     if (!this.state.seen) {
