@@ -8,6 +8,7 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {generateCsv} from '../../../scripts/generate-bars.ts';
 import {DataStore, type DataStoreOptions, DEFAULT_RANGE_DAYS} from '../src/data.ts';
 import {Markets} from '../src/markets.ts';
+import {BarStore} from '../src/store.ts';
 
 const repo = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 const fixtures = path.join(repo, 'fixtures/bars');
@@ -171,6 +172,37 @@ describe('taking files into the store', () => {
     expect((await data.bars('GENA-M1')).bars.t.at(-1)).toBe(last + 60);
     expect(imported).toEqual(['GENA-M1.csv', 'GENB-M1.csv', 'GENA-M1.csv', 'GENC-M1.csv']);
     await expect(data.bars('GENB-M1')).rejects.toThrow('no dataset GENB-M1');
+  });
+
+  it('builds again what was deleted from the store while it runs, at the next look', async () => {
+    // The store may be deleted at any time. A file the app already knew was taken as stored
+    // without a look at the store, so its bars could not be read until a restart.
+    const dir = folder();
+    file(dir, 'GENA-M1.csv', 200, 1);
+    file(dir, 'GENB-M1.csv', 300, 2);
+    const storeDir = path.join(dir, 'store');
+    const imported: string[] = [];
+    const data = new DataStore([dir], markets, storeDir, {imported: name => imported.push(name)});
+    await data.load();
+    const before = data.datasets();
+
+    // One data set taken out of the store: it alone is imported again.
+    rmSync(new BarStore(storeDir).folder('GENB-M1'), {recursive: true});
+    await data.refresh();
+    expect(imported).toEqual(['GENA-M1.csv', 'GENB-M1.csv', 'GENB-M1.csv']);
+    expect((await data.bars('GENB-M1')).bars.t).toHaveLength(300);
+
+    // The whole store deleted: every file is imported again, and reads as before.
+    rmSync(storeDir, {recursive: true});
+    await data.refresh();
+    expect(imported).toEqual(['GENA-M1.csv', 'GENB-M1.csv', 'GENB-M1.csv', 'GENA-M1.csv', 'GENB-M1.csv']);
+    expect(data.datasets()).toEqual(before);
+    expect((await data.bars('GENA-M1')).bars.t).toHaveLength(200);
+    expect((await data.bars('GENB-M1')).bars.t).toHaveLength(300);
+
+    // And a look with nothing deleted imports nothing.
+    await data.refresh();
+    expect(imported).toHaveLength(5);
   });
 
   it('imports a file over the size limit in the background, and says how far it has got', async () => {

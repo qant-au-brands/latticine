@@ -1,6 +1,6 @@
 import {createHash, randomBytes} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {type FileHandle, mkdir, open, readdir, readFile, rename, rm, stat, writeFile} from 'node:fs/promises';
+import {access, type FileHandle, mkdir, open, readdir, readFile, rename, rm, stat, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {type Bars, BarReader, emptyBars, type ImportReport, inferTimeframe, type Timeframe} from '@latticine/core';
@@ -88,6 +88,16 @@ export class BarStore {
       return manifest.format === STORE_FORMAT && manifest.endian === os.endianness() ? manifest : null;
     } catch {
       return null;
+    }
+  }
+
+  /** Whether the store still holds a data set. The store may be deleted while the app runs. */
+  async has(id: string): Promise<boolean> {
+    try {
+      await access(path.join(this.folder(id), 'manifest.json'));
+      return true;
+    } catch {
+      return false;
     }
   }
 

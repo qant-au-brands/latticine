@@ -1,0 +1,20 @@
+{
+  "about": "The data store as the app runs: a file the app already knows is kept only while the store still holds its bars.",
+  "tests": [
+    "packages/server/test/data.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "a file the app knows is taken as stored without a look at the store",
+      "file": "packages/server/src/data.ts",
+      "old": "const stored = !same || !known.manifest || (await this.#store.has(id));",
+      "new": "const stored = true;"
+    },
+    {
+      "name": "the store is asked whether it is there, not whether it holds the data set",
+      "file": "packages/server/src/store.ts",
+      "old": "      await access(path.join(this.folder(id), 'manifest.json'));",
+      "new": "      await access(this.root);"
+    }
+  ]
+}

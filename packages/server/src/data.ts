@@ -185,7 +185,9 @@ export class DataStore {
       const known = this.#entries.get(id);
       // An import already under way is left to finish; a file that changed under it is seen the next time.
       const same = known?.path === file && (known.importing || (known.bytes === bytes && known.modified === modified));
-      entries.set(id, same ? known : await this.#take(id, name, file, bytes, modified));
+      // A file whose bars were stored is kept only while the store still holds them: the store may be deleted while the app runs.
+      const stored = !same || !known.manifest || (await this.#store.has(id));
+      entries.set(id, same && stored ? known : await this.#take(id, name, file, bytes, modified));
     }
     this.#entries = entries;
   }
