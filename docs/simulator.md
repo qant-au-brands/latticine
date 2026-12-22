@@ -17,7 +17,7 @@ from the next bar in which the market is open.
 | `enter` with one market order | Fills at the next open | On the other side: reverses at the next open. On the same side: ignored |
 | `enter` with stop or limit orders | Rest at their prices for `validBars` open bars (1 when left out); one filling cancels the rest | Ignored |
 | `exit` | Ignored | Closes at the next open |
-| `cancel` | Drops the resting entries, and a market entry still waiting for the next open bar | Nothing to drop |
+| `cancel` | Drops the resting entries, and a market entry still waiting for the next open bar | Drops the entry of a reverse still waiting for the next open bar: the position closes there and no new one opens. Otherwise nothing to drop |
 
 An entry can carry a stop and a target, each as a price or as a distance from the entry's fill
 price, and a size (1 when left out). They are fixed once set.
@@ -44,8 +44,9 @@ both ways, high first and low first.
   whose turned walk covers it. Market entries, entries filled at the open and positions already
   open are in place from the start of the bar, where high first and low first are every way
   there is.
-- One position is held at a time, so a bar holds at most one entry and one exit (two at the
-  open when a market order reverses).
+- One position is held at a time, so a bar holds at most one entry and one exit. A market
+  order that reverses is the exception: the exit and the entry are both at the open, and the
+  new position's own stop or target can still fill later in the same bar.
 
 When every walk gives the same fills, the way the bar ran did not matter and the bar is decided
 by its path. When they differ, the bar is **ambiguous**. A bar that fills a resting entry at its
@@ -172,7 +173,7 @@ close fills at the next bar's open.
 
 | Bars | Orders | Expected |
 |---|---|---|
-| 11:00 100, 101, 99, 100.75; 12:00 100.75, 102.5, 100.5, 102.25 | Long at market, stop 98, target 102 | In at 100 at 11:00; out at the target, 102, at 12:00. Not ambiguous. Path: open, entry, low, high, close for each bar (both close above their opens) |
+| 11:00 100, 101, 99, 100.75; 12:00 100.75, 102.5, 100.5, 102.25 | Long at market, stop 98, target 102 | In at 100 at 11:00; out at the target, 102, at 12:00. Not ambiguous. Path: open, entry, low, high, close at 11:00, then open, low, exit, high, close at 12:00 (both close above their opens, so the low comes first) |
 | 12:00 100.75, 101.25, 97.5, 97.75; slippage 0.25 | The same | In at 100.25; out at the stop less slippage, 97.75. Gross -2.5, slippage paid 0.5 |
 | 11:00 100, 101, 99.75, 100.75 | Long stop at 100.5, stop 1 below the fill, target 2 above | In at 100.5 on the touch, stop 99.5 and target 102.5 untouched; closed at 100.75 when the data ends |
 
@@ -227,7 +228,7 @@ trading day.
 |---|---|---|
 | `dayEnd`, slippage 0.25 | Long at 14:00 | Out at the 16:00 bar's close less slippage, 100.75, timed 17:00 |
 | `dayEnd`, 60 minutes before | Long at 14:00 | Out at the 15:00 bar's close |
-| `dayEnd`, 60 minutes before | Long stop at 105, resting five bars from 14:00 | No trade: the entry is cancelled at 16:00, though the 16:00 and 17:00 bars reach 105. Under the default it fills at 16:00 |
+| `dayEnd`, 60 minutes before | Long stop at 105, resting five bars from 15:00 | No trade: the entry is cancelled at 16:00, though the 16:00 and 17:00 bars reach 105. Under the default it fills at 16:00 |
 | `dayEnd` | Long decided at the 16:00 close | In at Tuesday's first open, 17:00 |
 | `never`, financing 0.125 long, 0.0625 short | Long held Monday to Tuesday; long and short held Friday 6 March to Monday 9 March | Financing 0.125 for the night; 0.375 long and 0.1875 short for the weekend |
 
@@ -311,8 +312,9 @@ None of the shipped exchanges pauses in the middle of its day, so the test build
   `everyStop` read as the day end; a cancel ignored; an exit ignored; a limit entry reached
   from the side a stop entry is; slippage on a limit entry; the last row used at the end of
   the data; the rule for a gap applied at the open of a shorter bar; and an order the bar's
-  own open is past left for the first shorter bar. CI runs them on every push, so
-  a set that no longer matches the code fails the build.
+  own open is past left for the first shorter bar. CI runs them on every push to `main` and
+  every pull request, in a job of their own, so a set that no longer matches the code fails
+  there.
 - **The profile.** The default loads. A test ties the check's required fields and allowed
   values to the schema's. Each broken field gives a fault naming its path. The first matching
   cost row wins.

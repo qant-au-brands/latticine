@@ -33,7 +33,9 @@ seconds where the S1 file covers that minute.
 The simulator does the same with its orders, but stops going down as soon as the walks of a
 bar give the same fills, since the way it ran can then make no difference to the trade. Its
 walks are high first and low first and, where a resting entry fills inside the bar, the same
-walk turned at the entry, which the view of a bar with no orders does not need. See
+walk turned at the entry, which the view of a bar with no orders does not need. It walks a bar
+that opens at one of its extremes both ways too: the price can come back to its open after the
+other extreme, and an order resting between the two then fills differently. See
 [simulator.md](simulator.md).
 
 ## How a Path Was Built
@@ -161,4 +163,4 @@ going below the first level, a level counted as covering when it misses the low,
 kept that have no bars inside the bar. In building the levels from files: the other file's bar
 kept on a tie, the chart's own file not put first, a large file read past the bar's close,
 files of the chart's own timeframe taken, another symbol's files taken, and the instrument's
-tick ignored. CI runs them on every push.
+tick ignored. CI runs them on every push to `main` and every pull request.

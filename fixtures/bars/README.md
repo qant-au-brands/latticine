@@ -56,7 +56,9 @@ AUDUSD,20260301,220000,0.70389,0.7039,0.70341,0.70344,13740000
 - Prices carry trailing zeros trimmed (`0.7039` is `0.70390`): five decimals for AUDUSD, three
   for XAUUSD.
 - Volume is the source's own measure, not exchange volume: a large notional figure for AUDUSD,
-  a tick count for XAUUSD. Treat it as relative activity only.
+  and for XAUUSD a count whose scale changes in May 2026 (about 15 thousand an hour before,
+  between one and two million from June). Treat it as relative activity only, and for gold only
+  within one side of that change.
 - A minute with no price change can be missing; there is no row for it.
 
 ## Sessions Seen in the Data

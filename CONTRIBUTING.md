@@ -43,7 +43,8 @@ npm run build
 npm audit
 ```
 
-CI runs the same six on every push to `main` and on every pull request.
+CI runs the same six on every push to `main` and on every pull request. Its audit fails on an
+advisory that is moderate or higher, where the plain command also fails on a low one.
 
 `npm run lint` checks the two rules of React hooks, names that are declared and never used,
 and comments that switch a rule off where nothing would be reported. It is not a formatter and

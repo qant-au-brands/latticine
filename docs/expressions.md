@@ -78,7 +78,7 @@ Names are in any case. Each takes series unless it says a whole number, which is
 |---|---|
 | `crossesAbove(a, b)` | true on the bar where `a` goes from at or below `b` to above it |
 | `crossesBelow(a, b)` | true on the bar where `a` goes from at or above `b` to below it |
-| `signal(long = c1, short = c2, flat = c3)` | a signal: the first condition that is true sets the vote, and when none is, the vote is hold. Any of the three may be left out. |
+| `signal(long = c1, short = c2, flat = c3)` | a signal. The conditions are read in the order long, short, flat, however they are written: the first that is true sets the vote, and when none is, the vote is hold. A condition that is unknown before any is true leaves the vote unknown. Any of the three may be left out. |
 | `if(condition, then, else)` | `then` where the condition is true, `else` where it is false, unknown where it is unknown |
 | `nz(x)`, `nz(x, value)` | `x`, or the value (0 by default) where `x` is unknown |
 | `round(x)`, `round(x, decimals)` | rounded half away from zero, on the value as written: `round(1.005, 2)` is 1.01. Negative decimals round to tens, hundreds ... |
@@ -105,7 +105,8 @@ Each takes its series and a period, a whole number written out, and reads the la
 on which every series has a value. A bar where one is unknown gets no value of its own, and the
 window reaches back past it: gold has no bar in its daily pause, and on an AUDUSD chart
 `correl(close, XAUUSD.close, 200)` still has a value on every other bar. A flat window, with
-nothing to measure, is unknown.
+nothing to measure, is unknown. The covariance is the one exception: it is 0 when either series
+is flat, and `beta` with it unless the flat one is `b`, which leaves nothing to divide by.
 
 | Function | Measures | Range |
 |---|---|---|

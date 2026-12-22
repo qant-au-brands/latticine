@@ -74,7 +74,8 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   move the picked bar and Escape lets it go.
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the exchange is shut.
-  A row is dropped and counted, with its line number, when its date or time does not exist
+  A row is dropped and counted (the report keeps the line numbers of the first ten) when its
+  date or time does not exist
   (30 February, minute 61), when a price is empty, not a plain number or not above zero, or
   when its date is written day first or month first: only year-first dates are read
   (`20261221` or `2026-12-21`), because the other two cannot be told apart.
@@ -101,7 +102,9 @@ and not before.
 and none are added or dropped. Each one takes the other instrument's newest bar that had closed
 by the time it closed. That value may be at most one of the other instrument's bars old
 (`maxAgeMinutes` changes this); an older value is missing, not carried. So while gold is in its
-17:00 to 18:00 New York pause, or before it reopens on Sunday, a currency bar has no gold value.
+17:00 to 18:00 New York pause, or before it reopens on Sunday, a currency bar has no gold value
+once gold's last bar is more than one bar old: at M5 that is every bar of the pause after the
+first, and at H1 the one bar of the pause still carries gold's last close.
 A bar of the other instrument that falls between axis bars is not lost: the next axis bar sees
 it. Each frame reports how many axis bars had a fresh value, a carried one, or none.
 
@@ -208,7 +211,8 @@ Each is refreshed from an upstream release tag by a script:
 `scripts/vendor-trading-signals.sh <version> <commit>` and
 `scripts/vendor-uplot.sh <version> <commit>`. A script takes a tag only when it is at the
 commit given, compares the new copy with the package as published, and replaces the old copy
-only when both hold; whatever stops it leaves `vendor/` as it was.
+only when both hold; whatever stops it leaves `vendor/` as it was. `VENDOR_SKIP_REGISTRY=1`
+leaves the comparison out, for a machine that cannot reach the registry, and the script says so.
 
 ## Licence
 

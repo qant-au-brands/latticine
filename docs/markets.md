@@ -78,16 +78,17 @@ the first exchange whose `symbols` patterns match its symbol; failing that, `utc
   full.
 - **Exchanges:** a list, each marked Shipped, Changed (your copy of a shipped one) or Yours,
   beside an editor for every field above. Holidays are entered as a date every year, one date,
-  days from Easter, or a weekday of a month, each named and moved off a weekend if wanted.
+  days from Easter, or a weekday of a month. Each but a single date can be named, and a date
+  every year can be moved off a weekend.
   **Next 7 Days** shows the open hours over the coming week in exchange time and UTC, and the
   holidays this year and next.
 - **Instruments:** every field above, with the data files that carry each symbol.
 
-**New** and **Duplicate** start an entry; **Save** checks it first and shows any fault beside
-its field; **Reset to Shipped** (on a changed one) and **Delete** (on one of yours) remove your
-copy. Closing or switching with unsaved changes asks first. Saving reloads the data files and
-exchanges, since a file's default exchange can change. Times are typed on a 24-hour clock
-whatever the browser's own clock style.
+**New** and **Duplicate** start an entry; **Save** checks it first and lists any faults above
+the fields, each naming its field; **Reset to Shipped** (on a changed one) and **Delete** (on
+one of yours) remove your copy. Closing or switching with unsaved changes asks first. Saving
+reloads the data files and exchanges, since a file's default exchange can change. Times are
+typed on a 24-hour clock whatever the browser's own clock style.
 
 ## Your Own Copies
 
@@ -125,11 +126,13 @@ mark and is answered.
 Every answer carries a content policy (`default-src 'self'`, with `frame-ancestors 'none'`),
 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
 `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`: the app loads
-nothing from anywhere else, and no other page can put it in a frame.
+nothing from anywhere else, and no other page can put it in a frame. Under `npm run dev` the
+policy also lets in what the development server adds to the page: scripts and styles written
+into it, and that server's socket on this machine.
 
 A request the server cannot read is answered as the mistake it is, with the reason in `error`:
 400 for a body that is not JSON or not UTF-8, a field left out or of the wrong kind, or an
 address that cannot be read, and 413 for a body over 1,000,000 bytes. A 500 means a fault in
-the server itself, and it is printed where the server runs. The one other thing printed there
-while it runs is a line for work that was stopped because its request was closed before the
-answer.
+the server itself, and it is printed where the server runs. The other things printed there
+while it runs are a line for each file imported, or that could not be, and a line for work
+that was stopped because its request was closed before the answer.

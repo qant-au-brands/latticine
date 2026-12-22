@@ -36,8 +36,10 @@ on. A request to `/api/` that a browser marks as coming from another site, or fr
 port of the same machine (`Sec-Fetch-Site`), is refused. Every answer carries a content
 policy that loads scripts, styles and data from the server itself only and lets no page
 frame the app, with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-`Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`. There are no
-accounts and no sign-in: anyone who can reach the port on your machine can
+`Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`. Under
+`npm run dev` the policy is looser, for what the development server adds to the page: scripts
+and styles written into it, images held in it, and that server's socket on this machine. There
+are no accounts and no sign-in: anyone who can reach the port on your machine can
 use it. It is not built to be put on a network, or behind a proxy for other people to use,
 and a server run that way is outside this policy.
 

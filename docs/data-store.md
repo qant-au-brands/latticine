@@ -6,7 +6,8 @@ of any size can then be used, because the importer takes it a block at a time, a
 is new or has changed is taken in when it is seen, with no restart.
 
 The store holds nothing the source files do not. It can be deleted at any time and is built
-again from them.
+again from them, while the app runs too: what is missing is imported again at the next request
+that reads bars.
 
 ## When a File Is Imported
 
@@ -25,7 +26,8 @@ again from them.
 - A file whose rows are not in time order is sorted in a second pass, and of several bars for
   one time the first in the file is kept. The import report counts both.
 - A file with rows but no row that can be read (every date written day first, for example) is
-  imported as a data set with no bars. Its report says why each row was refused.
+  imported as a data set with no bars. Its report counts the rows refused, and how many of
+  them had a date that was not year first.
 
 A file is taken as unchanged when its path, its size and the time it was changed are all what
 the store recorded. If you put a different file of exactly the same size and time in its
@@ -76,7 +78,8 @@ store/
 
 A range of bars is found by a binary search on the time column and read with one read for each
 column. A file of more than a million bars is read by date range: the range asked for, or the
-last 42 days when none is given. Any other file is read whole.
+last 42 days when none is given. Any other file is read whole, up to the limit on one read
+below.
 
 | Route | Gives |
 |---|---|
@@ -87,8 +90,8 @@ last 42 days when none is given. Any other file is read whole.
 ### The Limit on One Read
 
 One read gives at most 2,000,000 bars. Of a range that holds more, the latest are read, the
-ones up to its To end, and the answer says so. Every answer built on a read carries what the
-read covers:
+ones up to its To end, and the answer says so. An answer built on the bars of a range carries
+what its read covers:
 
 | Field | Meaning |
 |---|---|
@@ -99,7 +102,8 @@ read covers:
 | `limit` | The most bars one read gives |
 
 `/api/bars`, `/api/series` and `/api/path-coverage` carry it as `read`. An event study and a
-seasonality grid carry one for each file they read, as `reads`. A chart whose read was cut
+seasonality grid carry one for each file they read, as `reads`. The path of one bar
+(`/api/bar-path`) reads only the bars around that bar and carries none. A chart whose read was cut
 says how many bars its dates hold and where the bars it shows begin. When a level of shorter
 bars was cut, the legend of the shading says so: the earlier bars of the chart are classed
 without that level.

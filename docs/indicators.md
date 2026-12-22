@@ -7,9 +7,11 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 **159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
 file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26), volume
-(15), price action (11), statistics (7) and session (4). 131 are the vendored library's classes,
-every indicator it has. The one class left out is `Period`, a rolling window helper that `highest` and `lowest`
-already cover.
+(15), price action (11), statistics (7) and session (4). 130 are the vendored library's classes
+and 29 are our own. Every indicator the library has is here. The two classes left out are
+`Period`, a rolling window helper that `highest` and `lowest` already cover, and
+`StochasticRSI`, which runs inside our own `StochasticRSILines` so that its %K and %D lines can
+be shown.
 
 On a chart or in an expression, the indicators of one line may run for 5 seconds between them:
 see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
@@ -89,7 +91,7 @@ as it is read, so none of these waits for the first chart that asks for the indi
   "params": [
     {"key": "period", "label": "Period", "type": "integer", "default": 20, "min": 1, "max": 1000},
     {"key": "width", "label": "Width", "type": "number", "default": 4, "min": 0.1, "max": 50, "step": 0.1},
-    {"key": "smoothing", "label": "Smoothing", "type": "choice", "default": "SMA", "options": ["EMA", "SMA", "WMA"]}
+    {"key": "smoothing", "label": "Smoothing", "type": "choice", "default": "SMA", "options": ["ALMA", "EMA", "FRAMA", "HMA", "McGinleyDynamic", "RMA", "SMA", "SuperSmoother", "T3", "TRIMA", "VIDYA", "WMA", "WSMA", "ZLEMA"]}
   ],
   "construct": ["$period", "$width", {"$class": "$smoothing"}],
   "outputs": [
@@ -142,9 +144,10 @@ lists every indicator class the library exports that has no descriptor file and 
 cannot add an indicator that Latticine silently leaves out.
 
 For every descriptor the tests check that the class exists, that every `$name` in `construct`
-is a declared parameter and each default lies between its `min` and `max` (a parameter that
-`construct` never uses is not caught), that every declared output has values on a 600-bar series, that true or false outputs are
-0 or 1 and readings are +1, -1 or 0, and that no numeric field of the result is left undeclared.
+is a declared parameter and each default lies between its `min` and `max`, that no setting
+changes nothing (each is moved through its range and must change an output or the reading),
+that every declared output has values on a 600-bar series, that true or false outputs are 0 or
+1 and readings are +1, -1 or 0, and that no numeric field of the result is left undeclared.
 
 ## Adding Your Own Class
 
@@ -200,7 +203,8 @@ simulator must still fill on real prices.
 - Previous week and month high, low, open and close.
 - Initial balance by minutes rather than bars, and the breakout distance from the opening range.
 - Today's range as a share of the average daily range.
-- Time of day and day of week profiles: average return, range and volume by slot.
+- Time of day and day of week profiles as lines on a chart: average return, range and volume
+  by slot. The Seasonality window gives them as a grid.
 - Anchored VWAP (from a chosen bar or a session event), VWAP standard deviation bands, and
   VWAP of the previous day.
 - Volume profile per session or range: point of control, value area high and low, and
@@ -217,7 +221,8 @@ simulator must still fill on real prices.
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
 - Hurst exponent, fractal dimension, variance ratio, partial autocorrelation, sample entropy.
-- Linear regression slope, intercept, R² and standard error, and regression channels.
+- Linear regression R² and standard error, and regression channels. The forecast, slope and
+  intercept are there.
 - Kalman filter level and slope.
 
 **Cycles and filters:**
@@ -244,14 +249,15 @@ simulator must still fill on real prices.
 
 **Trend and momentum additions, each a few lines on what is there:**
 
-- Midpoint and mid-price over a period; moving average envelope and its percentage bands.
+- Midpoint of a series over a period (the mid-price of the highs and lows is the middle line
+  of `DONCHIAN`); moving average envelope and its percentage bands.
 - MACD with a choice of moving average type; volatility-normalised MACD; the price
   oscillator's signal line as an output.
 - Aroon oscillator (up minus down); the plus and minus directional indicators and directional
   movement as outputs of ADX.
-- KDJ; the trend intensity index; the inertia indicator.
+- The trend intensity index; the inertia indicator.
 - Moving average ribbon and the spread across it; the guppy multiple moving average.
-- Elder impulse; the force index's smoothed form; the triple screen pieces.
+- Elder impulse; the triple screen pieces.
 
 **Volume and order flow, where the data has it:**
 
