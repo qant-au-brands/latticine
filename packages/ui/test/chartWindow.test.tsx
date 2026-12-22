@@ -55,14 +55,14 @@ const lines = (body: unknown) => ({
 });
 
 /** A chart tab on its own, with the server answering from the table. Each test has its own copy of the interface, with no list of indicators kept. */
-async function open(routes: Parameters<typeof serve>[0], start: Partial<ChartDoc> = {}) {
+async function open(routes: Parameters<typeof serve>[0], start: Partial<ChartDoc> = {}, files: DatasetInfo[] = [file]) {
   vi.resetModules();
   drawn.length = 0;
   const calls = serve(routes);
   const {ChartWindow} = await import('../src/ChartWindow.tsx');
   function Tab() {
     const [doc, setDoc] = useState<ChartDoc>({kind: 'chart', uid: 'c', dataset: 'A', calendar: 'utc', timeframe: 'H1', indicators: [], ...start});
-    return <ChartWindow doc={doc} datasets={[file]} calendars={[]} generation={0} onChange={setDoc} />;
+    return <ChartWindow doc={doc} datasets={files} calendars={[]} generation={0} onChange={setDoc} />;
   }
   render(<Tab />);
   return {user: userEvent.setup(), calls};
@@ -309,5 +309,71 @@ describe('what a chart says by colour', () => {
     const worked = screen.getByRole('button', {name: 'SMA(20)'});
     expect(worked.hasAttribute('aria-describedby')).toBe(false);
     expect(screen.getAllByRole('button', {name: /^Failed/})).toHaveLength(1);
+  });
+});
+
+// When a read of the bars failed, the failure stood where the chart would be, and the legend,
+// the status line and the rest still described the bars before, which were no longer on show.
+
+describe('a chart whose next read of the bars fails', () => {
+  const refusedAtD1 = (body: unknown, url: string) => (timeframeOf(url) === 'D1' ? refuse(400, 'this file holds no bars at D1') : bars(body, url));
+  const routes = {'/api/indicators': [sma], '/api/bars': refusedAtD1, '/api/path-coverage': shading};
+  const legend = () => document.querySelector('.path-legend');
+  const status = () => document.querySelector('footer.status');
+  const timeframe = (name: string) => screen.getByRole('button', {name});
+
+  it('loses the legend and the status line of the bars before, and has them again with bars', async () => {
+    const {user} = await open(routes, {path: true});
+    await screen.findByTestId('chart');
+    await waitFor(() => expect(legend()?.textContent).toContain('From the Data 3'));
+    expect(status()?.textContent).toContain('3 source bars');
+    await user.click(timeframe('D1'));
+    expect(await screen.findByText('this file holds no bars at D1')).toBeTruthy();
+    expect(legend()).toBeNull();
+    expect(status()).toBeNull();
+    await user.click(timeframe('H1'));
+    await screen.findByTestId('chart');
+    await waitFor(() => expect(legend()?.textContent).toContain('From the Data 3'));
+    expect(status()?.textContent).toContain('3 source bars');
+  });
+
+  it('closes the path of a bar that was picked on the bars before', async () => {
+    const {user} = await open(routes, {path: true});
+    await screen.findByTestId('chart');
+    act(() => given.last!.onPick!(1));
+    expect(screen.getByRole('complementary', {name: 'Bar Path'})).toBeTruthy();
+    await user.click(timeframe('D1'));
+    expect(await screen.findByText('this file holds no bars at D1')).toBeTruthy();
+    expect(screen.queryByRole('complementary', {name: 'Bar Path'})).toBeNull();
+  });
+
+  it('loses the note that only the latest of the bars are shown', async () => {
+    const cut = (body: unknown, url: string) => (timeframeOf(url) === 'D1' ? refuse(400, 'this file holds no bars at D1') : {...bars(body, url), read: {...read, cut: true, inRange: 10}});
+    const {user} = await open({...routes, '/api/bars': cut});
+    await screen.findByTestId('chart');
+    expect(screen.getByRole('status').textContent).toContain('These dates hold 10 bars');
+    await user.click(timeframe('D1'));
+    expect(await screen.findByText('this file holds no bars at D1')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('loses the dates that the read before gave, which the empty date fields of a large file showed', async () => {
+    const dated = (body: unknown, url: string) => (timeframeOf(url) === 'D1' ? refuse(400, 'this file holds no bars at D1') : {...bars(body, url), range: {from: 0, to: 86400}});
+    const {user} = await open({...routes, '/api/bars': dated}, {}, [{...file, large: true}]);
+    await screen.findByTestId('chart');
+    const dates = () => [...document.querySelectorAll<HTMLInputElement>('input[type=date]')].map(f => f.value);
+    expect(dates()).toEqual(['1970-01-01', '1970-01-02']);
+    await user.click(timeframe('D1'));
+    expect(await screen.findByText('this file holds no bars at D1')).toBeTruthy();
+    expect(dates()).toEqual(['', '']);
+  });
+
+  it('loses the failures of their lines and their shading: the failure of the bars is the one that is said', async () => {
+    const {user} = await open({...routes, '/api/series': refuse(500, 'the indicators stopped'), '/api/path-coverage': refuse(500, 'the shorter bars could not be read')}, {...withSma, path: true});
+    await screen.findByTestId('chart');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    await user.click(timeframe('D1'));
+    expect(await screen.findByText('this file holds no bars at D1')).toBeTruthy();
+    expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['this file holds no bars at D1']);
   });
 });

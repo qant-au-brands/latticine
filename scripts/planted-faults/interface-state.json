@@ -491,6 +491,60 @@
         "packages/ui/test/chartWindow.test.tsx",
         "packages/ui/test/api.test.ts"
       ]
+    },
+    {
+      "name": "the bars before stay on show when a read of the bars fails",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const onShow = errors.bars === null ? data : null;",
+      "new": "const onShow = data;",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "the path legend outlives a failed read of the bars",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "{doc.path && errors.bars === null && (",
+      "new": "{doc.path && (",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "the status line describes bars that are not on show",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const report = onShow?.report;",
+      "new": "const report = data?.report;",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a failure of the lines is said for bars that are not on show",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "lines: onShow !== null && requests.length > 0",
+      "new": "lines: data !== null && requests.length > 0",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a failure of the shading is said for bars that are not on show",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "shading: onShow !== null && !!doc.path",
+      "new": "shading: data !== null && !!doc.path",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "an empty date field shows the date of a read that is not on show",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "shown={onShow?.range?.from !== undefined ? ymdOfSeconds(onShow.range.from) : undefined}",
+      "new": "shown={data?.range?.from !== undefined ? ymdOfSeconds(data.range.from) : undefined}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
     }
   ]
 }

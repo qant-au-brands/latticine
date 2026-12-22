@@ -218,7 +218,10 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
     return [...new Set([...PRICE_INPUTS, ...longer, ...symbols, ...symbols.map(s => `${s}.close`), ...others])];
   }, [datasets, dataset, doc.timeframe, doc.indicators, catalogue]);
 
-  const report = data?.report;
+  // The bars on show. While a read of the bars has failed, the failure stands where the chart would
+  // be: the bars before it are still held, but nothing on the page may describe them.
+  const onShow = errors.bars === null ? data : null;
+  const report = onShow?.report;
   const notes = report
     ? [
         count(report.bars, 'source bar'),
@@ -235,7 +238,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
 
   const listId = `inputs-${doc.uid}`;
   const area = chartArea({importing: waiting, errors, loaded: data !== null, bars: data?.bars.t.length ?? 0});
-  const beside = sideNotes(errors, {lines: data !== null && requests.length > 0, shading: data !== null && !!doc.path});
+  const beside = sideNotes(errors, {lines: onShow !== null && requests.length > 0, shading: onShow !== null && !!doc.path});
 
   return (
     <section className="chart-window">
@@ -262,10 +265,10 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
           <>
             <label title="A large file is read by date range. Empty dates show the last few weeks.">
               From{' '}
-              <DateField value={doc.from} shown={data?.range?.from !== undefined ? ymdOfSeconds(data.range.from) : undefined} onChange={from => set({from})} />
+              <DateField value={doc.from} shown={onShow?.range?.from !== undefined ? ymdOfSeconds(onShow.range.from) : undefined} onChange={from => set({from})} />
             </label>
             <label>
-              To <DateField value={doc.to} shown={data?.range?.to !== undefined ? ymdOfSeconds(data.range.to) : undefined} onChange={to => set({to})} />
+              To <DateField value={doc.to} shown={onShow?.range?.to !== undefined ? ymdOfSeconds(onShow.range.to) : undefined} onChange={to => set({to})} />
             </label>
           </>
         )}
@@ -339,7 +342,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         </div>
       )}
 
-      {doc.path && (
+      {doc.path && errors.bars === null && (
         <div className="path-legend">
           {!coverage ? (
             <span>{errors.shading === null ? 'Reading the shorter bars…' : 'Not shaded'}</span>
@@ -361,9 +364,9 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         </div>
       )}
 
-      {!waiting && data?.read.cut && data.read.first !== null && (
+      {!waiting && onShow?.read.cut && onShow.read.first !== null && (
         <p className="cut-note" role="status">
-          These dates hold {data.read.inRange.toLocaleString()} bars, and one read gives {data.read.limit.toLocaleString()}. The chart shows the latest of them, from {toInput(ymdOfSeconds(data.read.first))} (UTC). Bring
+          These dates hold {onShow.read.inRange.toLocaleString()} bars, and one read gives {onShow.read.limit.toLocaleString()}. The chart shows the latest of them, from {toInput(ymdOfSeconds(onShow.read.first))} (UTC). Bring
           To back to see earlier bars.
         </p>
       )}
@@ -390,14 +393,14 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         ) : (
           data && <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} focusRef={chartFocus} />
         )}
-        {data && picked !== null && picked < data.bars.t.length && (
+        {onShow && picked !== null && picked < onShow.bars.t.length && (
           <BarPathPanel
             dataset={doc.dataset}
             calendar={doc.calendar}
             timeframe={doc.timeframe}
-            t={data.bars.t[picked]!}
+            t={onShow.bars.t[picked]!}
             hasPrevious={picked > 0}
-            hasNext={picked < data.bars.t.length - 1}
+            hasNext={picked < onShow.bars.t.length - 1}
             onStep={delta => setPicked(picked + delta)}
             onClose={() => {
               // The panel is closed from inside it, and what had the focus goes with it.
