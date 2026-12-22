@@ -82,7 +82,8 @@ bar and marked as estimated.
 ## The View
 
 With **Path** on in a chart's toolbar, click a bar (a click, not a drag) to open its path
-beside the chart:
+beside the chart. From the keyboard, with the chart in focus, Enter picks the bar in the middle
+of the view:
 
 - the bar's span in the exchange's own time, its open, high, low and close, its range in ticks
   when the instrument is set up, and its class;
@@ -91,7 +92,9 @@ beside the chart:
   where the rule did, with O, H, L and C marked. Pointing at it reads out each step: its time
   (marked estimated inside a shortest bar), what it is, its price, and what set its order;
 - the rule for the shortest bars: Shortest, Nearest, High First or Low First;
-- **Previous** and **Next**, also on the left and right arrow keys; Escape closes it;
+- **Previous** and **Next**, also on the left and right arrow keys; Escape closes it. The
+  keys work with the focus on the chart or in the panel, and closing the panel puts the focus
+  back on the chart;
 - how the path was built, in sentences: the files and levels it came from, how many bars of
   each level the next level down read, any period with the market open and no bar, which
   extreme came first and whether the data or the rule says so, and how many shortest bars the

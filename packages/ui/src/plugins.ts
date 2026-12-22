@@ -1,5 +1,6 @@
 import type uPlot from 'uplot';
 import type {Bars} from '@latticine/core';
+import {clampView, LATEST_MARGIN, ZOOM_STEP} from './chartKeys.ts';
 
 /** The visible bar indexes, clamped to the data. */
 function visible(u: uPlot, n: number): [number, number] {
@@ -139,13 +140,7 @@ export function sessionLinesPlugin(days: number[], daily: boolean, colour: strin
 
 /** Wheel to zoom about the pointer, horizontal wheel or drag to pan, double-click for the latest bars. */
 export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: number): uPlot.Plugin {
-  const clamp = (min: number, max: number): {min: number; max: number} => {
-    const span = Math.min(Math.max(max - min, 10), n + 20);
-    let lo = min;
-    lo = Math.max(lo, -0.5 - span * 0.5);
-    lo = Math.min(lo, n - 0.5 - span * 0.5);
-    return {min: lo, max: lo + span};
-  };
+  const clamp = (min: number, max: number) => clampView(min, max, n);
   const listeners = new AbortController();
   const signal = listeners.signal;
   return {
@@ -164,7 +159,7 @@ export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: n
               u.setScale('x', clamp(min + shift, max + shift));
               return;
             }
-            const factor = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+            const factor = e.deltaY > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
             const anchor = u.posToVal(e.offsetX, 'x');
             u.setScale('x', clamp(anchor - (anchor - min) * factor, anchor + (max - anchor) * factor));
           },
@@ -189,7 +184,7 @@ export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: n
 
         over.addEventListener('dblclick', () => {
           const target = plots()[0] ?? u;
-          target.setScale('x', {min: Math.max(-0.5, n - initialBars - 0.5), max: n - 0.5 + 3});
+          target.setScale('x', {min: Math.max(-0.5, n - initialBars - 0.5), max: n - 0.5 + LATEST_MARGIN});
         }, {signal});
       },
     },

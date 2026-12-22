@@ -1,22 +1,32 @@
 // @vitest-environment jsdom
-import {useState} from 'react';
+import {type RefObject, useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import type {DatasetInfo, IndicatorInfo} from '../src/api.ts';
 import type {ChartDoc} from '../src/model.ts';
-import {later, refuse, render, screen, serve, userEvent, waitFor} from './page.ts';
+import {act, later, refuse, render, screen, serve, userEvent, waitFor} from './page.ts';
 
 // A chart makes four requests and kept one failure for all of them, shown in place of the
 // chart and cleared only by new bars. A failed shading request hid a chart that had loaded,
 // and turning Path off did not bring it back.
 
 // The chart is drawn on a canvas, which the page of a test does not have. This stands where it
-// is drawn and notes what it was given each time.
-const {drawn} = vi.hoisted(() => ({drawn: [] as {timeframe: string; lines: number; shaded: boolean}[]}));
+// is drawn and notes what it was given each time. It takes the focus as the chart does, and a
+// test picks a bar on it by calling what it was last given.
+interface ChartProps {
+  data: {timeframe: string};
+  indicators: unknown[];
+  classes: string | null;
+  picked?: number | null;
+  onPick?(i: number | null): void;
+  focusRef?: RefObject<HTMLDivElement | null>;
+}
+const {drawn, given} = vi.hoisted(() => ({drawn: [] as {timeframe: string; lines: number; shaded: boolean}[], given: {last: null as ChartProps | null}}));
 vi.mock('../src/Chart.tsx', async original => ({
   ...(await original<typeof import('../src/Chart.tsx')>()),
-  Chart: (props: {data: {timeframe: string}; indicators: unknown[]; classes: string | null}) => {
+  Chart: (props: ChartProps) => {
     drawn.push({timeframe: props.data.timeframe, lines: props.indicators.length, shaded: props.classes !== null});
-    return <div data-testid="chart" />;
+    given.last = props;
+    return <div data-testid="chart" tabIndex={0} ref={props.focusRef} />;
   },
 }));
 
@@ -190,5 +200,52 @@ describe('the lines of a chart', () => {
     expect(drawn.filter(d => d.timeframe === 'D1').map(d => d.lines)).toEqual(drawn.filter(d => d.timeframe === 'D1').map(() => 0));
     second.answer(lines({items: [{uid: 'i'}]}));
     await waitFor(() => expect(drawn.at(-1)).toMatchObject({timeframe: 'D1', lines: 1}));
+  });
+});
+
+// Picking a bar was pointer only, and the Bar Path panel took the focus with every bar.
+
+describe('a bar picked on a chart with Path on', () => {
+  const routes = {'/api/indicators': [sma], '/api/bars': bars, '/api/path-coverage': shading};
+  const panel = () => screen.queryByRole('complementary', {name: 'Bar Path'});
+  /** What the chart does when a bar is picked on it, by a click or a key. */
+  const pick = (i: number | null) => act(() => given.last!.onPick!(i));
+
+  it('can be picked from the chart only while Path is on', async () => {
+    const {user} = await open(routes);
+    await screen.findByTestId('chart');
+    expect(given.last!.onPick).toBeUndefined();
+    await user.click(path());
+    expect(given.last!.onPick).toBeTypeOf('function');
+  });
+
+  it('opens the Bar Path panel, and is let go from the chart, which closes it', async () => {
+    await open(routes, {path: true});
+    await screen.findByTestId('chart');
+    pick(1);
+    expect(panel()).toBeTruthy();
+    expect(given.last!.picked).toBe(1);
+    pick(null);
+    expect(panel()).toBeNull();
+    expect(given.last!.picked).toBeNull();
+  });
+
+  it('hands the focus to the chart when the panel is closed with its own button', async () => {
+    const {user} = await open(routes, {path: true});
+    await screen.findByTestId('chart');
+    pick(1);
+    await user.click(screen.getByRole('button', {name: 'Close the bar path'}));
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(chart());
+  });
+
+  it('hands the focus to the chart when Escape closes the panel from inside it', async () => {
+    const {user} = await open(routes, {path: true});
+    await screen.findByTestId('chart');
+    pick(1);
+    act(() => screen.getByRole('button', {name: /Next/}).focus());
+    await user.keyboard('{Escape}');
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(chart());
   });
 });

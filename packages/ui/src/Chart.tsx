@@ -1,7 +1,8 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useRef, useState} from 'react';
 import uPlot from 'uplot';
 import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
+import {chartKey, LATEST_MARGIN} from './chartKeys.ts';
 import {legendBar} from './legend.ts';
 import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
@@ -33,8 +34,10 @@ interface Props {
   classes?: string | null;
   /** The bar whose path is shown, picked out on the chart. */
   picked?: number | null;
-  /** A click on a bar. */
-  onPick?(i: number): void;
+  /** A bar picked, by a click on it or from the keyboard. None, when the keyboard lets the picked bar go. */
+  onPick?(i: number | null): void;
+  /** Given the part of the chart that takes the focus and the keys, for a caller that hands the focus back to it. */
+  focusRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** The colour token each path class is shaded with. */
@@ -53,8 +56,10 @@ function priceDecimals(values: number[]): number {
   return Math.min(decimals, 6);
 }
 
-export function Chart({data, calendar, indicators, classes = null, picked = null, onPick}: Props) {
-  const host = useRef<HTMLDivElement>(null);
+export function Chart({data, calendar, indicators, classes = null, picked = null, onPick, focusRef}: Props) {
+  const ownHost = useRef<HTMLDivElement>(null);
+  const host = focusRef ?? ownHost;
+  const hintId = useId();
   const plotsRef = useRef<uPlot[]>([]);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -224,7 +229,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
 
     // Keep the zoom when only the indicators change; start at the latest bars for new data.
     const keep = view.current?.key === data ? view.current : null;
-    plots[0]!.setScale('x', keep ?? {min: Math.max(-0.5, n - INITIAL_BARS - 0.5), max: n - 0.5 + 3});
+    plots[0]!.setScale('x', keep ?? {min: Math.max(-0.5, n - INITIAL_BARS - 0.5), max: n - 0.5 + LATEST_MARGIN});
 
     return () => {
       cancelAnimationFrame(frame);
@@ -233,7 +238,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       panes.forEach(p => p.remove());
       plotsRef.current = [];
     };
-  }, [data, bars, indicators, n, timezone, themeVersion]);
+  }, [host, data, bars, indicators, n, timezone, themeVersion]);
 
   // Redraw for new shading, and bring a picked bar that is off screen into view.
   useEffect(() => {
@@ -246,6 +251,18 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       first.setScale('x', {min: picked - span / 2, max: picked + span / 2});
     } else plots.forEach(u => u.redraw(false));
   }, [classes, picked, classColours]);
+
+  // The keys of the chart in focus: what each does is worked out apart from the chart, in chartKeys.
+  const onKeyDown = (e: KeyboardEvent) => {
+    const first = plotsRef.current[0];
+    if (!first) return;
+    const {min, max} = first.scales.x as {min: number; max: number};
+    const to = chartKey(e, {min, max, n, picked, canPick: !!onPick});
+    if (to === null) return;
+    e.preventDefault();
+    if ('view' in to) first.setScale('x', to.view);
+    else onPick?.(to.pick);
+  };
 
   const i = legendBar(cursor, bars, n);
   const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));
@@ -276,8 +293,11 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
           </>
         )}
       </div>
-      <div className="panes" ref={host} />
-      <p className="hint chart-hint">Scroll to zoom, drag to pan, double-click to return to the latest bars{onPick ? ', click a bar for the path inside it' : ''}. Times are {timezone === 'UTC' ? 'UTC' : `${timezone} time`}.</p>
+      <div className="panes" ref={host} tabIndex={0} role="application" aria-label={`Chart of ${data.symbol} ${data.timeframe}`} aria-describedby={hintId} onKeyDown={onKeyDown} />
+      <p id={hintId} className="hint chart-hint">
+        Scroll to zoom, drag to pan, double-click to return to the latest bars{onPick ? ', click a bar for the path inside it' : ''}. With the chart in focus: Left and Right pan, + and - zoom, Home and End go to the first and the latest bars
+        {onPick ? '; Enter picks the bar in the middle, Left and Right then move the picked bar, and Escape lets it go' : ''}. Times are {timezone === 'UTC' ? 'UTC' : `${timezone} time`}.
+      </p>
     </div>
   );
 }

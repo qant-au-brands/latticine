@@ -68,7 +68,10 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   shortest there is, with a stated rule only below that, and why. See
   [docs/intrabar-path.md](docs/intrabar-path.md).
 - From the keyboard: in the tab strip, Left and Right move along the tabs, Home and End go to
-  its ends, Enter or Space opens the tab in focus and Delete closes it.
+  its ends, Enter or Space opens the tab in focus and Delete closes it. A chart takes the
+  focus as one stop: Left and Right pan, + and - zoom, Home and End go to the first and the
+  latest bars, and with **Path** on Enter picks the bar in the middle, Left and Right then
+  move the picked bar and Escape lets it go.
 - The importer reports what it found in the file: rows dropped, rows that look wrong, and
   bars that fall where the exchange is shut.
   A row is dropped and counted, with its line number, when its date or time does not exist

@@ -3,7 +3,8 @@
   "tests": [
     "packages/ui/test/tabKeys.test.ts",
     "packages/ui/test/tabs.test.tsx",
-    "packages/ui/test/settingsNames.test.tsx"
+    "packages/ui/test/settingsNames.test.tsx",
+    "packages/ui/test/chartKeys.test.ts"
   ],
   "faults": [
     {
@@ -191,6 +192,165 @@
       "file": "packages/ui/src/Select.tsx",
       "old": "maxHeight: place.maxHeight}} onClick={e => e.preventDefault()}>",
       "new": "maxHeight: place.maxHeight}}>"
+    },
+    {
+      "name": "Right pans a chart the way Left does",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return picked === null ? pan(1) :",
+      "new": "return picked === null ? pan(-1) :"
+    },
+    {
+      "name": "a pan of a chart is a whole view",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const step = Math.max(1, span / 10) * way;",
+      "new": "const step = Math.max(1, span) * way;"
+    },
+    {
+      "name": "a pan of a narrow view is less than a bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const step = Math.max(1, span / 10) * way;",
+      "new": "const step = (span / 10) * way;"
+    },
+    {
+      "name": "plus zooms a chart out",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return zoom(1 / ZOOM_STEP);",
+      "new": "return zoom(ZOOM_STEP);"
+    },
+    {
+      "name": "minus zooms a chart in",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "    case '_':\n      return zoom(ZOOM_STEP);",
+      "new": "    case '_':\n      return zoom(1 / ZOOM_STEP);"
+    },
+    {
+      "name": "the = key does not zoom a chart",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "    case '=':\n",
+      "new": ""
+    },
+    {
+      "name": "a view as far in as it goes drifts with each plus",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const wide = Math.min(Math.max(span * factor, MIN_SPAN), maxSpan(n));",
+      "new": "const wide = span * factor;"
+    },
+    {
+      "name": "Home goes to the latest bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return {view: clampView(-0.5, -0.5 + span, n)};",
+      "new": "return {view: clampView(n - span, n, n)};"
+    },
+    {
+      "name": "End leaves no room after the last bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "clampView(n - 0.5 + LATEST_MARGIN - span, n - 0.5 + LATEST_MARGIN, n)",
+      "new": "clampView(n - 0.5 - span, n - 0.5, n)"
+    },
+    {
+      "name": "Enter picks a bar with Path off",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return state.canPick && picked === null ?",
+      "new": "return picked === null ?"
+    },
+    {
+      "name": "Enter moves a bar that is already picked",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return state.canPick && picked === null ?",
+      "new": "return state.canPick ?"
+    },
+    {
+      "name": "the bar Enter picks can be off the end of the bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "{pick: Math.min(Math.max(Math.round((min + max) / 2), 0), n - 1)}",
+      "new": "{pick: Math.round((min + max) / 2)}"
+    },
+    {
+      "name": "Right moves the picked bar past the last",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "{pick: Math.min(picked + 1, n - 1)}",
+      "new": "{pick: picked + 1}"
+    },
+    {
+      "name": "Left moves the picked bar before the first",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "{pick: Math.max(picked - 1, 0)}",
+      "new": "{pick: picked - 1}"
+    },
+    {
+      "name": "Escape is taken by a chart with no bar picked",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return picked === null ? null : {pick: null};",
+      "new": "return {pick: null};"
+    },
+    {
+      "name": "a chart takes a key pressed with Alt, Ctrl or the command key",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "if (n === 0 || press.altKey || press.ctrlKey || press.metaKey) return null;",
+      "new": "if (n === 0) return null;"
+    },
+    {
+      "name": "a chart with no bars takes keys",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "if (n === 0 || press.altKey || press.ctrlKey || press.metaKey) return null;",
+      "new": "if (press.altKey || press.ctrlKey || press.metaKey) return null;"
+    },
+    {
+      "name": "a bar picked before moves with Path off",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const picked = state.canPick ? state.picked : null;",
+      "new": "const picked = state.picked;"
+    },
+    {
+      "name": "a view can be narrower than ten bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const span = Math.min(Math.max(max - min, MIN_SPAN), maxSpan(n));",
+      "new": "const span = Math.min(max - min, maxSpan(n));"
+    },
+    {
+      "name": "a view can be wider than all the bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const span = Math.min(Math.max(max - min, MIN_SPAN), maxSpan(n));",
+      "new": "const span = Math.max(max - min, MIN_SPAN);"
+    },
+    {
+      "name": "a view can run off the end of the bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const lo = Math.min(Math.max(min, -0.5 - span * 0.5), n - 0.5 - span * 0.5);",
+      "new": "const lo = Math.max(min, -0.5 - span * 0.5);"
+    },
+    {
+      "name": "a view can run off the start of the bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const lo = Math.min(Math.max(min, -0.5 - span * 0.5), n - 0.5 - span * 0.5);",
+      "new": "const lo = Math.min(min, n - 0.5 - span * 0.5);"
+    },
+    {
+      "name": "the focus is lost when the Bar Path panel is closed from inside",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "              chartFocus.current?.focus();\n",
+      "new": "",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a bar can be picked on a chart with Path off",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "onPick={doc.path ? setPicked : undefined}",
+      "new": "onPick={setPicked}",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
+    },
+    {
+      "name": "a chart is not told what takes its focus",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": " focusRef={chartFocus} />",
+      "new": " />",
+      "tests": [
+        "packages/ui/test/chartWindow.test.tsx"
+      ]
     }
   ]
 }

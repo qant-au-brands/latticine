@@ -1,4 +1,4 @@
-import {type KeyboardEvent, useEffect, useMemo, useState} from 'react';
+import {type KeyboardEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type PathCoverage, type SeriesItem} from './api.ts';
 import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
@@ -58,6 +58,8 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
   // The lines of the indicators, with the bars they were worked out for.
   const [lines, setLines] = useState<{of: BarsResponse | null; items: Map<string, SeriesItem>}>({of: null, items: NO_LINES});
   const [picked, setPicked] = useState<number | null>(null);
+  // The part of the chart that takes the focus: handed the focus back when the Bar Path panel is closed from inside.
+  const chartFocus = useRef<HTMLDivElement>(null);
   const [coverage, setCoverage] = useState<PathCoverage | null>(null);
 
   // The list of indicators: asked for as the window opens and, while it is not in hand, again
@@ -375,7 +377,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
         ) : area === 'empty' ? (
           <p className="muted">This file has no bars.</p>
         ) : (
-          data && <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} />
+          data && <Chart data={data} calendar={calendar} indicators={plotted} classes={doc.path ? (coverage?.classes ?? null) : null} picked={picked} onPick={doc.path ? setPicked : undefined} focusRef={chartFocus} />
         )}
         {data && picked !== null && picked < data.bars.t.length && (
           <BarPathPanel
@@ -386,7 +388,11 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
             hasPrevious={picked > 0}
             hasNext={picked < data.bars.t.length - 1}
             onStep={delta => setPicked(picked + delta)}
-            onClose={() => setPicked(null)}
+            onClose={() => {
+              // The panel is closed from inside it, and what had the focus goes with it.
+              setPicked(null);
+              chartFocus.current?.focus();
+            }}
           />
         )}
       </div>
