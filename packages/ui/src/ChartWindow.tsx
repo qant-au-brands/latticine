@@ -6,6 +6,7 @@ import {Chart, CLASS_TOKENS, type PlottedIndicator} from './Chart.tsx';
 import {DateField} from './DateField.tsx';
 import {daySpan, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
+import {NumberField} from './NumberField.tsx';
 import {byPane} from './panes.ts';
 import {Select, type SelectOption} from './Select.tsx';
 
@@ -394,13 +395,12 @@ function ItemEditor({item, def, listId, error, onApply, onClose}: EditorProps) {
                   options={p.options!.map(o => ({value: o, label: o}))}
                 />
               ) : (
-                <input
-                  type="number"
+                <NumberField
                   min={p.min}
                   max={p.max}
                   step={p.step ?? (p.type === 'integer' ? 1 : 'any')}
-                  value={draft.params[p.key] ?? p.default}
-                  onChange={e => setDraft({...draft, params: {...draft.params, [p.key]: e.target.value === '' ? p.default : Number(e.target.value)}})}
+                  value={Number(draft.params[p.key] ?? p.default)}
+                  onChange={n => setDraft({...draft, params: {...draft.params, [p.key]: n}})}
                 />
               )}
             </label>

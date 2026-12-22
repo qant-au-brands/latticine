@@ -5,6 +5,7 @@ import {Chart, type PlottedIndicator} from './Chart.tsx';
 import {DateField} from './DateField.tsx';
 import {Distribution} from './Distribution.tsx';
 import type {EventDoc} from './model.ts';
+import {NumberField} from './NumberField.tsx';
 import {ReadLines} from './ReadLines.tsx';
 import {eventRequest} from './study.ts';
 
@@ -128,11 +129,11 @@ export function EventWindow({doc, datasets, calendars, onChange}: Props) {
         </label>
         <label title="Simulated draws behind each p-value, 19 to 20,000">
           Simulations
-          <input type="number" min={19} max={20000} step={1} value={doc.simulations} onChange={e => set({simulations: Number(e.target.value)})} />
+          <NumberField min={19} max={20000} step={1} value={doc.simulations} onChange={simulations => set({simulations})} />
         </label>
         <label title="The same seed gives the same result">
           Seed
-          <input type="number" step={1} value={doc.seed} onChange={e => set({seed: Number(e.target.value)})} />
+          <NumberField step={1} value={doc.seed} onChange={seed => set({seed})} />
         </label>
         <button type="submit" className="primary" disabled={running || !doc.condition.trim()}>
           {running ? 'Running…' : 'Run'}

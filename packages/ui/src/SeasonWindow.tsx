@@ -5,6 +5,7 @@ import {type Correction, figureKey, figureName, formatDifference, formatValue, H
 import {DateField} from './DateField.tsx';
 import {ReadLines} from './ReadLines.tsx';
 import {SEASON_TIMEFRAMES, type SeasonDoc} from './model.ts';
+import {NumberField} from './NumberField.tsx';
 import {Select} from './Select.tsx';
 
 interface Props {
@@ -108,11 +109,11 @@ export function SeasonWindow({doc, datasets, calendars, onChange}: Props) {
         </label>
         <label title="Simulated draws behind each p-value, 999 to 99,999">
           Simulations
-          <input type="number" min={999} max={99999} step={1} value={doc.simulations} onChange={e => set({simulations: Number(e.target.value)})} />
+          <NumberField min={999} max={99999} step={1} value={doc.simulations} onChange={simulations => set({simulations})} />
         </label>
         <label title="The same seed gives the same result">
           Seed
-          <input type="number" step={1} value={doc.seed} onChange={e => set({seed: Number(e.target.value)})} />
+          <NumberField step={1} value={doc.seed} onChange={seed => set({seed})} />
         </label>
         <button type="submit" className="primary" disabled={running || !allowed.includes(doc.timeframe)}>
           {running ? 'Running…' : 'Run'}

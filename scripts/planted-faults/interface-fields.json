@@ -1,8 +1,9 @@
 {
-  "about": "The date and number fields of the interface: what is typed stays in the field, and only a whole value in range is handed on.",
+  "about": "The date and number fields of the interface: what is typed stays in the field, and a field that is empty or half typed hands on nothing.",
   "tests": [
     "packages/ui/test/dates.test.ts",
-    "packages/ui/test/dateFields.test.tsx"
+    "packages/ui/test/dateFields.test.tsx",
+    "packages/ui/test/numberFields.test.tsx"
   ],
   "faults": [
     {
@@ -46,6 +47,54 @@
       "file": "packages/ui/src/DateField.tsx",
       "old": "onBlur={() => setTyped(null)}",
       "new": "onBlur={() => (setTyped(null), shown !== undefined && value === undefined && onChange(shown))}"
+    },
+    {
+      "name": "an emptied number field is taken as 0",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "if (isNumber(text)) onChange(Number(text));",
+      "new": "onChange(Number(text));"
+    },
+    {
+      "name": "a number field is given back the number held while it is typed in",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "value={typed ?? value}",
+      "new": "value={value}"
+    },
+    {
+      "name": "a number field left empty stays empty",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "        setTyped(null);\n      }}\n    />",
+      "new": "      }}\n    />"
+    },
+    {
+      "name": "a number outside the range is dropped without a word",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "if (isNumber(text)) onChange(Number(text));",
+      "new": "if (isNumber(text) && (rest.max === undefined || Number(text) <= rest.max)) onChange(Number(text));"
+    },
+    {
+      "name": "the setting of an indicator is not taken from its field",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "onChange={n => setDraft({...draft, params: {...draft.params, [p.key]: n}})}",
+      "new": "onChange={() => setDraft({...draft, params: {...draft.params, [p.key]: p.default}})}"
+    },
+    {
+      "name": "the seed of a seasonality grid is taken as its simulations",
+      "file": "packages/ui/src/SeasonWindow.tsx",
+      "old": "onChange={seed => set({seed})}",
+      "new": "onChange={seed => set({simulations: seed})}"
+    },
+    {
+      "name": "a number field left empty keeps the last number passed on the way",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "        if (typed !== null && !isNumber(typed) && value !== before.current) onChange(before.current);\n",
+      "new": ""
+    },
+    {
+      "name": "a number field goes back to a number from an earlier edit",
+      "file": "packages/ui/src/NumberField.tsx",
+      "old": "        if (typed === null) before.current = value;\n",
+      "new": ""
     }
   ]
 }

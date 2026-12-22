@@ -14,6 +14,7 @@ import {
   type Weekday,
 } from '@latticine/core';
 import {api, ApiError, type DatasetInfo, type Entry, type SettingsInfo, type Source} from './api.ts';
+import {NumberField} from './NumberField.tsx';
 import {Select} from './Select.tsx';
 import {applyTheme, type Theme, THEMES} from './theme.ts';
 
@@ -580,7 +581,7 @@ function HolidayRow({index, entry, onChange, onRemove}: {index: number; entry: H
       {kind === 'once' && <input type="date" aria-label="Date" value={typeof entry === 'string' ? entry : ''} onChange={e => onChange(e.target.value)} />}
       {kind === 'easter' && typeof entry !== 'string' && 'easter' in entry && (
         <label>
-          <input type="number" className="short" min={-60} max={60} step={1} value={entry.easter} onChange={e => onChange({...entry, easter: Math.trunc(Number(e.target.value))})} /> days from Easter Sunday
+          <NumberField className="short" min={-60} max={60} step={1} value={entry.easter} onChange={n => onChange({...entry, easter: Math.trunc(n)})} /> days from Easter Sunday
         </label>
       )}
       {kind === 'nth' && typeof entry !== 'string' && 'month' in entry && (
