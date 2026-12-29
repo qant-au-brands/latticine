@@ -230,10 +230,10 @@ simulator must still fill on real prices.
 **Rolling statistics:**
 
 - Quantiles (the median and percentile rank are built).
-- The spread's z-score as one indicator; cointegration test statistics. (Pearson, Spearman,
-  Kendall, distance, partial, auto and trend correlation, R², covariance, and the least squares
-  line of one series on another with its slope, intercept, residual and standard error, are
-  built, as expression functions.)
+- The spread's z-score as one indicator; cointegration test statistics. (Pearson, concordance,
+  Spearman, Kendall, distance, partial, auto and trend correlation, R², covariance, and the
+  least squares line of one series on another with its slope, intercept, residual and standard
+  error, are built, as expression functions.)
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
 - Hurst exponent, fractal dimension, variance ratio, partial autocorrelation, sample entropy.

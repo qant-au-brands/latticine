@@ -4,6 +4,7 @@ import {
   autocorrelation,
   buildFrame,
   comoment,
+  concordance,
   covariance,
   distanceCorrelation,
   evaluate,
@@ -145,6 +146,43 @@ describe('correlation measures', () => {
     expect(partialCorrelation(other, [2, 1, 3], flat)).toBeNaN();
     expect(covariance(flat, other)).toBe(0);
   });
+
+  // Expected values from numpy, written from the definition of 1989 with moments that divide by n.
+  it('give the concordance correlation coefficient: how close the pairs lie to the line on which the two are equal', () => {
+    close(rolling(5, concordance, A, B), [0.507936507936508, 0.4314868804664723, 0.507936507936508, 0.46366782006920426]);
+    close(rolling(5, concordance, A, C), [0.21176470588235294, 0.08045977011494253, 0.4528301886792453, 0.1836734693877551]);
+    // A series agrees with itself, and not with itself moved or stretched, however well the two correlate.
+    expect(concordance(A, A)).toBe(1);
+    const moved = A.map(x => x + 5);
+    expect(pearson(A, moved)).toBeCloseTo(1, 12);
+    // Moved by d, it is twice the variance over twice the variance plus d squared.
+    expect(concordance(A, moved)).toBeCloseTo((2 * comoment(A, A)) / (2 * comoment(A, A) + A.length * 25), 12);
+    expect(concordance(A, A.map(x => 2 * x))).toBeLessThan(0.6);
+    expect(concordance(A, A.map(x => -x))).toBeLessThan(0);
+  });
+
+  it("keep the concordance no further from 0 than Pearson's, of the same sign, and the same turned round", () => {
+    const falling = B.map(x => -x);
+    for (const [a, b] of [[A, B], [A, C], [B, C], [A, falling]] as const) {
+      for (let k = 0; k + 5 <= a.length; k++) {
+        const [x, y] = [a.slice(k, k + 5), b.slice(k, k + 5)];
+        const [agreed, straight] = [concordance(x, y), pearson(x, y)];
+        expect(Math.abs(agreed)).toBeLessThanOrEqual(Math.abs(straight));
+        expect(Math.sign(agreed)).toBe(Math.sign(straight));
+        expect(concordance(y, x)).toBe(agreed);
+      }
+    }
+  });
+
+  it('give a concordance of 0 for a flat series, and none for two that are flat at one value', () => {
+    const flat = [0.1, 0.1, 0.1];
+    const other = [1, 3, 2];
+    expect(concordance(flat, [0.1, 0.1, 0.1])).toBeNaN();
+    expect(concordance([5, 5, 5], [5, 5, 5])).toBeNaN();
+    expect(concordance(flat, [0.2, 0.2, 0.2])).toBeCloseTo(0, 12);
+    expect(concordance(flat, other)).toBeCloseTo(0, 12);
+    expect(concordance(other, flat)).toBeCloseTo(0, 12);
+  });
 });
 
 /*
@@ -284,6 +322,9 @@ describe('correlation in expressions', () => {
     same(values('trendCorrel(H, 5)'), pad(5, rolling(5, trendCorrelation, A)));
     same(values('rsquared(H, L, 5)'), pad(5, rolling(5, (a, b) => pearson(a!, b!) ** 2, A, B)));
     same(values('covar(H, L, 5)'), pad(5, rolling(5, covariance, A, B)));
+    same(values('concord(H, L, 5)'), pad(5, rolling(5, concordance, A, B)));
+    same(values('concord(H, H, 5)'), pad(5, [1, 1, 1, 1]));
+    expect(values('concord(L * 0 + 0.1, H * 0 + 0.1, 3)').every(Number.isNaN)).toBe(true);
   });
 
   it('runs the least squares line of a on b over a rolling window', () => {
@@ -319,7 +360,7 @@ describe('correlation in expressions', () => {
     windows.forEach(w => (expected[w.at(-1)!] = pearson(w.map(i => A[i]!), w.map(i => B[i]!))));
     same(values(`correl(H, ${gappy}, 3)`), expected);
     expect(values(`kendall(H, ${gappy}, 3)`).map(v => !Number.isNaN(v))).toEqual(expected.map(v => !Number.isNaN(v)));
-    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope]] as const) {
+    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope], ['concord', concordance]] as const) {
       const over = new Array(8).fill(NaN);
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
@@ -334,6 +375,7 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('spearman(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('alpha(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('orthoBeta(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('concord(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
   });
 });

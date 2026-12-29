@@ -260,6 +260,36 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "orthogonalSlope),",
       "new": "lineSlope),"
+    },
+    {
+      "name": "concordance: the gap between the two means is left out",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "(aa + bb + a.length * (ma - mb) ** 2)",
+      "new": "(aa + bb)"
+    },
+    {
+      "name": "concordance: the gap between the means is counted once, not once a value",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "a.length * (ma - mb) ** 2",
+      "new": "(ma - mb) ** 2"
+    },
+    {
+      "name": "concordance: the covariance is counted once, not twice",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "clamp1((2 * ab) / (aa + bb",
+      "new": "clamp1((1 * ab) / (aa + bb"
+    },
+    {
+      "name": "concordance: unknown for two flat series unless they are flat at one value",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "if (flat(a) && flat(b) && a[0] === b[0]) return NaN;",
+      "new": "if (flat(a) && flat(b) && a[0] !== b[0]) return NaN;"
+    },
+    {
+      "name": "concord gives Pearson's correlation",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "two are equal', concordance),",
+      "new": "two are equal', pearson),"
     }
   ]
 }

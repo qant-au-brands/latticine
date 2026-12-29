@@ -306,6 +306,7 @@ describe('expressions on the sample data', () => {
       'H4.high[1] - D1.low',
       'resid(close, XAUUSD.close, 40) / stdErr(close, XAUUSD.close, 40) + alpha(pctChange(close), pctChange(XAUUSD.close), 30)',
       'orthoBeta(log(close), log(XAUUSD.close), 60)',
+      'concord(close, SMA(20), 50)',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

@@ -233,3 +233,18 @@ export function trendCorrelation(values: Values): number {
   if (line.length !== values.length) line = Float64Array.from({length: values.length}, (_, i) => i);
   return pearson(values, line);
 }
+
+/**
+ * The concordance correlation coefficient (Lin, 1989): how close the pairs lie to the line on
+ * which the two are equal, where Pearson's asks only for some straight line. Twice the covariance
+ * over the two variances plus the squared gap between the means, each dividing by n as the paper
+ * has it. It is Pearson's made smaller by any difference in level or in spread, so it is never
+ * further from 0, and 1 only when the two series are the same.
+ */
+export function concordance(a: Values, b: Values): number {
+  if (flat(a) && flat(b) && a[0] === b[0]) return NaN;
+  const ma = meanOf(a);
+  const mb = meanOf(b);
+  const {ab, aa, bb} = aboutMeans(a, ma, b, mb);
+  return clamp1((2 * ab) / (aa + bb + a.length * (ma - mb) ** 2));
+}

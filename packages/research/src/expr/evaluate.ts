@@ -2,7 +2,7 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, concordance, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
 import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
@@ -849,6 +849,7 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   },
   rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),
   covar: correlation('covar(a, b, period): the sample covariance of a and b over the period', covariance),
+  concord: correlation('concord(a, b, period): the concordance correlation coefficient of a and b over the period, how close they lie to the line on which the two are equal', concordance),
   // The least squares line of a on b, a = alpha + beta * b, over the same windows; see stats/leastSquares.ts.
   beta: correlation('beta(a, b, period): the slope of the least squares line of a on b over the period, their covariance over the variance of b', lineSlope),
   alpha: correlation('alpha(a, b, period): the intercept of the least squares line of a on b over the period', lineIntercept),
