@@ -87,8 +87,8 @@ The indicators that are thin today are finished, and the most useful missing one
 
 | Step | What it delivers |
 |---|---|
-| 1.1 | A copyable expression in each indicator's settings box, updated as the fields change |
-| 1.2 | Descriptor additions: a time parameter, the bar's time as an input, horizontal reference levels, and shading between two outputs |
+| 1.1 | In place: a copyable expression in each indicator's settings box, updated as the fields change |
+| 1.2 | Descriptor additions: a time parameter, the bar's time as an input, horizontal reference levels, and shading between two outputs. In place: the reference levels, drawn across an oscillator's pane, and the shading, drawn between the lines of a band |
 | 1.3 | Ichimoku Cloud in full: displacement, the lagging span, the filled cloud, spans drawn ahead of the last bar, columns that never look ahead, and a reading |
 | 1.4 | Choppiness Index levels with trending and choppy outputs; Squeeze Momentum with an output for the bar the squeeze releases; Elder-Ray with its average shown |
 | 1.5 | Anchored VWAP: anchored to a date and time, to the start of each session, week or month, or to the highest high or lowest low of N bars, with deviation bands |
