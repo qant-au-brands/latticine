@@ -1,11 +1,12 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, the orders two settings must keep, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, the orders two settings must keep, an output worked from another output, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
     "packages/ta/test/descriptors.test.ts",
     "packages/research/test/expr.test.ts",
-    "packages/ui/test/panes.test.ts"
+    "packages/ui/test/panes.test.ts",
+    "packages/research/test/schemas.test.ts"
   ],
   "faults": [
     {
@@ -281,8 +282,8 @@
     {
       "name": "a mark of an indicator counts as a line to shade from",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "{line: out.kind === undefined || out.kind === 'number', apart:",
-      "new": "{line: true, apart:"
+      "old": "{line: out.kind === undefined || out.kind === 'number', mark:",
+      "new": "{line: true, mark:"
     },
     {
       "name": "a fill between lines of two panes passes the check",
@@ -293,8 +294,8 @@
     {
       "name": "the pane of an output is not taken into the check of a fill",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "apart: out.pane === 'separate'});",
-      "new": "apart: false});"
+      "old": "apart: out.pane === 'separate', worked:",
+      "new": "apart: false, worked:"
     },
     {
       "name": "a fill between a line and itself passes the check",
@@ -331,6 +332,120 @@
       "file": "packages/ta/indicators/donchian.json",
       "old": "\"between\": [\n        \"upper\",\n        \"lower\"\n      ]",
       "new": "\"between\": [\n        \"upper\",\n        \"middle\"\n      ]"
+    },
+    {
+      "name": "an output worked as above a setting is true at the setting itself",
+      "file": "packages/ta/src/registry.ts",
+      "old": "(w.test === 'above' ? value > w.level : value < w.level)",
+      "new": "(w.test === 'above' ? value >= w.level : value < w.level)"
+    },
+    {
+      "name": "an output worked as below a setting is true at the setting itself",
+      "file": "packages/ta/src/registry.ts",
+      "old": "(w.test === 'above' ? value > w.level : value < w.level)",
+      "new": "(w.test === 'above' ? value > w.level : value <= w.level)"
+    },
+    {
+      "name": "an output worked from a line is false where the line has no value",
+      "file": "packages/ta/src/registry.ts",
+      "old": "} else out[w.key] = Number.isNaN(value) ? NaN : (w.test",
+      "new": "} else out[w.key] = (w.test"
+    },
+    {
+      "name": "a worked output reads no level where the settings do not hold it",
+      "file": "packages/ta/src/registry.ts",
+      "old": "Number(params[name.slice(1)] ?? d.params.find(p => p.key === name.slice(1))!.default)",
+      "new": "Number(params[name.slice(1)])"
+    },
+    {
+      "name": "a fall is marked on every false bar",
+      "file": "packages/ta/src/registry.ts",
+      "old": "was === 1 && value === 0 ? 1 : 0;",
+      "new": "value === 0 ? 1 : 0;"
+    },
+    {
+      "name": "the first bar with a value is said to be no fall",
+      "file": "packages/ta/src/registry.ts",
+      "old": "out[w.key] = was === undefined || Number.isNaN(value) ? NaN : was === 1",
+      "new": "out[w.key] = Number.isNaN(value) ? NaN : was === 1"
+    },
+    {
+      "name": "a fall remembers a bar that had no value",
+      "file": "packages/ta/src/registry.ts",
+      "old": "        if (!Number.isNaN(value)) before.set(w.key, value);\n",
+      "new": "        before.set(w.key, value);\n"
+    },
+    {
+      "name": "two runs of an indicator share what a fall remembers",
+      "file": "packages/ta/src/registry.ts",
+      "old": "function reader(d: IndicatorDescriptor, withReading: boolean, params: Record<string, ParamValue>) {\n  const worked = workedOutputs(d, params);\n  /** What each output that marks a fall read on the last bar it had a value. */\n  const before = new Map<string, number>();\n",
+      "new": "const before = new Map<string, number>();\nfunction reader(d: IndicatorDescriptor, withReading: boolean, params: Record<string, ParamValue>) {\n  const worked = workedOutputs(d, params);\n"
+    },
+    {
+      "name": "an output worked from another may be a number",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (out!.kind !== 'bool') fault(`${at}.kind`, \"an output worked from another is true or false, so it must be 'bool'\");\n",
+      "new": ""
+    },
+    {
+      "name": "an output worked from another may read a field as well",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (out!.from !== undefined) fault(`${at}.from`, 'an output worked from another reads no field of the class');\n",
+      "new": ""
+    },
+    {
+      "name": "an output may be worked from one that is itself worked",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    else if (read.worked) fault(here, `${source} is itself worked from another output`);\n",
+      "new": ""
+    },
+    {
+      "name": "above and below may read a true or false output, and a fall a number",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    else if (form === 'falls' ? !read.mark : !read.line) fault(here, `${source} is not ${form === 'falls' ? 'true or false' : 'a number'}`);\n",
+      "new": ""
+    },
+    {
+      "name": "a worked output may read against a choice",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "      if (!numbers.has((given[1] as string).slice(1))) fault(here,",
+      "new": "      if (!keys.has((given[1] as string).slice(1))) fault(here,"
+    },
+    {
+      "name": "a worked output may name an output that is not there",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (!read) fault(here, `${source} names no output`);\n    else if (read.worked)",
+      "new": "    if (!read) return;\n    else if (read.worked)"
+    },
+    {
+      "name": "a worked output with two ways of working it is taken by its first",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (forms.length !== 1 || (form !== 'above' && form !== 'below' && form !== 'falls')) {",
+      "new": "    if (form !== 'above' && form !== 'below' && form !== 'falls') {"
+    },
+    {
+      "name": "a worked output is counted among those that must name a field",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "Array.isArray(o.outputs) ? o.outputs.filter(x => !isWorked(x)) : [];",
+      "new": "Array.isArray(o.outputs) ? o.outputs : [];"
+    },
+    {
+      "name": "the schema lets a worked output be a number",
+      "file": "schemas/indicator.schema.json",
+      "old": "          \"required\": [\"kind\"],\n          \"properties\": {\"kind\": {\"const\": \"bool\"}, \"from\": false}\n",
+      "new": "          \"properties\": {\"from\": false}\n"
+    },
+    {
+      "name": "the schema lets a worked output read a field as well",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"properties\": {\"kind\": {\"const\": \"bool\"}, \"from\": false}",
+      "new": "\"properties\": {\"kind\": {\"const\": \"bool\"}}"
+    },
+    {
+      "name": "the schema lets a worked output read against a number written out",
+      "file": "schemas/indicator.schema.json",
+      "old": "{\"type\": \"string\", \"pattern\": \"^\\\\$[a-zA-Z][a-zA-Z0-9]*$\"}]\n    },\n    \"level\"",
+      "new": "{}]\n    },\n    \"level\""
     }
   ]
 }

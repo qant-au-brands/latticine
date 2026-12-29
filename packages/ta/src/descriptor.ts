@@ -70,6 +70,8 @@ export interface OutputDescriptor {
   label: string;
   /** The field of an object result to read; left out when the result is a single number. */
   from?: string;
+  /** For a true or false output that is not read from the class but worked from another output (see {@link WhenDescriptor}). */
+  when?: WhenDescriptor;
   style?: 'line' | 'histogram';
   /** 'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default. */
   kind?: 'number' | 'bool' | 'signal';
@@ -88,9 +90,23 @@ export interface OutputDescriptor {
 }
 
 /**
+ * How a true or false output is worked from another output of the same indicator, one that is
+ * read from the class:
+ * - `{"above": [output, "$key"]}`: true where that output is above the numeric parameter `key`,
+ *   false at it and under it;
+ * - `{"below": [output, "$key"]}`: true where it is below the parameter, false at it and over it;
+ * - `{"falls": output}`: true on the first bar a true or false output is false after a bar on
+ *   which it was true. The first bar that output has a value has none here, since what the bar
+ *   before it held is not known.
+ * It has no value where the output it reads has none.
+ */
+export type WhenDescriptor = {above: [string, string]} | {below: [string, string]} | {falls: string};
+
+/**
  * A horizontal line across the indicator's pane, to read its values against: at a number, or at
- * the value of a numeric parameter (`"$key"`), so that the line follows the setting. A number is
- * a threshold the class itself reads against, as the file builds it: a test fails on any other.
+ * the value of a numeric parameter (`"$key"`), so that the line follows the setting. No level is
+ * made up: it is a threshold the class itself reads against, as the file builds it, or a setting
+ * that an output of the file is worked against. A test fails on any other.
  */
 export interface LevelDescriptor {
   value: number | string;
@@ -124,7 +140,8 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
-const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'style', 'kind', 'pane', 'lookAhead']);
+const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'lookAhead']);
+const SETTING = /^\$[a-zA-Z][a-zA-Z0-9]*$/;
 const LEVEL_FIELDS = new Set(['value', 'label']);
 
 /** The schema's rules, checked by hand so no validator library is needed. Returns the faults found. */
@@ -238,8 +255,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   else o.construct.forEach((v, i) => checkValue(v, `.construct[${i}]`));
 
   const outKeys = new Set<string>();
-  /** Each output by its key: whether it is a number, and whether it has a pane apart from the indicator's. */
-  const drawn = new Map<string, {line: boolean; apart: boolean}>();
+  /** Each output by its key: whether it is a number or true or false, whether it has a pane apart from the indicator's, and whether it is worked from another. */
+  const drawn = new Map<string, {line: boolean; mark: boolean; apart: boolean; worked: boolean}>();
   if (!Array.isArray(o.outputs) || o.outputs.length === 0) fault('.outputs', 'must list at least one output');
   else
     o.outputs.forEach((out: Record<string, unknown>, i) => {
@@ -251,7 +268,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
       else {
         outKeys.add(out.key);
-        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', apart: out.pane === 'separate'});
+        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', mark: out.kind === 'bool', apart: out.pane === 'separate', worked: out.when !== undefined});
       }
       if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
       if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
@@ -264,9 +281,43 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         else if (i === 0) fault(`${at}.pane`, 'the first output is read when no field is named, and is drawn where the indicator is');
       }
     });
-  if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown> | null) => typeof x === 'object' && x !== null && x.from === undefined)) {
+  // An output worked from another reads no field, so it is not counted among those that must name one.
+  const isWorked = (x: Record<string, unknown> | null) => typeof x === 'object' && x !== null && x.when !== undefined;
+  const fromClass: (Record<string, unknown> | null)[] = Array.isArray(o.outputs) ? o.outputs.filter(x => !isWorked(x)) : [];
+  if (fromClass.length > 1 && fromClass.some(x => typeof x === 'object' && x !== null && x.from === undefined)) {
     fault('.outputs', 'an indicator with several outputs must say which field each reads');
   }
+  // How each worked output is worked, checked once every output is known: it may name one that comes after it.
+  (Array.isArray(o.outputs) ? o.outputs : []).forEach((out: Record<string, unknown> | null, i) => {
+    if (!isWorked(out)) return;
+    const at = `.outputs[${i}]`;
+    if (out!.kind !== 'bool') fault(`${at}.kind`, "an output worked from another is true or false, so it must be 'bool'");
+    if (out!.from !== undefined) fault(`${at}.from`, 'an output worked from another reads no field of the class');
+    const when = out!.when;
+    const forms = typeof when === 'object' && when !== null && !Array.isArray(when) ? Object.keys(when) : [];
+    const form = forms[0];
+    if (forms.length !== 1 || (form !== 'above' && form !== 'below' && form !== 'falls')) {
+      return fault(`${at}.when`, 'must be {"above": [output, "$key"]}, {"below": [output, "$key"]} or {"falls": output}');
+    }
+    const here = `${at}.when.${form}`;
+    const given = (when as Record<string, unknown>)[form];
+    const named = (v: unknown): v is string => typeof v === 'string' && KEY.test(v);
+    let source: string;
+    if (form === 'falls') {
+      if (!named(given)) return fault(here, 'must name an output');
+      source = given;
+    } else {
+      if (!Array.isArray(given) || given.length !== 2 || !named(given[0]) || typeof given[1] !== 'string' || !SETTING.test(given[1])) {
+        return fault(here, 'must name an output and a numeric parameter, as "$key"');
+      }
+      source = given[0];
+      if (!numbers.has((given[1] as string).slice(1))) fault(here, `${given[1] as string} names no numeric parameter`);
+    }
+    const read = drawn.get(source);
+    if (!read) fault(here, `${source} names no output`);
+    else if (read.worked) fault(here, `${source} is itself worked from another output`);
+    else if (form === 'falls' ? !read.mark : !read.line) fault(here, `${source} is not ${form === 'falls' ? 'true or false' : 'a number'}`);
+  });
 
   if (o.fills !== undefined) {
     if (!Array.isArray(o.fills)) fault('.fills', 'must be a list');

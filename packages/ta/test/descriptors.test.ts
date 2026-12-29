@@ -4,7 +4,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
-import {brokenRule, checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors, type ParamValue, type Reading, readingValue} from '../src/index.ts';
+import {brokenRule, checkDescriptor, computeIndicator, defaultParams, defineIndicator, indicators, instantiate, loadDescriptors, type ParamValue, type Reading, readingValue} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
 function walk() {
@@ -155,9 +155,10 @@ describe('indicator descriptors', () => {
       }
     }
     // Short below long in three oscillators, the three periods of the Ultimate Oscillator, the two
-    // accelerations of the Parabolic SAR, and the two thresholds of every indicator that has them.
+    // accelerations of the Parabolic SAR, the two thresholds of every indicator that has them, and
+    // the two levels of the Choppiness Index.
     expect(indicators().filter(d => d.params.some(p => p.key === 'oversold')).every(d => d.descriptor.rules?.some(r => 'atMost' in r && r.atMost.join() === 'oversold,overbought'))).toBe(true);
-    expect(rules).toBe(30);
+    expect(rules).toBe(31);
   });
 
   it('draws no line of an indicator over the price off the price scale, unless the output says so', () => {
@@ -290,10 +291,12 @@ describe('indicator descriptors', () => {
 
   it('reads against every level it draws: the reading changes there, wherever a setting puts it', () => {
     // No threshold is invented. A level is one the class is built with, so its reading changes
-    // just there: at the number, or at the setting, which is moved off its default first.
+    // just there: at the number, or at the setting, which is moved off its default first. Or it
+    // is a setting that an output of the file is worked against, true on one side of it.
     const set = indicators().filter(d => d.descriptor.levels);
-    expect(set).toHaveLength(24);
+    expect(set).toHaveLength(25);
     let checked = 0;
+    let worked = 0;
     for (const d of set) {
       const moved = (key: string, end: 'min' | 'max') => {
         const p = d.params.find(q => q.key === key) as {default: number; min: number; max: number} | undefined;
@@ -302,8 +305,13 @@ describe('indicator descriptors', () => {
       const params = {...defaultParams(d), ...moved('overbought', 'max'), ...moved('oversold', 'min')};
       const instance = instantiate(d.descriptor, params) as unknown as {calculateSignalState(result: unknown): string};
       const outputs = d.descriptor.outputs;
+      const against = outputs.flatMap(o => (o.when && 'above' in o.when ? [o.when.above[1]] : o.when && 'below' in o.when ? [o.when.below[1]] : []));
       const reading = (v: number) => instance.calculateSignalState(outputs[0]!.from === undefined ? v : Object.fromEntries(outputs.map(o => [o.from, v])));
       for (const level of d.descriptor.levels!) {
+        if (typeof level.value === 'string' && against.includes(level.value)) {
+          worked++;
+          continue;
+        }
         const value = typeof level.value === 'number' ? level.value : (params[level.value.slice(1)] as number);
         const near = [reading(value - 1e-6), reading(value), reading(value + 1e-6)];
         expect(new Set(near).size, `${d.id}: the reading is ${near[0]} on both sides of ${value}`).toBeGreaterThan(1);
@@ -311,6 +319,8 @@ describe('indicator descriptors', () => {
       }
     }
     expect(checked).toBe(48);
+    // The two levels of the Choppiness Index, which its class does not read.
+    expect(worked).toBe(2);
   });
 
   it('gives RSI, Stochastic and CCI the numbers of their classes as they come, wherever the levels are set', () => {
@@ -347,6 +357,225 @@ describe('indicator descriptors', () => {
   it('lets the perfect equity curve alone look ahead, by one bar, and only in its position', () => {
     const ahead = indicators().flatMap(d => d.outputs.filter(o => o.lookAhead).map(o => `${d.id}.${o.key} by ${o.lookAhead}`));
     expect(ahead).toEqual(['perfect-equity.position by 1']);
+  });
+});
+
+/*
+ * A true or false output can be worked from another output of the same indicator: above a
+ * setting, below one, or on the bar a true one turns false. The class knows nothing of it.
+ */
+describe('an output worked from another output', () => {
+  const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8'));
+  /** Bars with these closes. Each high and low is as given, or one above and one below the close. */
+  const made = (closes: number[], ranges: [high: number, low: number][] = []) => ({
+    t: closes.map((_, i) => i * 3600),
+    o: closes,
+    h: closes.map((c, i) => ranges[i]?.[0] ?? c + 1),
+    l: closes.map((c, i) => ranges[i]?.[1] ?? c - 1),
+    c: closes,
+    v: closes.map(() => 1000),
+    d: closes.map(() => 20260105),
+  });
+
+  // An average of one bar is the close itself, so the line is known by hand.
+  const levelled = defineIndicator({
+    ...read('sma'),
+    params: [...read('sma').params, {key: 'level', label: 'Level', type: 'number', default: 10, min: 0, max: 100}],
+    outputs: [
+      {key: 'value', label: 'SMA'},
+      {key: 'over', label: 'Over', kind: 'bool', when: {above: ['value', '$level']}},
+      {key: 'under', label: 'Under', kind: 'bool', when: {below: ['value', '$level']}},
+    ],
+  });
+  const closes = [9, 10, 11, 10.5, 9.5, 10];
+
+  it('is true above the setting and false at it or under it, and the other way for below', () => {
+    const out = computeIndicator(levelled, {period: 1, level: 10}, made(closes));
+    expect(out.value).toEqual(closes);
+    expect(out.over).toEqual([0, 0, 1, 1, 0, 0]);
+    expect(out.under).toEqual([1, 0, 0, 0, 1, 0]);
+    // The reading the class gives still comes last, after the outputs of the file.
+    expect(levelled.outputs.map(o => [o.key, o.kind])).toEqual([['value', 'number'], ['over', 'bool'], ['under', 'bool'], ['reading', 'reading']]);
+  });
+
+  it('follows the setting, and takes its default where none is given', () => {
+    const moved = computeIndicator(levelled, {period: 1, level: 9.5}, made(closes));
+    expect(moved.over).toEqual([0, 1, 1, 1, 0, 1]);
+    expect(moved.under).toEqual([1, 0, 0, 0, 0, 0]);
+    // A chart saved before the setting was there holds only the settings it had.
+    const saved = computeIndicator(levelled, {period: 1}, made(closes));
+    expect(saved.over).toEqual([0, 0, 1, 1, 0, 0]);
+    expect(saved.under).toEqual([1, 0, 0, 0, 1, 0]);
+  });
+
+  it('has no value where the output it reads has none', () => {
+    const out = computeIndicator(levelled, {period: 3, level: 10}, made([9, 10, 11, 12, 13]));
+    expect(out.value).toEqual([null, null, 10, 11, 12]);
+    expect(out.over).toEqual([null, null, 0, 1, 1]);
+    expect(out.under).toEqual([null, null, 0, 0, 0]);
+  });
+
+  it('has no value where the class gives a result without the field it reads', () => {
+    // Stochastic RSI gives its raw value some bars before its two smoothed lines.
+    const stoch = read('stoch-rsi');
+    const lined = defineIndicator({
+      ...stoch,
+      params: [...stoch.params, {key: 'level', label: 'Level', type: 'number', default: 0.5, min: 0, max: 1}],
+      outputs: [
+        ...stoch.outputs,
+        {key: 'high', label: 'High', kind: 'bool', when: {above: ['k', '$level']}},
+        {key: 'low', label: 'Low', kind: 'bool', when: {below: ['k', '$level']}},
+        // Read as true or false, %K stands in for a field that comes late: it is 1 or 0 only at its ends.
+        {key: 'left', label: 'Left', kind: 'bool', when: {falls: 'k'}},
+      ],
+    });
+    const out = computeIndicator(lined, defaultParams(lined), bars);
+    const first = out.k!.findIndex(v => v !== null);
+    expect(first).toBeGreaterThan(out.value!.findIndex(v => v !== null));
+    const k = out.k as (number | null)[];
+    expect(out.high).toEqual(k.map(v => (v === null ? null : v > 0.5 ? 1 : 0)));
+    expect(out.low).toEqual(k.map(v => (v === null ? null : v < 0.5 ? 1 : 0)));
+    // A fall reads the last bar that had a value, and has none itself on the first of them.
+    let was: number | null = null;
+    const left = k.map(v => {
+      if (v === null) return null;
+      const fell = was === null ? null : was === 1 && v === 0 ? 1 : 0;
+      was = v;
+      return fell;
+    });
+    expect(out.left).toEqual(left);
+    expect(left.slice(0, first + 1).every(v => v === null)).toBe(true);
+    expect(left.filter(v => v === 0).length).toBeGreaterThan(400);
+  });
+
+  it('is worked on a single series as on bars', () => {
+    const step = levelled.createSeries({period: 1, level: 10});
+    expect(closes.map(step).map(r => r && {value: r.value, over: r.over, under: r.under})).toEqual([
+      {value: 9, over: 0, under: 1},
+      {value: 10, over: 0, under: 0},
+      {value: 11, over: 1, under: 0},
+      {value: 10.5, over: 1, under: 0},
+      {value: 9.5, over: 0, under: 1},
+      {value: 10, over: 0, under: 0},
+    ]);
+  });
+
+  // An inside bar is one whose high is under the high before it and whose low is over the low before it.
+  const ending = defineIndicator({
+    ...read('inside-bar'),
+    outputs: [
+      {key: 'value', label: 'Inside Bar', kind: 'bool'},
+      {key: 'ended', label: 'Ended', kind: 'bool', when: {falls: 'value'}},
+    ],
+  });
+  const flat = (n: number) => new Array<number>(n).fill(5);
+  const ranges: [number, number][] = [[10, 0], [12, -2], [11, -1], [10, 0], [13, -3], [14, -4], [13, -3], [15, -5]];
+
+  it('is true on the first bar a true output is false, and on no other', () => {
+    const out = computeIndicator(ending, {}, made(flat(8), ranges));
+    expect(out.value).toEqual([null, 0, 1, 1, 0, 0, 1, 0]);
+    // The first bar with a value has none here: what the bar before it held is not known.
+    expect(out.ended).toEqual([null, null, 0, 0, 1, 0, 0, 1]);
+  });
+
+  it('starts each run with nothing remembered from the run before', () => {
+    // The first run ends on a true bar. The next begins on a false one, which is not a fall.
+    const first = computeIndicator(ending, {}, made(flat(3), ranges.slice(0, 3)));
+    expect(first.value).toEqual([null, 0, 1]);
+    const second = computeIndicator(ending, {}, made(flat(3), [[10, 0], [12, -2], [13, -3]]));
+    expect(second.value).toEqual([null, 0, 0]);
+    expect(second.ended).toEqual([null, null, 0]);
+    // Two runs side by side do not share what they remember either.
+    const [a, b] = [ending.create({}), ending.create({})];
+    const bar = ([high, low]: [number, number]) => ({open: 5, high, low, close: 5, volume: 1000, day: 20260105});
+    expect([[10, 0], [9, 1]].map(r => a(bar(r as [number, number])))).toEqual([null, {value: 1, ended: NaN}]);
+    expect([[10, 0], [12, -2]].map(r => b(bar(r as [number, number])))).toEqual([null, {value: 0, ended: NaN}]);
+    expect(a(bar([12, -2]))).toEqual({value: 0, ended: 1});
+    expect(b(bar([13, -3]))).toEqual({value: 0, ended: 0});
+  });
+
+  it('gives the Choppiness Index its two levels as settings, with an output for each side', () => {
+    const chop = indicators().find(d => d.id === 'chop')!;
+    expect(chop.params.map(p => [p.key, p.default])).toEqual([['period', 14], ['choppy', 61.8], ['trending', 38.2]]);
+    expect(chop.descriptor.rules).toEqual([{atMost: ['trending', 'choppy']}]);
+    expect(chop.descriptor.levels).toEqual([
+      {value: '$choppy', label: 'Choppy'},
+      {value: '$trending', label: 'Trending'},
+    ]);
+    expect(chop.outputs.map(o => [o.key, o.kind])).toEqual([['value', 'number'], ['choppy', 'bool'], ['trending', 'bool']]);
+
+    // The line is the library's own, whatever the levels: a chart saved with the period alone reads as it did.
+    const plain = new library.CHOP(14);
+    const line = bars.t.map((_, i) => plain.add({high: bars.h[i]!, low: bars.l[i]!, close: bars.c[i]!}) ?? null);
+    expect(computeIndicator(chop, {period: 14}, bars).value).toEqual(line);
+
+    // The levels are put where the line spends its time, so each output is true on some bars and false on others.
+    const sorted = line.filter((v): v is number => v !== null).sort((x, y) => x - y);
+    const [low, high] = [sorted[Math.floor(sorted.length / 4)]!, sorted[Math.floor((sorted.length * 3) / 4)]!];
+    const out = computeIndicator(chop, {period: 14, choppy: high, trending: low}, bars);
+    expect(out.value).toEqual(line);
+    expect(out.choppy).toEqual(line.map(v => (v === null ? null : v > high ? 1 : 0)));
+    expect(out.trending).toEqual(line.map(v => (v === null ? null : v < low ? 1 : 0)));
+    // Each level is itself a value of the line, and that bar is on neither side of it.
+    expect(out.choppy![line.indexOf(high)]).toBe(0);
+    expect(out.trending![line.indexOf(low)]).toBe(0);
+    for (const side of [out.choppy!, out.trending!]) {
+      expect(side.filter(v => v === 1).length).toBeGreaterThan(100);
+      expect(side.filter(v => v === 0).length).toBeGreaterThan(100);
+    }
+  });
+
+  it('is refused where the file does not say how to work it', () => {
+    const sma = read('sma');
+    const base = {...sma, params: [...sma.params, {key: 'level', label: 'Level', type: 'number', default: 10, min: 0, max: 100}]};
+    const worked = (when: unknown, more: object = {kind: 'bool'}) => checkDescriptor({...base, outputs: [{key: 'value', label: 'SMA'}, {key: 'over', label: 'Over', ...more, when}]});
+    expect(worked({above: ['value', '$level']})).toEqual([]);
+    expect(worked({below: ['value', '$level']})).toEqual([]);
+    const forms = '.outputs[1].when: must be {"above": [output, "$key"]}, {"below": [output, "$key"]} or {"falls": output}';
+    expect(worked('above')).toEqual([expect.stringContaining(forms)]);
+    expect(worked(['value', '$level'])).toEqual([expect.stringContaining(forms)]);
+    expect(worked({})).toEqual([expect.stringContaining(forms)]);
+    expect(worked({rises: 'value'})).toEqual([expect.stringContaining(forms)]);
+    expect(worked({above: ['value', '$level'], below: ['value', '$level']})).toEqual([expect.stringContaining(forms)]);
+    const pair = '.outputs[1].when.above: must name an output and a numeric parameter, as "$key"';
+    expect(worked({above: 'value'})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({above: ['value']})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({above: ['value', '$level', '$level']})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({above: ['value', 10]})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({above: ['value', 'level']})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({above: [5, '$level']})).toEqual([expect.stringContaining(pair)]);
+    expect(worked({below: ['nope', '$level']})).toEqual([expect.stringContaining('.outputs[1].when.below: nope names no output')]);
+    expect(worked({below: ['value', '$nope']})).toEqual([expect.stringContaining('.outputs[1].when.below: $nope names no numeric parameter')]);
+    expect(worked({above: ['over', '$level']})).toEqual([expect.stringContaining('.outputs[1].when.above: over is itself worked from another output')]);
+    // It is true or false, and says so; it reads no field of the class.
+    expect(worked({above: ['value', '$level']}, {})).toEqual([expect.stringContaining(".outputs[1].kind: an output worked from another is true or false, so it must be 'bool'")]);
+    expect(worked({above: ['value', '$level']}, {kind: 'number'})).toEqual([expect.stringContaining(".outputs[1].kind: an output worked from another is true or false, so it must be 'bool'")]);
+    expect(worked({above: ['value', '$level']}, {kind: 'bool', from: 'value'})).toEqual([expect.stringContaining('.outputs[1].from: an output worked from another reads no field of the class')]);
+    // A choice is no level to read against.
+    const bands = read('abands');
+    const banded = (when: unknown) => checkDescriptor({...bands, outputs: [...bands.outputs, {key: 'over', label: 'Over', kind: 'bool', when}]});
+    expect(banded({above: ['upper', '$width']})).toEqual([]);
+    expect(banded({above: ['upper', '$smoothing']})).toEqual([expect.stringContaining('.outputs[3].when.above: $smoothing names no numeric parameter')]);
+
+    // Above and below read a number; a fall reads a true or false output.
+    const squeeze = read('squeeze');
+    const squeezed = (when: unknown) => checkDescriptor({...squeeze, outputs: [...squeeze.outputs.slice(0, 2), {key: 'ended', label: 'Ended', kind: 'bool', when}]});
+    expect(squeezed({falls: 'isSqueezed'})).toEqual([]);
+    expect(squeezed({above: ['momentum', '$bb']})).toEqual([]);
+    expect(squeezed({falls: 'momentum'})).toEqual([expect.stringContaining('.outputs[2].when.falls: momentum is not true or false')]);
+    expect(squeezed({above: ['isSqueezed', '$bb']})).toEqual([expect.stringContaining('.outputs[2].when.above: isSqueezed is not a number')]);
+    expect(squeezed({falls: 'nope'})).toEqual([expect.stringContaining('.outputs[2].when.falls: nope names no output')]);
+    expect(squeezed({falls: 5})).toEqual([expect.stringContaining('.outputs[2].when.falls: must name an output')]);
+    expect(squeezed({falls: ['isSqueezed']})).toEqual([expect.stringContaining('.outputs[2].when.falls: must name an output')]);
+    expect(squeezed({falls: 'ended'})).toEqual([expect.stringContaining('.outputs[2].when.falls: ended is itself worked from another output')]);
+  });
+
+  it('leaves an indicator with one output from its class free to name no field for it', () => {
+    // Several outputs read from the class must each say which field; those worked from another read none.
+    const sma = read('sma');
+    const two = (second: object) => checkDescriptor({...sma, outputs: [{key: 'value', label: 'SMA'}, second]});
+    expect(two({key: 'over', label: 'Over', kind: 'bool', when: {above: ['value', '$period']}})).toEqual([]);
+    expect(two({key: 'other', label: 'Other'})).toEqual([expect.stringContaining('an indicator with several outputs must say which field each reads')]);
   });
 });
 

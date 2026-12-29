@@ -60,25 +60,55 @@ export interface IndicatorDef {
 /** The descriptors folder, `packages/ta/indicators`. */
 export const INDICATOR_DIR = fileURLToPath(new URL('../indicators', import.meta.url));
 
-function reader(d: IndicatorDescriptor, withReading: boolean) {
+/** An output worked from another (see the descriptor's `when`), with its level read from the settings. */
+type Worked = {key: string; from: string} & ({test: 'falls'} | {test: 'above' | 'below'; level: number});
+
+function workedOutputs(d: IndicatorDescriptor, params: Record<string, ParamValue>): Worked[] {
+  // A chart saved before a setting was there does not hold it, so it takes the default.
+  const setting = (name: string) => Number(params[name.slice(1)] ?? d.params.find(p => p.key === name.slice(1))!.default);
+  return d.outputs.flatMap((o): Worked[] => {
+    if (!o.when) return [];
+    if ('falls' in o.when) return [{key: o.key, from: o.when.falls, test: 'falls'}];
+    const [test, [from, level]] = 'above' in o.when ? (['above', o.when.above] as const) : (['below', o.when.below] as const);
+    return [{key: o.key, from, test, level: setting(level)}];
+  });
+}
+
+/**
+ * Reads what the class gives for one input into the outputs. One is made for each run, with its
+ * settings: an output that marks a fall remembers the bar before, and two runs must not share it.
+ */
+function reader(d: IndicatorDescriptor, withReading: boolean, params: Record<string, ParamValue>) {
+  const worked = workedOutputs(d, params);
+  /** What each output that marks a fall read on the last bar it had a value. */
+  const before = new Map<string, number>();
   return (indicator: IndicatorInstance, result: unknown): Record<string, number> | null => {
     if (result === null || result === undefined) return null;
     const out: Record<string, number> = {};
     for (const o of d.outputs) {
+      if (o.when) continue;
       const raw = o.from === undefined ? result : (result as Record<string, unknown>)[o.from];
       out[o.key] = typeof raw === 'boolean' ? (raw ? 1 : 0) : typeof raw === 'number' ? raw : NaN;
+    }
+    for (const w of worked) {
+      const value = out[w.from]!;
+      if (w.test === 'falls') {
+        const was = before.get(w.key);
+        out[w.key] = was === undefined || Number.isNaN(value) ? NaN : was === 1 && value === 0 ? 1 : 0;
+        if (!Number.isNaN(value)) before.set(w.key, value);
+      } else out[w.key] = Number.isNaN(value) ? NaN : (w.test === 'above' ? value > w.level : value < w.level) ? 1 : 0;
     }
     if (withReading) out.reading = readingValue(indicator.getSignal!().state as Reading);
     return out;
   };
 }
 
-function define(d: IndicatorDescriptor): IndicatorDef {
+/** The indicator a descriptor describes, ready to run. The descriptor is one that has passed its checks. */
+export function defineIndicator(d: IndicatorDescriptor): IndicatorDef {
   const sample = instantiate(d);
   const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number', ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})}));
   const withReading = typeof sample.getSignal === 'function';
   if (withReading) outputs.push({key: 'reading', label: 'Reading', kind: 'reading'});
-  const read = reader(d, withReading);
   const input = sample.inputShape;
   return {
     id: d.id,
@@ -92,6 +122,7 @@ function define(d: IndicatorDescriptor): IndicatorDef {
     descriptor: d,
     create: params => {
       const indicator = instantiate(d, params);
+      const read = reader(d, withReading, params);
       const pick = input === 'price' ? (b: BarInput) => b.close : input === 'volume' ? (b: BarInput) => b.volume : (b: BarInput) => b;
       return bar => read(indicator, indicator.add(pick(bar)));
     },
@@ -100,6 +131,7 @@ function define(d: IndicatorDescriptor): IndicatorDef {
         throw new Error(`${d.name} reads ${input.replace(/-/g, ', ')}, so its input must be bars (an instrument or a timeframe), not a single series`);
       }
       const indicator = instantiate(d, params);
+      const read = reader(d, withReading, params);
       return value => read(indicator, indicator.add(value));
     },
   };
@@ -113,7 +145,7 @@ let catalogue: IndicatorDef[] | undefined;
  * catch and report. Read as the module loaded, it stopped the program before it had run a line.
  */
 export function indicators(): IndicatorDef[] {
-  return (catalogue ??= loadDescriptors(INDICATOR_DIR).map(define));
+  return (catalogue ??= loadDescriptors(INDICATOR_DIR).map(defineIndicator));
 }
 
 const normal = (id: string) => id.toLowerCase().replace(/_/g, '-');

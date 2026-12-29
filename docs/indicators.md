@@ -54,6 +54,12 @@ period ago. The others give none: mostly the volatility measures (ATR, true rang
 volatility estimators), ADX and its relatives, and the swing and zigzag detectors. A reading is
 the `.reading` output, +1, -1, 0 or empty. It describes the series, not a trade.
 
+**Outputs worked in the file.** A true or false output need not be the class's own: the file can
+work it from an output the class gives, with `when` (below). The Choppiness Index has two,
+beside its line: `choppy`, true while the index is above its Choppy setting (61.8), and
+`trending`, true while it is below its Trending setting (38.2). The two settings are drawn as
+levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55.
+
 **Late confirmation.** Swing highs and lows, the higher-low trail, the sequential count and the
 zigzag only give a value on the bar where a pivot or count is confirmed, which is some bars after
 the pivot itself. The value sits on the bar where it became known, so they pass the look-ahead
@@ -128,20 +134,29 @@ as it is read, so none of these waits for the first chart that asks for the indi
 - `outputs`: what it writes. `from` is the result's field when the result is an object; `style`
   can be `histogram`; `kind` is `number` (the default), `bool` for true or false, or `signal`
   for a position (1 long, -1 short, 0 flat); `"lookAhead": 1` marks the one output allowed to
-  read the next bar. The `reading` output is added by itself when the class gives one.
-  `"pane": "separate"` is for a line of an indicator over the price that is not itself a price,
-  such as the slope in `linreg.json`: the chart draws it in a pane of its own below, and the
-  price scale is left to the prices. It is never the first output, which is the one read when
-  an expression names no field. A test runs every indicator over the price and fails on a line
-  that leaves the price scale without it.
+  read the next bar. The `reading` output is added by itself when the class gives one. `when` is
+  for a true or false output the class does not give, worked from one it does: `{"above":
+  ["value", "$choppy"]}` is true where the output `value` is above the numeric parameter
+  `choppy` and false at it and under it, `{"below": ["value", "$trending"]}` is true where it is
+  below, and `{"falls": "isSqueezed"}` is true on the first bar a true or false output is false
+  after it was true. Such an output says `"kind": "bool"` and has no `from`. The output it names
+  is one read from the class, and it has no value where that one has none; a fall has none on
+  the first bar its output has a value either, since what came before is not known. `"pane":
+  "separate"` is for a line of an indicator over the price that is not itself a price, such as
+  the slope in `linreg.json`: the chart draws it in a pane of its own below, and the price scale
+  is left to the prices. It is never the first output, which is the one read when an expression
+  names no field. A test runs every indicator over the price and fails on a line that leaves the
+  price scale without it.
 - `levels`: optional, the lines drawn across the indicator's pane to read its values against,
-  only for an indicator with a pane of its own. Each has a `value` and may have a `label`,
-  which is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at
-  the value of that numeric parameter, so the line follows the setting, and `{"value": 70,
-  "label": "Overbought"}` is at a number. No threshold is made up: a number must be one the
-  class itself reads against as the file builds it, and a test fails on a level where the
-  class's reading does not change. Today 24 indicators have levels, each at its overbought
-  and oversold settings, which the class is built with; none is at a number.
+  only for an indicator with a pane of its own. Each has a `value` and may have a `label`, which
+  is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at the value
+  of that numeric parameter, so the line follows the setting, and `{"value": 70, "label":
+  "Overbought"}` is at a number. No threshold is made up: a level is one the class itself reads
+  against as the file builds it, so that its reading changes there, or a setting that an output
+  of the file is worked against with `when`. A test fails on any other. Today 25 indicators have
+  levels: 24 at their overbought and oversold settings, which the class is built with, and the
+  Choppiness Index at its Choppy and Trending settings (61.8 and 38.2), which its `choppy` and
+  `trending` outputs are worked against. None is at a number.
 - `fills`: optional, the shading between two lines of the indicator:
   `{"between": ["upper", "lower"]}` names the keys of two outputs. Both are numbers and both
   are drawn in the same pane, over the price or below it. The shading runs from the first

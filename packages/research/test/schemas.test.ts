@@ -52,13 +52,15 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/names no parameter/, 'a "$key" in construct names a parameter'],
   [/names no numeric parameter/, 'a rule names numeric parameters, and so does a level at a setting'],
   [/are for an indicator with a pane of its own/, 'levels are drawn only in a pane of the indicator\'s own'],
-  [/names no output/, 'a fill names outputs of the indicator'],
+  [/names no output/, 'a fill names outputs of the indicator, and so does an output worked from another'],
   [/is not a line/, 'a fill lies between lines, not marks'],
+  [/is itself worked from another output/, 'an output is worked from one the class gives'],
+  [/is not a number$|is not true or false$/, 'above and below read a number, and a fall reads a true or false output'],
   [/are not drawn in the same pane/, 'a fill lies between lines of one pane'],
   [/the defaults break this rule/, 'the defaults keep every rule'],
   [/is not an indicator class/, 'a class name is an indicator class, and so is each option of a choice that picks one'],
   [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
-  [/must say which field each reads/, 'an indicator with several outputs names a field for each'],
+  [/must say which field each reads/, 'an indicator with several outputs read from its class names a field for each'],
   [/already has a pane of its own/, 'an output asks for a pane of its own only in an indicator over the price'],
   [/the first output is read when no field is named/, 'the first output is drawn where the indicator is'],
 ];
@@ -184,6 +186,8 @@ describe('each rule only a validator can check', () => {
     [indicator, {...abands, levels: [{value: 1}]}],
     [indicator, {...abands, fills: [{between: ['upper', 'nope']}]}],
     [indicator, {...squeeze, fills: [{between: ['momentum', 'isSqueezed']}]}],
+    [indicator, {...squeeze, outputs: [...squeeze.outputs.slice(0, 2), {key: 'ended', label: 'Ended', kind: 'bool', when: {falls: 'ended'}}]}],
+    [indicator, {...squeeze, outputs: [...squeeze.outputs.slice(0, 2), {key: 'ended', label: 'Ended', kind: 'bool', when: {falls: 'momentum'}}]}],
     [indicator, {...linreg, fills: [{between: ['prediction', 'slope']}]}],
     [indicator, {...ao, rules: [{less: ['long', 'short']}]}],
     [indicator, {...rsi, class: 'Nope'}],
@@ -234,6 +238,27 @@ describe('the cases the review found', () => {
     for (const doc of [inParam, inOutput]) {
       expect(indicator.bySchema(doc)).toBe(false);
       expect(indicator.faults(doc).join('\n')).toContain('colour: is not a known field');
+    }
+  });
+
+  it('an output worked from another is refused by both unless it is true or false, reads no field and says how', () => {
+    const chop = read('packages/ta/indicators/chop.json') as {outputs: Record<string, Json>[]} & Record<string, Json>;
+    const second = (change: (o: Record<string, Json>) => Record<string, Json>) => ({...chop, outputs: chop.outputs.map((o, i) => (i === 1 ? change(o) : o))});
+    expect(chop.outputs[1]).toEqual({key: 'choppy', label: 'Choppy', kind: 'bool', when: {above: ['value', '$choppy']}});
+    const spoiled: Json[] = [
+      second(({kind: _kind, ...rest}) => rest),
+      second(o => ({...o, kind: 'number'})),
+      second(o => ({...o, from: 'value'})),
+      second(o => ({...o, when: {above: ['value', 61.8]}})),
+      second(o => ({...o, when: {above: ['value', 'choppy']}})),
+      second(o => ({...o, when: {above: ['value', '$choppy', '$trending']}})),
+      second(o => ({...o, when: {rises: 'value'}})),
+      second(o => ({...o, when: {falls: 5}})),
+      second(o => ({...o, when: {above: ['value', '$choppy'], below: ['value', '$trending']}})),
+    ];
+    for (const doc of spoiled) {
+      expect(indicator.bySchema(doc), JSON.stringify((doc as typeof chop).outputs[1])).toBe(false);
+      expect(indicator.faults(doc), JSON.stringify((doc as typeof chop).outputs[1])).toHaveLength(1);
     }
   });
 
