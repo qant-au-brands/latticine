@@ -1,5 +1,5 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, and the shading between two of its lines.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, and where a line drawn ahead of its bar or behind it is put.",
   "tests": [
     "packages/ui/test/chartWindow.test.tsx",
     "packages/ui/test/panes.test.ts"
@@ -148,6 +148,60 @@
       "file": "packages/ui/src/ChartWindow.tsx",
       "old": ", ...(def?.fills ? {fills: def.fills} : {})}));",
       "new": "}));"
+    },
+    {
+      "name": "a line drawn behind its bar is drawn ahead of it",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return bars(output?.ahead) - bars(output?.behind);",
+      "new": "return bars(output?.ahead) + bars(output?.behind);"
+    },
+    {
+      "name": "a line drawn by a setting does not follow the setting of its item",
+      "file": "packages/ui/src/panes.ts",
+      "old": "Number(params[by.slice(1)] ?? info.params.find(p => p.key === by.slice(1))?.default)",
+      "new": "Number(info.params.find(p => p.key === by.slice(1))?.default)"
+    },
+    {
+      "name": "a line of an item saved before its setting was there is at its own bar",
+      "file": "packages/ui/src/panes.ts",
+      "old": "Number(params[by.slice(1)] ?? info.params.find(p => p.key === by.slice(1))?.default)",
+      "new": "Number(params[by.slice(1)])"
+    },
+    {
+      "name": "a line is drawn part of a bar from its own",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return Number.isInteger(value) ? value : 0;",
+      "new": "return Number.isFinite(value) ? value : 0;"
+    },
+    {
+      "name": "a line drawn ahead of its bar is put behind it",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return values[i - shift] ?? null;",
+      "new": "return values[i + shift] ?? null;"
+    },
+    {
+      "name": "a chart with nothing drawn ahead has no number of places after its last bar",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return Math.max(0, ...items.flatMap(",
+      "new": "return Math.max(...items.flatMap("
+    },
+    {
+      "name": "the room after the last bar is that of the line furthest behind",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return Math.max(0, ...items.flatMap(",
+      "new": "return Math.min(0, ...items.flatMap("
+    },
+    {
+      "name": "a line of a picked indicator is handed to the chart at its own bar",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const shift = def ? shiftOf(def, o.key, item.params) : 0;",
+      "new": "const shift = 0;"
+    },
+    {
+      "name": "a line drawn by a setting is handed to the chart at the default of the setting",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const shift = def ? shiftOf(def, o.key, item.params) : 0;",
+      "new": "const shift = def ? shiftOf(def, o.key, {}) : 0;"
     }
   ]
 }

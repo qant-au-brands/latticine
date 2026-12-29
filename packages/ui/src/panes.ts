@@ -17,6 +17,45 @@ export function byPane(item: PlottedIndicator): PlottedIndicator[] {
   return rest.length ? [{...item, outputs: rest}, moved] : [moved];
 }
 
+/**
+ * How many bars to the right of the bar that holds it a line of a picked indicator is drawn, at
+ * the settings of its item: to the left when negative, and 0 for a line at its own bar. A line
+ * drawn by a setting follows its field; a setting the item does not hold is at its default. What
+ * is not a whole number of bars moves nothing.
+ */
+export function shiftOf(
+  info: {params: {key: string; default: number | string}[]; outputs: {key: string; ahead?: number | string; behind?: number | string}[]},
+  key: string,
+  params: Record<string, number | string>,
+): number {
+  const output = info.outputs.find(o => o.key === key);
+  const bars = (by: number | string | undefined) => {
+    if (by === undefined) return 0;
+    const value = typeof by === 'string' ? Number(params[by.slice(1)] ?? info.params.find(p => p.key === by.slice(1))?.default) : by;
+    return Number.isInteger(value) ? value : 0;
+  };
+  return bars(output?.ahead) - bars(output?.behind);
+}
+
+/** What a line moved `shift` bars to the right has at place `i` of the bar axis: the value of the bar that many back, where there is one. */
+export function drawnAt(values: ArrayLike<number | null>, shift: number, i: number): number | null {
+  return values[i - shift] ?? null;
+}
+
+/**
+ * A line as it is drawn along the `places` places of the bar axis, moved `shift` bars to the
+ * right (to the left when negative). The places after the last bar hold only what a line drawn
+ * ahead of the bars puts there.
+ */
+export function placed(values: ArrayLike<number | null>, shift: number, places: number): (number | null)[] {
+  return Array.from({length: places}, (_, i) => drawnAt(values, shift, i));
+}
+
+/** The empty places a chart keeps after its last bar: as many as its furthest line ahead is drawn. */
+export function roomAhead(items: {outputs: {shift?: number}[]}[]): number {
+  return Math.max(0, ...items.flatMap(item => item.outputs.map(o => o.shift ?? 0)));
+}
+
 /** Shading between two lines of an item, each named by the key of its output: from the first down to the second. */
 export interface Fill {
   between: [string, string];

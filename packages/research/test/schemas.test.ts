@@ -51,6 +51,7 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/is used twice/, 'keys are not repeated'],
   [/names no parameter/, 'a "$key" in construct names a parameter'],
   [/names no numeric parameter/, 'a rule names numeric parameters, and so does a level at a setting'],
+  [/names no whole-number parameter/, 'a line is drawn ahead of its bar or behind it by a whole-number parameter'],
   [/are for an indicator with a pane of its own/, 'levels are drawn only in a pane of the indicator\'s own'],
   [/names no output/, 'a fill names outputs of the indicator, and so does an output worked from another'],
   [/is not a line/, 'a fill lies between lines, not marks'],
@@ -184,6 +185,7 @@ describe('each rule only a validator can check', () => {
     [indicator, {...macd, params: [...macd.params, macd.params[0]!]}],
     [indicator, {...rsi, construct: ['$nope']}],
     [indicator, {...ao, rules: [{less: ['short', 'smoothing']}]}],
+    [indicator, {...abands, outputs: abands.outputs.map((o, i) => (i === 0 ? {...o, ahead: '$width'} : o))}],
     [indicator, {...abands, levels: [{value: 1}]}],
     [indicator, {...abands, fills: [{between: ['upper', 'nope']}]}],
     [indicator, {...squeeze, fills: [{between: ['momentum', 'isSqueezed']}]}],
@@ -261,6 +263,32 @@ describe('the cases the review found', () => {
     for (const doc of spoiled) {
       expect(indicator.bySchema(doc), JSON.stringify((doc as typeof chop).outputs[1])).toBe(false);
       expect(indicator.faults(doc), JSON.stringify((doc as typeof chop).outputs[1])).toHaveLength(1);
+    }
+  });
+
+  it('a line drawn ahead of its bar or behind it is refused by both unless it says by how many bars, one way, and is a line', () => {
+    type Doc = {outputs: Record<string, Json>[]} & Record<string, Json>;
+    const bands = read('packages/ta/indicators/abands.json') as Doc;
+    const squeeze = read('packages/ta/indicators/squeeze.json') as Doc;
+    const shifted = (shift: Record<string, Json>, of = bands, at = 0): Doc => ({...of, outputs: of.outputs.map((o, i) => (i === at ? {...o, ...shift} : o))});
+    for (const taken of [shifted({ahead: 26}), shifted({behind: '$period'}), shifted({ahead: 1000}), shifted({behind: 1})]) {
+      expect(indicator.bySchema(taken), JSON.stringify(taken.outputs[0])).toBe(true);
+      expect(indicator.faults(taken), JSON.stringify(taken.outputs[0])).toEqual([]);
+    }
+    const spoiled: Doc[] = [
+      shifted({ahead: 0}),
+      shifted({ahead: 1.5}),
+      shifted({ahead: 1001}),
+      shifted({behind: -1}),
+      shifted({ahead: 'period'}),
+      shifted({ahead: null}),
+      shifted({ahead: 26, behind: 26}),
+      shifted({ahead: 26}, squeeze, 1),
+      shifted({behind: 26}, squeeze, 1),
+    ];
+    for (const doc of spoiled) {
+      expect(indicator.bySchema(doc), JSON.stringify(doc.outputs.slice(0, 2))).toBe(false);
+      expect(indicator.faults(doc), JSON.stringify(doc.outputs.slice(0, 2))).toHaveLength(1);
     }
   });
 

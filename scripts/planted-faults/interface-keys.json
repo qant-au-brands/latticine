@@ -1,5 +1,5 @@
 {
-  "about": "The interface from the keyboard and to a screen reader: every control is reached and worked with keys, has a name, and says in words what its colour says.",
+  "about": "The interface from the keyboard and to a screen reader: every control is reached and worked with keys, has a name, and says in words what its colour says. The view of a chart goes as far as the room after its last bar.",
   "tests": [
     "packages/ui/test/tabKeys.test.ts",
     "packages/ui/test/tabs.test.tsx",
@@ -233,20 +233,20 @@
     {
       "name": "a view as far in as it goes drifts with each plus",
       "file": "packages/ui/src/chartKeys.ts",
-      "old": "const wide = Math.min(Math.max(span * factor, MIN_SPAN), maxSpan(n));",
+      "old": "const wide = Math.min(Math.max(span * factor, MIN_SPAN), maxSpan(places));",
       "new": "const wide = span * factor;"
     },
     {
       "name": "Home goes to the latest bars",
       "file": "packages/ui/src/chartKeys.ts",
-      "old": "return {view: clampView(-0.5, -0.5 + span, n)};",
-      "new": "return {view: clampView(n - span, n, n)};"
+      "old": "return {view: clampView(-0.5, -0.5 + span, places)};",
+      "new": "return {view: clampView(places - span, places, places)};"
     },
     {
       "name": "End leaves no room after the last bar",
       "file": "packages/ui/src/chartKeys.ts",
-      "old": "clampView(n - 0.5 + LATEST_MARGIN - span, n - 0.5 + LATEST_MARGIN, n)",
-      "new": "clampView(n - 0.5 - span, n - 0.5, n)"
+      "old": "clampView(places - 0.5 + LATEST_MARGIN - span, places - 0.5 + LATEST_MARGIN, places)",
+      "new": "clampView(places - 0.5 - span, places - 0.5, places)"
     },
     {
       "name": "Enter picks a bar with Path off",
@@ -544,6 +544,66 @@
       "file": "packages/ui/src/SettingsDialog.tsx",
       "old": "<Select label=\"Prices Are\" value={draft.priceBasis}",
       "new": "<Select label=\"Price Basis\" value={draft.priceBasis}"
+    },
+    {
+      "name": "End stops at the last bar of a chart with room after it",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return {view: clampView(places - 0.5 + LATEST_MARGIN - span, places - 0.5 + LATEST_MARGIN, places)};",
+      "new": "return {view: clampView(n - 0.5 + LATEST_MARGIN - span, n - 0.5 + LATEST_MARGIN, places)};"
+    },
+    {
+      "name": "Right stops at the last bar of a chart with room after it",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "return {view: clampView(min + step, max + step, places)};",
+      "new": "return {view: clampView(min + step, max + step, n)};"
+    },
+    {
+      "name": "a chart with room after its last bar zooms out no further than its bars",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const wide = Math.min(Math.max(span * factor, MIN_SPAN), maxSpan(places));",
+      "new": "const wide = Math.min(Math.max(span * factor, MIN_SPAN), maxSpan(n));"
+    },
+    {
+      "name": "Right moves the picked bar to a place after the last bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "{pick: Math.min(picked + 1, n - 1)}",
+      "new": "{pick: Math.min(picked + 1, places - 1)}"
+    },
+    {
+      "name": "Enter picks a place after the last bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "{pick: Math.min(Math.max(Math.round((min + max) / 2), 0), n - 1)}",
+      "new": "{pick: Math.min(Math.max(Math.round((min + max) / 2), 0), places - 1)}"
+    },
+    {
+      "name": "a view that reached the last bar stays when room is made after it",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const by = view.max >= n - 0.5 ? now - was : 0;",
+      "new": "const by = 0;"
+    },
+    {
+      "name": "a view further back moves when room is made after the last bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const by = view.max >= n - 0.5 ? now - was : 0;",
+      "new": "const by = now - was;"
+    },
+    {
+      "name": "a view that ends at the last bar does not count as one that reached it",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "const by = view.max >= n - 0.5 ? now - was : 0;",
+      "new": "const by = view.max > n - 0.5 ? now - was : 0;"
+    },
+    {
+      "name": "a chart opens with no margin after its last place",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "max: places - 0.5 + LATEST_MARGIN};\n}\n\n/**\n * The view to keep",
+      "new": "max: places - 0.5};\n}\n\n/**\n * The view to keep"
+    },
+    {
+      "name": "a chart of few bars opens before its first bar",
+      "file": "packages/ui/src/chartKeys.ts",
+      "old": "min: Math.max(-0.5, places - bars - 0.5)",
+      "new": "min: places - bars - 0.5"
     }
   ]
 }

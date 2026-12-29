@@ -1,5 +1,5 @@
 {
-  "about": "The state the interface keeps: saved tabs are checked as they are read, a fault in one tab stays in that tab, a run and each request of a chart keep their own state, and nothing outlives what it belongs to.",
+  "about": "The state the interface keeps: saved tabs are checked as they are read, a fault in one tab stays in that tab, a run and each request of a chart keep their own state, and nothing outlives what it belongs to. The legend of a chart reads the places after its last bar.",
   "tests": [
     "packages/ui/test/saved.test.ts",
     "packages/ui/test/legend.test.ts",
@@ -111,7 +111,7 @@
     {
       "name": "the legend reads past the last bar",
       "file": "packages/ui/src/legend.ts",
-      "old": "Math.min(Math.max(pointer.i, 0), n - 1)",
+      "old": "Math.min(Math.max(pointer.i, 0), n - 1 + ahead)",
       "new": "pointer.i"
     },
     {
@@ -473,8 +473,8 @@
     {
       "name": "a failed shading still says it is being read",
       "file": "packages/ui/src/ChartWindow.tsx",
-      "old": "errors.shading === null ? 'Reading the shorter bars…' : 'Not shaded'",
-      "new": "'Reading the shorter bars…'",
+      "old": "errors.shading === null ? 'Reading the shorter bars\u2026' : 'Not shaded'",
+      "new": "'Reading the shorter bars\u2026'",
       "tests": [
         "packages/ui/test/chartRequests.test.ts",
         "packages/ui/test/chartWindow.test.tsx",
@@ -563,6 +563,30 @@
       "tests": [
         "packages/ui/test/boundary.test.tsx"
       ]
+    },
+    {
+      "name": "the legend reads no place after the last bar",
+      "file": "packages/ui/src/legend.ts",
+      "old": "Math.min(Math.max(pointer.i, 0), n - 1 + ahead) : n - 1;",
+      "new": "Math.min(Math.max(pointer.i, 0), n - 1) : n - 1;"
+    },
+    {
+      "name": "the legend reads the last empty place when the pointer is off the chart",
+      "file": "packages/ui/src/legend.ts",
+      "old": "Math.min(Math.max(pointer.i, 0), n - 1 + ahead) : n - 1;",
+      "new": "Math.min(Math.max(pointer.i, 0), n - 1 + ahead) : n - 1 + ahead;"
+    },
+    {
+      "name": "the first place after the last bar is said to be none after it",
+      "file": "packages/ui/src/legend.ts",
+      "old": "const by = i - n + 1;",
+      "new": "const by = i - n;"
+    },
+    {
+      "name": "one bar after the last is said as several",
+      "file": "packages/ui/src/legend.ts",
+      "old": "by === 1 ? 'bar' : 'bars'",
+      "new": "by === 0 ? 'bar' : 'bars'"
     }
   ]
 }

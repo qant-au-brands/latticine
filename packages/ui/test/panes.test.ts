@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SeriesOutput} from '../src/api.ts';
-import {bandsOf, byPane, levelsOf, levelText, paneNumber, spanWith} from '../src/panes.ts';
+import {bandsOf, byPane, drawnAt, levelsOf, levelText, paneNumber, placed, roomAhead, shiftOf, spanWith} from '../src/panes.ts';
 
 const line = (key: string, pane?: 'price' | 'separate'): SeriesOutput => ({key, label: `LINREG(14).${key}`, kind: 'number', values: [1, 2, 3], ...(pane ? {pane} : {})});
 const reading: SeriesOutput = {key: 'reading', label: 'Reading', kind: 'reading', values: [1, 0, -1]};
@@ -133,5 +133,55 @@ describe('the shading between two lines of an indicator', () => {
     expect([own!.pane, price!.pane]).toEqual(['separate', 'price']);
     expect(own!.fills).toEqual(fills);
     expect(price!.fills).toEqual(fills);
+  });
+});
+
+describe('a line drawn ahead of its bar, or behind it', () => {
+  const values = [1, 2, null, 4, 5];
+
+  const cloud = {
+    params: [
+      {key: 'period', default: 9},
+      {key: 'displacement', default: 26},
+    ],
+    outputs: [{key: 'base'}, {key: 'span', ahead: '$displacement'}, {key: 'lagging', behind: '$displacement'}, {key: 'fixed', ahead: 3}],
+  };
+
+  it('is drawn as many bars to the right as its indicator says, at the settings of its item, or to the left', () => {
+    expect(shiftOf(cloud, 'span', {period: 9, displacement: 10})).toBe(10);
+    expect(shiftOf(cloud, 'lagging', {period: 9, displacement: 10})).toBe(-10);
+    expect(shiftOf(cloud, 'fixed', {displacement: 10})).toBe(3);
+    // A line that says neither is at its own bar, and so is one the indicator does not list.
+    expect(shiftOf(cloud, 'base', {displacement: 10})).toBe(0);
+    expect(shiftOf(cloud, 'nope', {displacement: 10})).toBe(0);
+    // An item saved before the setting was there is at the default of the setting.
+    expect(shiftOf(cloud, 'span', {period: 9})).toBe(26);
+    expect(shiftOf(cloud, 'lagging', {period: 9})).toBe(-26);
+    // What is not a whole number of bars moves nothing.
+    expect(shiftOf(cloud, 'span', {displacement: 2.5})).toBe(0);
+    expect(shiftOf(cloud, 'span', {displacement: 'far'})).toBe(0);
+  });
+
+  it('draws at each place the value of the bar that many places back', () => {
+    // Two ahead: the value of the first bar is at the third place, and the last value is two places after the last bar.
+    expect(placed(values, 2, 7)).toEqual([null, null, 1, 2, null, 4, 5]);
+    // Two behind: the first two values are off the chart, and the last two bars have none drawn at them yet.
+    expect(placed(values, -2, 5)).toEqual([null, 4, 5, null, null]);
+    expect(placed(values, 0, 5)).toEqual(values);
+    // A line at its own bar has nothing in the room after the last bar.
+    expect(placed(values, 0, 7)).toEqual([1, 2, null, 4, 5, null, null]);
+    expect(drawnAt(values, 2, 6)).toBe(5);
+    expect(drawnAt(values, 2, 1)).toBeNull();
+    expect(drawnAt(values, 2, 7)).toBeNull();
+    expect(drawnAt(values, -2, 1)).toBe(4);
+    expect(drawnAt(values, -2, 0)).toBeNull();
+    expect(drawnAt(values, -2, 4)).toBeNull();
+  });
+
+  it('gives a chart as many empty places after its last bar as its furthest line ahead', () => {
+    const item = (...shifts: (number | undefined)[]) => ({outputs: shifts.map(shift => (shift === undefined ? {} : {shift}))});
+    expect(roomAhead([])).toBe(0);
+    expect(roomAhead([item(undefined, -26)])).toBe(0);
+    expect(roomAhead([item(26, 26, -26), item(9), item(undefined)])).toBe(26);
   });
 });

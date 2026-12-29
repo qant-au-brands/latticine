@@ -14,7 +14,7 @@ import {act, later, refuse, render, screen, serve, userEvent, waitFor, within} f
 // test picks a bar on it by calling what it was last given.
 interface ChartProps {
   data: {timeframe: string};
-  indicators: {uid: string; levels?: {value: number; label?: string}[]; fills?: {between: [string, string]}[]}[];
+  indicators: {uid: string; outputs: {key: string; shift?: number}[]; levels?: {value: number; label?: string}[]; fills?: {between: [string, string]}[]}[];
   classes: string | null;
   picked?: number | null;
   onPick?(i: number | null): void;
@@ -526,5 +526,45 @@ describe('the shading of a band on a chart', () => {
     expect(fills('b')).toEqual([{between: ['upper', 'lower']}]);
     expect(fills('s')).toBeUndefined();
     expect(fills('e')).toBeUndefined();
+  });
+});
+
+// A line can be drawn ahead of the bar that holds it, or behind it, by a setting of its indicator.
+describe('a line drawn ahead of its bar on a chart', () => {
+  const cloud: IndicatorInfo = {
+    id: 'cloud',
+    name: 'Cloud',
+    group: 'trend',
+    pane: 'price',
+    input: 'high-low-close',
+    params: [{key: 'displacement', label: 'Displacement', type: 'integer', default: 26, min: 1, max: 200}],
+    outputs: [
+      {key: 'base', label: 'Base', kind: 'number'},
+      {key: 'span', label: 'Span', kind: 'number', ahead: '$displacement'},
+      {key: 'lagging', label: 'Lagging', kind: 'number', behind: '$displacement'},
+    ],
+  };
+  const three = (body: unknown) => ({
+    items: (body as {items: {uid: string; expr: string}[]}).items.map(i => ({uid: i.uid, text: i.expr, pane: 'price', outputs: cloud.outputs.map(o => ({key: o.key, label: o.label, kind: 'number', values: column}))})),
+    read,
+  });
+  const routes = {'/api/indicators': [cloud, sma], '/api/bars': bars, '/api/series': three};
+  const shifts = (uid: string) => given.last!.indicators.find(i => i.uid === uid)?.outputs.map(o => o.shift);
+
+  it('is handed to the chart with how far, at the settings of the item, and follows the field when it is applied', async () => {
+    const {user} = await open(routes, {indicators: [{uid: 'c', id: 'cloud', params: {displacement: 26}}]});
+    await waitFor(() => expect(shifts('c')).toEqual([undefined, 26, -26]));
+    await user.click(screen.getByRole('button', {name: 'CLOUD(26)'}));
+    await user.type(screen.getByLabelText('Displacement'), '{Backspace}{Backspace}10');
+    // Typed and not applied: the chart is as it was.
+    expect(shifts('c')).toEqual([undefined, 26, -26]);
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    await waitFor(() => expect(shifts('c')).toEqual([undefined, 10, -10]));
+  });
+
+  it('is at its own bar for a typed expression, which has its lines only', async () => {
+    await open(routes, {indicators: [{uid: 'e', id: 'expr', params: {}, expr: 'CLOUD(26)'}]});
+    await waitFor(() => expect(given.last!.indicators.map(i => i.uid)).toEqual(['e']));
+    expect(shifts('e')).toEqual([undefined, undefined, undefined]);
   });
 });

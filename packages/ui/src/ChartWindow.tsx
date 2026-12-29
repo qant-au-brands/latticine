@@ -2,12 +2,12 @@ import {type KeyboardEvent, useEffect, useId, useMemo, useRef, useState} from 'r
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type PathCoverage, type SeriesItem} from './api.ts';
 import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
-import {Chart, CLASS_TOKENS, type PlottedIndicator} from './Chart.tsx';
+import {Chart, CLASS_TOKENS, type PlottedIndicator, type PlottedOutput} from './Chart.tsx';
 import {DateField} from './DateField.tsx';
 import {daySpan, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 import {NumberField} from './NumberField.tsx';
-import {byPane, levelsOf} from './panes.ts';
+import {byPane, levelsOf, shiftOf} from './panes.ts';
 import {chartArea, linesFor, NO_ERRORS, put, type RequestErrors, sideNotes} from './chartRequests.ts';
 import {Select, type SelectOption} from './Select.tsx';
 
@@ -179,10 +179,14 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       if (!r || 'error' in r) continue;
       // A picked indicator draws its values; its reading is there to use in an expression.
       const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading');
-      // A picked indicator has its levels, at its own settings; a typed expression has its lines only.
+      // A picked indicator has its levels at its own settings, and its lines ahead of their bars or behind them; a typed expression has its lines only.
       const def = catalogue.find(d => d.id === item.id);
       const levels = def && r.pane === 'separate' ? levelsOf(def, item.params) : [];
-      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs, ...(levels.length ? {levels} : {}), ...(def?.fills ? {fills: def.fills} : {})}));
+      const lines: PlottedOutput[] = outputs.map(o => {
+        const shift = def ? shiftOf(def, o.key, item.params) : 0;
+        return shift ? {...o, shift} : o;
+      });
+      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs: lines, ...(levels.length ? {levels} : {}), ...(def?.fills ? {fills: def.fills} : {})}));
     }
     return out;
   }, [doc.indicators, lines, data, catalogue]);

@@ -4,7 +4,20 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
-import {brokenRule, checkDescriptor, computeIndicator, defaultParams, defineIndicator, indicators, instantiate, loadDescriptors, type ParamValue, type Reading, readingValue} from '../src/index.ts';
+import {
+  brokenRule,
+  checkDescriptor,
+  computeIndicator,
+  defaultParams,
+  defineIndicator,
+  type IndicatorDescriptor,
+  indicators,
+  instantiate,
+  loadDescriptors,
+  type ParamValue,
+  type Reading,
+  readingValue,
+} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
 function walk() {
@@ -624,6 +637,50 @@ describe('an output worked from another output', () => {
  * message must say which file, whatever the damage: text that is not JSON, JSON that is not a
  * descriptor, a name that every object answers to, or a class that cannot be built.
  */
+describe('an output drawn ahead of its bar, or behind it', () => {
+  const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8')) as IndicatorDescriptor;
+  const bands = read('abands');
+  const squeeze = read('squeeze');
+  const shifted = (d: IndicatorDescriptor, at: number, shift: object) => ({...d, outputs: d.outputs.map((o, i) => (i === at ? {...o, ...shift} : o))}) as IndicatorDescriptor;
+
+  it('says so with a number of bars, or with a whole-number setting', () => {
+    expect(bands.outputs.map(o => o.key)).toEqual(['upper', 'middle', 'lower']);
+    expect(checkDescriptor(shifted(bands, 0, {ahead: 26}))).toEqual([]);
+    expect(checkDescriptor(shifted(bands, 2, {behind: '$period'}))).toEqual([]);
+    expect(checkDescriptor(shifted(bands, 0, {ahead: 1000}))).toEqual([]);
+    const def = defineIndicator(shifted(shifted(bands, 0, {ahead: 26}), 2, {behind: '$period'}));
+    expect(def.outputs.filter(o => o.kind === 'number').map(o => [o.key, o.ahead, o.behind])).toEqual([
+      ['upper', 26, undefined],
+      ['middle', undefined, undefined],
+      ['lower', undefined, '$period'],
+    ]);
+  });
+
+  it('moves nothing in what the indicator gives: each value stays at its own bar', () => {
+    const plain = defineIndicator(bands);
+    const moved = defineIndicator(shifted(shifted(bands, 0, {ahead: 26}), 2, {behind: 5}));
+    const out = computeIndicator(moved, defaultParams(moved), bars);
+    expect(out).toEqual(computeIndicator(plain, defaultParams(plain), bars));
+    expect(out.upper!.filter(v => v !== null).length).toBeGreaterThan(400);
+  });
+
+  it('is refused where the file does not say by how many bars, says both ways, or is not a line', () => {
+    const faults = (shift: object, d = bands, at = 0) => checkDescriptor(shifted(d, at, shift));
+    const how = 'must be a whole number of bars from 1 to 1000, or the "$key" of a whole-number parameter';
+    for (const by of [0, -3, 1.5, 1001, 'period', '26', true, null]) expect(faults({ahead: by}), String(by)).toEqual([expect.stringContaining(`.outputs[0].ahead: ${how}`)]);
+    expect(faults({behind: 0})).toEqual([expect.stringContaining(`.outputs[0].behind: ${how}`)]);
+    expect(faults({ahead: '$nope'})).toEqual([expect.stringContaining('.outputs[0].ahead: $nope names no whole-number parameter')]);
+    // A width of two and a half, or a choice of average, is no number of bars.
+    expect(faults({ahead: '$width'})).toEqual([expect.stringContaining('.outputs[0].ahead: $width names no whole-number parameter')]);
+    expect(faults({behind: '$smoothing'})).toEqual([expect.stringContaining('.outputs[0].behind: $smoothing names no whole-number parameter')]);
+    expect(faults({ahead: 26, behind: 26})).toEqual([expect.stringContaining('.outputs[0].behind: an output is drawn ahead of its bar or behind it, not both')]);
+    // A true or false output is marked on the bars, and a mark has no bar but its own.
+    expect(squeeze.outputs[1]).toMatchObject({key: 'isSqueezed', kind: 'bool'});
+    expect(faults({ahead: 26}, squeeze, 1)).toEqual([expect.stringContaining('.outputs[1].ahead: only a line is drawn ahead of its bar or behind it')]);
+    expect(faults({behind: 26}, squeeze, 1)).toEqual([expect.stringContaining('.outputs[1].behind: only a line is drawn ahead of its bar or behind it')]);
+  });
+});
+
 describe('a damaged descriptor file', () => {
   const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8'));
   const sma = {...read('sma'), id: 'damaged'};

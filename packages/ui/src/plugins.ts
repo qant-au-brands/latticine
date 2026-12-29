@@ -1,6 +1,6 @@
 import type uPlot from 'uplot';
 import type {Bars} from '@latticine/core';
-import {clampView, LATEST_MARGIN, ZOOM_STEP} from './chartKeys.ts';
+import {clampView, latestView, ZOOM_STEP} from './chartKeys.ts';
 import {type Level, levelText} from './panes.ts';
 
 /** The visible bar indexes, clamped to the data. */
@@ -174,9 +174,12 @@ export function levelsPlugin(levels: Level[], colour: string, textColour: string
   };
 }
 
-/** Wheel to zoom about the pointer, horizontal wheel or drag to pan, double-click for the latest bars. */
-export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: number): uPlot.Plugin {
-  const clamp = (min: number, max: number) => clampView(min, max, n);
+/**
+ * Wheel to zoom about the pointer, horizontal wheel or drag to pan, double-click for the latest
+ * bars. `places` is the places of the bar axis: the bars, and the room after the last of them.
+ */
+export function navigationPlugin(places: number, plots: () => uPlot[], initialBars: number): uPlot.Plugin {
+  const clamp = (min: number, max: number) => clampView(min, max, places);
   const listeners = new AbortController();
   const signal = listeners.signal;
   return {
@@ -220,7 +223,7 @@ export function navigationPlugin(n: number, plots: () => uPlot[], initialBars: n
 
         over.addEventListener('dblclick', () => {
           const target = plots()[0] ?? u;
-          target.setScale('x', {min: Math.max(-0.5, n - initialBars - 0.5), max: n - 0.5 + LATEST_MARGIN});
+          target.setScale('x', latestView(places, initialBars));
         }, {signal});
       },
     },

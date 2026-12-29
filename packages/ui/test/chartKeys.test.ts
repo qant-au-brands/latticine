@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {chartKey, type ChartState, clampView} from '../src/chartKeys.ts';
+import {chartKey, type ChartState, clampView, keptView, latestView} from '../src/chartKeys.ts';
 
 // Picking a bar, panning and zooming a chart were pointer only. What each key does is worked out
 // here, apart from the chart, which a test page cannot draw.
@@ -127,5 +127,65 @@ describe('a key pressed on a chart', () => {
 
   it('does nothing on a chart with no bars', () => {
     for (const k of ['ArrowRight', '+', 'Home', 'Enter']) expect(key(k, {...path, n: 0})).toBeNull();
+  });
+});
+
+// A line drawn ahead of its bar runs past the last bar, in empty places the view can reach.
+
+describe('a chart with room after its last bar', () => {
+  /** A thousand bars, and 26 empty places after them. */
+  const ahead: ChartState = {...plain, ahead: 26};
+
+  it('goes to the end of the room with End, and no further with Right', () => {
+    expect(key('End', ahead)).toEqual({view: {min: 928.5, max: 1028.5}});
+    expect(key('ArrowRight', {...ahead, min: 975.5, max: 1075.5})).toEqual({view: {min: 975.5, max: 1075.5}});
+    expect(key('ArrowRight', {...plain, min: 949.5, max: 1049.5})).toEqual({view: {min: 949.5, max: 1049.5}});
+    expect(key('Home', ahead)).toEqual({view: {min: -0.5, max: 99.5}});
+  });
+
+  it('zooms out to all the bars, the room and a margin', () => {
+    expect(key('-', {...ahead, min: -10, max: 1036})).toEqual({view: {min: -10, max: 1036}});
+    // Without the room it would stop at the bars and a margin: -10 to 1010.
+    near(key('-', {...ahead, min: 0, max: 1000}), -23, 1023);
+    near(key('-', {...plain, min: 0, max: 1000}), -10, 1010);
+  });
+
+  it('picks no place after the last bar', () => {
+    const picking: ChartState = {...ahead, canPick: true};
+    expect(key('Enter', {...picking, min: 980, max: 1060})).toEqual({pick: 999});
+    expect(key('ArrowRight', {...picking, picked: 999})).toEqual({pick: 999});
+  });
+
+  it('is the chart it was with no such line', () => {
+    for (const k of ['End', 'Home', 'ArrowRight', '-', '+']) expect(key(k, {...plain, ahead: 0})).toEqual(key(k));
+  });
+});
+
+describe('the view a chart opens with, and comes back to', () => {
+  it('is the latest bars, with a margin after the last', () => {
+    expect(latestView(1000, 150)).toEqual({min: 849.5, max: 1002.5});
+    // Fewer bars than it shows: all of them.
+    expect(latestView(40, 150)).toEqual({min: -0.5, max: 42.5});
+  });
+
+  it('ends after the room of a line drawn ahead of the bars, with the room counted in', () => {
+    expect(latestView(1000 + 26, 150)).toEqual({min: 875.5, max: 1028.5});
+  });
+});
+
+describe('a view kept while the lines of a chart change', () => {
+  it('moves with the room after the last bar when it reached the last bar', () => {
+    // The latest hundred bars of a thousand. A line drawn 26 bars ahead is added, set to 10, then taken away.
+    expect(keptView({min: 902.5, max: 1002.5}, 1000, 0, 26)).toEqual({min: 928.5, max: 1028.5});
+    expect(keptView({min: 928.5, max: 1028.5}, 1000, 26, 10)).toEqual({min: 912.5, max: 1012.5});
+    expect(keptView({min: 912.5, max: 1012.5}, 1000, 10, 0)).toEqual({min: 902.5, max: 1002.5});
+    // The last bar is at 999, and ends at 999.5.
+    expect(keptView({min: 899.5, max: 999.5}, 1000, 0, 26)).toEqual({min: 925.5, max: 1025.5});
+  });
+
+  it('stays where it is further back, and when the room is the same', () => {
+    expect(keptView({min: 100, max: 200}, 1000, 0, 26)).toEqual({min: 100, max: 200});
+    expect(keptView({min: 899, max: 999}, 1000, 0, 26)).toEqual({min: 899, max: 999});
+    expect(keptView({min: 902.5, max: 1002.5}, 1000, 26, 26)).toEqual({min: 902.5, max: 1002.5});
   });
 });

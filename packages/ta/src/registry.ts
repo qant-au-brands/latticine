@@ -32,6 +32,10 @@ export interface OutputDef {
   kind: OutputKind;
   /** Set for a line that is not drawn where its indicator is: in a pane of its own, or over the price (see the descriptor's `pane`). */
   pane?: 'price' | 'separate';
+  /** Set for a line drawn ahead of its own bar: by how many bars, or by the "$key" of a whole-number parameter (see the descriptor's `ahead`). */
+  ahead?: number | string;
+  /** The same for a line drawn behind its own bar. */
+  behind?: number | string;
   /** 1 when each value arrives one input late and belongs on the bar before (see the descriptor's `lookAhead`). */
   lookAhead?: 1;
 }
@@ -106,7 +110,16 @@ function reader(d: IndicatorDescriptor, withReading: boolean, params: Record<str
 /** The indicator a descriptor describes, ready to run. The descriptor is one that has passed its checks. */
 export function defineIndicator(d: IndicatorDescriptor): IndicatorDef {
   const sample = instantiate(d);
-  const outputs: OutputDef[] = d.outputs.map(o => ({key: o.key, label: o.label, style: o.style, kind: o.kind ?? 'number', ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})}));
+  const outputs: OutputDef[] = d.outputs.map(o => ({
+    key: o.key,
+    label: o.label,
+    style: o.style,
+    kind: o.kind ?? 'number',
+    ...(o.pane ? {pane: o.pane} : {}),
+    ...(o.ahead !== undefined ? {ahead: o.ahead} : {}),
+    ...(o.behind !== undefined ? {behind: o.behind} : {}),
+    ...(o.lookAhead ? {lookAhead: o.lookAhead} : {}),
+  }));
   const withReading = typeof sample.getSignal === 'function';
   if (withReading) outputs.push({key: 'reading', label: 'Reading', kind: 'reading'});
   const input = sample.inputShape;

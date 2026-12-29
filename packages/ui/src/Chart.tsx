@@ -2,18 +2,24 @@ import {type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useRef, u
 import uPlot from 'uplot';
 import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
-import {chartKey, LATEST_MARGIN} from './chartKeys.ts';
-import {legendBar} from './legend.ts';
+import {chartKey, keptView, latestView} from './chartKeys.ts';
+import {afterLast, legendBar} from './legend.ts';
 import {candlesPlugin, levelsPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
-import {bandsOf, type Fill, type Level, paneNumber, spanWith} from './panes.ts';
+import {bandsOf, drawnAt, type Fill, type Level, paneNumber, placed, roomAhead, spanWith} from './panes.ts';
 import {useThemeVersion} from './theme.ts';
+
+/** A line or a mark of a chart item. */
+export interface PlottedOutput extends SeriesOutput {
+  /** For a line drawn ahead of the bar that holds each value: by how many bars. Behind it, when negative. */
+  shift?: number;
+}
 
 export interface PlottedIndicator {
   uid: string;
   title: string;
   pane: 'price' | 'separate';
-  outputs: SeriesOutput[];
+  outputs: PlottedOutput[];
   /** The lines across its pane that its values are read against. Only in a pane of its own. */
   levels?: Level[];
   /** The shading between two of its lines. */
@@ -69,11 +75,13 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
   const plotsRef = useRef<uPlot[]>([]);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
-  const view = useRef<{key: BarsResponse; min: number; max: number} | null>(null);
+  const view = useRef<{key: BarsResponse; min: number; max: number; ahead: number} | null>(null);
   const bars = data.bars;
   // The bar under the pointer, with the bars it is a bar of: an index does not outlive them.
   const [cursor, setCursor] = useState<{of: typeof bars; i: number} | null>(null);
   const n = bars.t.length;
+  // The empty places after the last bar, for the lines drawn ahead of the bars.
+  const ahead = roomAhead(indicators);
   const decimals = useMemo(() => priceDecimals(bars.c), [bars]);
   const timezone = calendar?.timezone ?? 'UTC';
   const themeVersion = useThemeVersion();
@@ -101,7 +109,10 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
   useEffect(() => {
     const root = host.current;
     if (!root) return;
-    const xs = Array.from({length: n}, (_, i) => i);
+    const places = n + ahead;
+    const xs = Array.from({length: places}, (_, i) => i);
+    // Each line along the places of the bar axis. A chart with no line off its own bar is given its lines as they are.
+    const at = (values: (number | null)[], shift = 0) => (places === n && shift === 0 ? values : placed(values, shift, places));
     // Lines go where the item belongs; true/false, readings and signals are marked on the bars.
     const separate = indicators.filter(p => p.pane === 'separate' && p.outputs.some(o => !isMarker(o)));
     const overlays = indicators.filter(p => p.pane === 'price' || !p.outputs.some(o => !isMarker(o)));
@@ -145,7 +156,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       if (key !== 'x' || syncing) return;
       syncing = true;
       const {min, max} = u.scales.x;
-      view.current = {key: data, min: min!, max: max!};
+      view.current = {key: data, min: min!, max: max!, ahead};
       for (const other of plots) if (other !== u) other.setScale('x', {min: min!, max: max!});
       syncing = false;
     };
@@ -160,7 +171,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       cursor: {sync: {key: syncKey}, drag: {x: false, y: false}, points: {show: false}, bind: {dblclick: () => () => null}},
       scales: {x: {time: false}, y: {range: padded}},
       padding: [8, 0, last ? 0 : 4, 8],
-      plugins: [shadingPlugin(n, () => shading.current), navigationPlugin(n, () => plots, INITIAL_BARS), pickPlugin(n, i => onPickRef.current?.(i))],
+      plugins: [shadingPlugin(n, () => shading.current), navigationPlugin(places, () => plots, INITIAL_BARS), pickPlugin(n, i => onPickRef.current?.(i))],
       ...extra,
     });
 
@@ -190,7 +201,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       const first = 3 + overlaySeries.length;
       for (const output of drawn) {
         overlaySeries.push({label: output.label, stroke: colour(k), width: 1.25, points: {show: false}});
-        overlayData.push(output.values);
+        overlayData.push(at(output.values, output.shift));
       }
       for (const series of bandsOf(p.fills, drawn.map(o => o.key), first)) overlayBands.push({series, fill: colour(k) + FILL_ALPHA});
       k++;
@@ -207,7 +218,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       ),
     } as uPlot.Options;
     priceOpts.plugins = [...(priceOpts.plugins ?? []), sessionLinesPlugin(bars.d, data.timeframe === 'D1', cssVar('--session-line')), candlesPlugin(bars, cssVar('--up'), cssVar('--down')), markersPlugin(bars, markers, {up: cssVar('--up'), down: cssVar('--down'), neutral: cssVar('--axis'), event: cssVar('--accent')})];
-    plots.push(new uPlot({...priceOpts, width: 100, height: 100}, [xs, bars.h, bars.l, ...overlayData] as uPlot.AlignedData, addPane()));
+    plots.push(new uPlot({...priceOpts, width: 100, height: 100}, [xs, at(bars.h), at(bars.l), ...overlayData] as uPlot.AlignedData, addPane()));
 
     separate.forEach((p, index) => {
       const lines = p.outputs.filter(o => !isMarker(o));
@@ -239,7 +250,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
         };
         opts.plugins = [...(opts.plugins ?? []), levelsPlugin(levels, cssVar('--session-line'), axisStroke)];
       }
-      plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...lines.map(o => o.values)] as uPlot.AlignedData, addPane(title)));
+      plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...lines.map(o => at(o.values, o.shift))] as uPlot.AlignedData, addPane(title)));
     });
 
     const layout = () => {
@@ -260,7 +271,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
 
     // Keep the zoom when only the indicators change; start at the latest bars for new data.
     const keep = view.current?.key === data ? view.current : null;
-    plots[0]!.setScale('x', keep ?? {min: Math.max(-0.5, n - INITIAL_BARS - 0.5), max: n - 0.5 + LATEST_MARGIN});
+    plots[0]!.setScale('x', keep ? keptView(keep, n, keep.ahead, ahead) : latestView(places, INITIAL_BARS));
 
     return () => {
       cancelAnimationFrame(frame);
@@ -269,7 +280,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       panes.forEach(p => p.remove());
       plotsRef.current = [];
     };
-  }, [host, data, bars, indicators, n, timezone, themeVersion]);
+  }, [host, data, bars, indicators, n, ahead, timezone, themeVersion]);
 
   // Redraw for new shading, and bring a picked bar that is off screen into view.
   useEffect(() => {
@@ -288,14 +299,14 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
     const first = plotsRef.current[0];
     if (!first) return;
     const {min, max} = first.scales.x as {min: number; max: number};
-    const to = chartKey(e, {min, max, n, picked, canPick: !!onPick});
+    const to = chartKey(e, {min, max, n, picked, canPick: !!onPick, ahead});
     if (to === null) return;
     e.preventDefault();
     if ('view' in to) first.setScale('x', to.view);
     else onPick?.(to.pick);
   };
 
-  const i = legendBar(cursor, bars, n);
+  const i = legendBar(cursor, bars, n, ahead);
   const fmt = (v: number | null | undefined) => (v == null ? '' : v.toFixed(decimals));
 
   return (
@@ -303,15 +314,21 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       <div className="legend">
         {i !== null && (
           <>
-            <span className="legend-time">{label(i)}</span>
-            <span>O {fmt(bars.o[i])}</span>
-            <span>H {fmt(bars.h[i])}</span>
-            <span>L {fmt(bars.l[i])}</span>
-            <span>C {fmt(bars.c[i])}</span>
-            <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
+            {/* After the last bar there is no bar and no time: only what the lines drawn ahead have there. */}
+            <span className="legend-time">{i < n ? label(i) : afterLast(i, n)}</span>
+            {i < n && (
+              <>
+                <span>O {fmt(bars.o[i])}</span>
+                <span>H {fmt(bars.h[i])}</span>
+                <span>L {fmt(bars.l[i])}</span>
+                <span>C {fmt(bars.c[i])}</span>
+                <span className="muted">V {bars.v[i]?.toLocaleString()}</span>
+              </>
+            )}
             {indicators.map(p =>
               p.outputs.map(o => {
-                const v = o.values[i];
+                // A line reads what is drawn at this place, which for a line off its own bar is the value of another bar.
+                const v = isMarker(o) ? o.values[i] : drawnAt(o.values, o.shift ?? 0, i);
                 const text = v == null ? '-' : isMarker(o) ? markerText(o, v) : p.pane === 'price' ? fmt(v) : paneNumber(v);
                 return (
                   <span key={`${p.uid}-${o.key}`} className="legend-indicator" title={o.looksAhead ? `Worked out from ${o.looksAhead.join(', ')}, which reads the next bar` : undefined}>

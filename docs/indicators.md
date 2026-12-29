@@ -155,7 +155,17 @@ as it is read, so none of these waits for the first chart that asks for the indi
   pane of its own that is a price, such as the average in `elder-ray.json`: the chart draws it
   over the bars, and the rest stays in the pane. Neither is ever the first output, which is the
   one read when an expression names no field. A test runs every indicator and fails on a line
-  over the price that leaves the price scale.
+  over the price that leaves the price scale. `"ahead": 26` is for a line drawn that many bars
+  ahead of the bar that holds each value, and `"behind"` for one drawn behind it: a whole number
+  of bars from 1 to 1000, or `"$key"` for the value of a whole-number parameter, so that the
+  line follows the setting. An output says one or the other, and only a line can. Only where the
+  line is drawn changes: each value stays at its own bar in what the indicator gives, so nothing
+  reads a later bar and an expression reads each value where it was worked. The chart keeps as
+  many empty places after its last bar as its furthest line ahead, with no bar and no time
+  there, and its legend reads what is drawn under the pointer. The distance is counted in bars
+  of the chart, also where the indicator was picked to read a longer timeframe. As with levels
+  and shading, this is for an indicator picked from the list: a typed expression has its lines
+  at their own bars. No file says either yet.
 - `levels`: optional, the lines drawn across the indicator's pane to read its values against,
   only for an indicator with a pane of its own. Each has a `value` and may have a `label`, which
   is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at the value

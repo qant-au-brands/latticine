@@ -85,6 +85,15 @@ export interface OutputDescriptor {
    */
   pane?: 'price' | 'separate';
   /**
+   * For a line drawn ahead of the bar that holds it: a whole number of bars, or "$key" for the
+   * value of a whole-number parameter, so that the line follows the setting. Only where the line
+   * is drawn changes. Each value stays at its own bar in what the indicator gives, so nothing
+   * reads a later bar, and an expression reads each value where it was worked.
+   */
+  ahead?: number | string;
+  /** The same, for a line drawn behind its bar. An output says one or the other. */
+  behind?: number | string;
+  /**
    * 1 when the class gives this output one input late, so it is placed back on the bar before:
    * that bar's value then reads the next bar. Only the perfect equity curve may do this, and a
    * test fails if any other indicator does.
@@ -143,7 +152,9 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
-const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'lookAhead']);
+const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'ahead', 'behind', 'lookAhead']);
+/** The furthest from its own bar that a file can draw a line. */
+const MAX_SHIFT = 1000;
 const SETTING = /^\$[a-zA-Z][a-zA-Z0-9]*$/;
 const LEVEL_FIELDS = new Set(['value', 'label']);
 
@@ -168,6 +179,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const choices = new Map<string, string[]>();
   /** The default of each numeric parameter. */
   const numbers = new Map<string, number>();
+  /** The parameters that are whole numbers. */
+  const whole = new Set<string>();
   if (!Array.isArray(o.params)) fault('.params', 'must be a list');
   else
     o.params.forEach((p: Record<string, unknown>, i) => {
@@ -186,6 +199,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         if (p.type === 'integer' && !nums.every(n => Number.isInteger(n))) fault(at, 'an integer parameter needs whole numbers');
         if (p.step !== undefined && !(typeof p.step === 'number' && p.step > 0)) fault(`${at}.step`, 'must be above 0');
         if (typeof p.key === 'string' && typeof p.default === 'number' && Number.isFinite(p.default)) numbers.set(p.key, p.default);
+        if (typeof p.key === 'string' && p.type === 'integer') whole.add(p.key);
       } else if (p.type === 'choice') {
         if (!Array.isArray(p.options) || p.options.length === 0 || !p.options.every(x => typeof x === 'string')) fault(`${at}.options`, 'must be a list of names');
         else if (!p.options.includes(p.default as string)) fault(`${at}.default`, 'must be one of the options');
@@ -282,6 +296,17 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         if (out.pane !== 'price' && out.pane !== 'separate') fault(`${at}.pane`, "must be 'price' or 'separate'");
         else if (out.pane === o.pane) fault(`${at}.pane`, out.pane === 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own');
         else if (i === 0) fault(`${at}.pane`, 'the first output is read when no field is named, and is drawn where the indicator is');
+      }
+      for (const way of ['ahead', 'behind'] as const) {
+        const by = out[way];
+        if (by === undefined) continue;
+        if (way === 'behind' && out.ahead !== undefined) fault(`${at}.behind`, 'an output is drawn ahead of its bar or behind it, not both');
+        else if (out.kind !== undefined && out.kind !== 'number') fault(`${at}.${way}`, 'only a line is drawn ahead of its bar or behind it');
+        else if (typeof by === 'string' && SETTING.test(by)) {
+          if (!whole.has(by.slice(1))) fault(`${at}.${way}`, `${by} names no whole-number parameter`);
+        } else if (!(typeof by === 'number' && Number.isInteger(by) && by >= 1 && by <= MAX_SHIFT)) {
+          fault(`${at}.${way}`, `must be a whole number of bars from 1 to ${MAX_SHIFT}, or the "$key" of a whole-number parameter`);
+        }
       }
     });
   // An output worked from another reads no field, so it is not counted among those that must name one.

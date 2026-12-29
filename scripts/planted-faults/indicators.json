@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -524,6 +524,90 @@
       "file": "packages/ui/src/panes.ts",
       "old": "title: other === 'separate' && apart.length === 1 ? apart[0]!.label : item.title",
       "new": "title: apart.length === 1 ? apart[0]!.label : item.title"
+    },
+    {
+      "name": "a parameter that is not a whole number counts as one a line is drawn by",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (typeof p.key === 'string' && p.type === 'integer') whole.add(p.key);",
+      "new": "if (typeof p.key === 'string') whole.add(p.key);"
+    },
+    {
+      "name": "an output can be drawn both ahead of its bar and behind it",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (way === 'behind' && out.ahead !== undefined) fault(`${at}.behind`, 'an output is drawn ahead of its bar or behind it, not both');\n        else if (out.kind !== undefined",
+      "new": "if (out.kind !== undefined"
+    },
+    {
+      "name": "a mark can be drawn ahead of its bar or behind it",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "else if (out.kind !== undefined && out.kind !== 'number') fault(`${at}.${way}`, 'only a line is drawn ahead of its bar or behind it');\n        else if (typeof by === 'string'",
+      "new": "else if (typeof by === 'string'"
+    },
+    {
+      "name": "a line can be drawn no bars ahead of its bar",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "by >= 1 && by <= MAX_SHIFT",
+      "new": "by >= 0 && by <= MAX_SHIFT"
+    },
+    {
+      "name": "a line can be drawn any number of bars from its bar",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "by >= 1 && by <= MAX_SHIFT)",
+      "new": "by >= 1)"
+    },
+    {
+      "name": "a line can be drawn part of a bar from its bar",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "typeof by === 'number' && Number.isInteger(by) && by >= 1",
+      "new": "typeof by === 'number' && by >= 1"
+    },
+    {
+      "name": "a line can be drawn by a setting that is not there",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (!whole.has(by.slice(1))) fault(",
+      "new": "if (!whole.has(by.slice(1)) && numbers.has(by.slice(1))) fault("
+    },
+    {
+      "name": "how far ahead of its bar a line is drawn is lost from the list of indicators",
+      "file": "packages/ta/src/registry.ts",
+      "old": "{ahead: o.ahead}",
+      "new": "{}"
+    },
+    {
+      "name": "how far behind its bar a line is drawn is lost from the list of indicators",
+      "file": "packages/ta/src/registry.ts",
+      "old": "{behind: o.behind}",
+      "new": "{}"
+    },
+    {
+      "name": "the schema takes a line drawn no bars from its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "{\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000}",
+      "new": "{\"type\": \"integer\", \"minimum\": 0, \"maximum\": 1000}"
+    },
+    {
+      "name": "the schema takes a line drawn any number of bars from its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "{\"type\": \"integer\", \"minimum\": 1, \"maximum\": 1000}",
+      "new": "{\"type\": \"integer\", \"minimum\": 1}"
+    },
+    {
+      "name": "the schema takes a mark drawn ahead of its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"properties\": {\"kind\": {\"const\": \"number\"}, \"behind\": false}",
+      "new": "\"properties\": {\"behind\": false}"
+    },
+    {
+      "name": "the schema takes an output drawn both ahead of its bar and behind it",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"properties\": {\"kind\": {\"const\": \"number\"}, \"behind\": false}",
+      "new": "\"properties\": {\"kind\": {\"const\": \"number\"}}"
+    },
+    {
+      "name": "the schema takes a mark drawn behind its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "{\"description\": \"Only a line is drawn behind its bar.\", \"properties\": {\"kind\": {\"const\": \"number\"}}}",
+      "new": "{\"description\": \"Only a line is drawn behind its bar.\", \"properties\": {}}"
     }
   ]
 }

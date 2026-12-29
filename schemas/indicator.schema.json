@@ -113,6 +113,11 @@
           "description": "For a line that is not drawn where the indicator is. 'separate': a line of an indicator over the price that is not itself a price, drawn in a pane of its own. 'price': a line of an indicator with a pane of its own that is a price, drawn over the bars. Never the first output.",
           "enum": ["price", "separate"]
         },
+        "ahead": {
+          "description": "For a line drawn ahead of the bar that holds it: a whole number of bars, or \"$key\" for the value of a whole-number parameter, so that the line follows the setting. Only where the line is drawn changes: each value stays at its own bar in what the indicator gives.",
+          "$ref": "#/$defs/bars"
+        },
+        "behind": {"description": "The same, for a line drawn behind its bar. An output says one or the other.", "$ref": "#/$defs/bars"},
         "kind": {"description": "'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default.", "enum": ["number", "bool", "signal"]},
         "lookAhead": {"description": "1 when the class gives this output one input late, so it is placed back on the bar before, where it reads the next bar. Only the perfect equity curve may do this.", "const": 1}
       },
@@ -121,8 +126,17 @@
           "description": "An output worked from another is true or false, and reads no field of the class.",
           "required": ["kind"],
           "properties": {"kind": {"const": "bool"}, "from": false}
-        }
+        },
+        "ahead": {
+          "description": "Only a line is drawn ahead of its bar, and it is not drawn behind it as well.",
+          "properties": {"kind": {"const": "number"}, "behind": false}
+        },
+        "behind": {"description": "Only a line is drawn behind its bar.", "properties": {"kind": {"const": "number"}}}
       }
+    },
+    "bars": {
+      "description": "A whole number of bars, or the \"$key\" of a whole-number parameter.",
+      "oneOf": [{"type": "integer", "minimum": 1, "maximum": 1000}, {"type": "string", "pattern": "^\\$[a-zA-Z][a-zA-Z0-9]*$"}]
     },
     "when": {
       "description": "How a true or false output is worked from another output of the same indicator, one read from the class. {\"above\": [output, \"$key\"]}: true where that output is above the numeric parameter, false at it and under it. {\"below\": [output, \"$key\"]}: true where it is below the parameter. {\"falls\": output}: true on the first bar a true or false output is false after a bar on which it was true.",
