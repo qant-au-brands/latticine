@@ -24,7 +24,8 @@ written.
 
 `NAME(parameters, input)`. The name is the indicator's id, in any case, with `_` for `-`:
 `RSI`, `sma`, `PERCENT_B`. The chip on the chart shows the expression for any indicator picked
-from the list.
+from the list. Its settings box shows the expression for the settings as they are being changed,
+with a Copy button, to take the indicator as set up into an analysis or another expression.
 
 - **Parameters** come first, in order, and may be left off from the end: `MACD(12, 26, 9)`,
   `MACD(12)`, `MACD()`. They can be named in any order: `MACD(slow = 30)`. A parameter is a

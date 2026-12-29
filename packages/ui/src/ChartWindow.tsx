@@ -1,4 +1,4 @@
-import {type KeyboardEvent, useEffect, useMemo, useRef, useState} from 'react';
+import {type KeyboardEvent, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {atLeast, type CalendarSpec, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES} from '@latticine/core';
 import {api, type BarsResponse, type DatasetInfo, type IndicatorInfo, type PathCoverage, type SeriesItem} from './api.ts';
 import {BarPathPanel, CLASS_NAMES} from './BarPathPanel.tsx';
@@ -428,6 +428,22 @@ interface EditorProps {
 /** The settings of one chart item. Changes apply on Apply, Done or Enter. */
 function ItemEditor({item, def, listId, error, onApply, onClose}: EditorProps) {
   const [draft, setDraft] = useState(item);
+  // The expression the fields stand for as they are now: what Apply would have the chart ask for.
+  const text = itemExpr(draft, def);
+  const exprName = useId();
+  const shown = useRef<HTMLElement>(null);
+  // What Copy last did, and to which text: it is said only while that text is the one shown.
+  const [copied, setCopied] = useState<{text: string; said: string} | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied({text, said: 'Copied'});
+    } catch {
+      // The browser would not: the text is selected, so that the keyboard copies it.
+      if (shown.current) window.getSelection()?.selectAllChildren(shown.current);
+      setCopied({text, said: 'Selected. Copy it with the keyboard.'});
+    }
+  };
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -496,6 +512,17 @@ function ItemEditor({item, def, listId, error, onApply, onClose}: EditorProps) {
       >
         Done
       </button>
+      {def && (
+        <span className="chip-expr" role="group" aria-labelledby={exprName}>
+          <span id={exprName}>Expression</span>
+          <code ref={shown}>{text}</code>
+          {/* Enter on Copy copies: it is not the Enter that applies the settings. */}
+          <button onKeyDown={e => e.key === 'Enter' && e.stopPropagation()} onClick={copy}>
+            Copy
+          </button>
+          <span role="status">{copied?.text === text ? copied.said : ''}</span>
+        </span>
+      )}
       {error && <span className="chip-message">{error}</span>}
     </span>
   );

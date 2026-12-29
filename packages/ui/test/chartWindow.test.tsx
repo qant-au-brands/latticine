@@ -377,3 +377,73 @@ describe('a chart whose next read of the bars fails', () => {
     expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['this file holds no bars at D1']);
   });
 });
+
+// The settings box showed the fields of an indicator and nothing of the expression they stand
+// for, so an indicator as set up could not be taken into an analysis or another expression.
+describe('the expression in the settings box of an indicator', () => {
+  const routes = {'/api/indicators': [sma], '/api/bars': bars, '/api/series': lines};
+  const block = () => screen.getByRole('group', {name: 'Expression'});
+  const shown = () => block().querySelector('code')!.textContent;
+  const said = () => within(block()).getByRole('status').textContent;
+  const copy = () => within(block()).getByRole('button', {name: 'Copy'});
+  const asked = (calls: {path: string; body: unknown}[]) => calls.filter(c => c.path === '/api/series').map(c => (c.body as {items: {expr: string}[]}).items[0]!.expr);
+  const settings = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('button', {name: 'SMA(20)'}));
+
+  it('follows each field as it is typed in, and is the text the chart then asks for', async () => {
+    const {user, calls} = await open(routes, withSma);
+    await settings(user);
+    expect(shown()).toBe('SMA(20)');
+    await user.type(screen.getByLabelText('Period'), '{Backspace}1');
+    expect(shown()).toBe('SMA(21)');
+    await user.type(screen.getByLabelText('Input'), 'H4');
+    expect(shown()).toBe('SMA(21, H4)');
+    // Nothing is applied yet: the chart has asked for the settings it was opened with.
+    expect(asked(calls).at(-1)).toBe('SMA(20)');
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    await waitFor(() => expect(asked(calls).at(-1)).toBe('SMA(21, H4)'));
+    expect(shown()).toBe('SMA(21, H4)');
+  });
+
+  it('is copied by Copy, which says so until a field changes', async () => {
+    const {user} = await open(routes, withSma);
+    await settings(user);
+    expect(said()).toBe('');
+    await user.click(copy());
+    await waitFor(() => expect(said()).toBe('Copied'));
+    expect(await navigator.clipboard.readText()).toBe('SMA(20)');
+    await user.type(screen.getByLabelText('Period'), '{Backspace}5');
+    expect(said()).toBe('');
+    await user.click(copy());
+    await waitFor(() => expect(said()).toBe('Copied'));
+    expect(await navigator.clipboard.readText()).toBe('SMA(25)');
+  });
+
+  it('is selected where the browser refuses the copy, and does not say Copied', async () => {
+    const {user} = await open(routes, withSma);
+    await settings(user);
+    const refused = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('refused'));
+    await user.click(copy());
+    await waitFor(() => expect(said()).toBe('Selected. Copy it with the keyboard.'));
+    expect(String(getSelection())).toBe('SMA(20)');
+    refused.mockRestore();
+  });
+
+  it('is copied by Enter on Copy, which applies nothing', async () => {
+    const {user, calls} = await open(routes, withSma);
+    await settings(user);
+    await user.type(screen.getByLabelText('Period'), '{Backspace}1');
+    copy().focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(said()).toBe('Copied'));
+    expect(await navigator.clipboard.readText()).toBe('SMA(21)');
+    expect(asked(calls).at(-1)).toBe('SMA(20)');
+  });
+
+  it('is not shown for an expression, whose field is the expression', async () => {
+    const {user} = await open(routes, {indicators: [{uid: 'e', id: 'expr', params: {}, expr: 'close > open'}]});
+    await user.click(await screen.findByRole('button', {name: 'close > open'}));
+    expect(screen.getByLabelText('Expression').tagName).toBe('INPUT');
+    expect(screen.queryByRole('group', {name: 'Expression'})).toBeNull();
+    expect(screen.queryByRole('button', {name: 'Copy'})).toBeNull();
+  });
+});

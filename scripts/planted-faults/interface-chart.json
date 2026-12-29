@@ -1,0 +1,50 @@
+{
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator, and what is copied from it.",
+  "tests": [
+    "packages/ui/test/chartWindow.test.tsx"
+  ],
+  "faults": [
+    {
+      "name": "the settings box shows the expression of the saved settings, not of the ones being typed",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const text = itemExpr(draft, def);",
+      "new": "const text = itemExpr(item, def);"
+    },
+    {
+      "name": "Copy copies the saved settings, not the expression that is shown",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "await navigator.clipboard.writeText(text);",
+      "new": "await navigator.clipboard.writeText(itemExpr(item, def));"
+    },
+    {
+      "name": "a copy the browser refused says Copied",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "setCopied({text, said: 'Selected. Copy it with the keyboard.'});",
+      "new": "setCopied({text, said: 'Copied'});"
+    },
+    {
+      "name": "a copy the browser refused selects nothing",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "if (shown.current) window.getSelection()?.selectAllChildren(shown.current);",
+      "new": ""
+    },
+    {
+      "name": "Copied stays said after a field has changed",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "{copied?.text === text ? copied.said : ''}",
+      "new": "{copied ? copied.said : ''}"
+    },
+    {
+      "name": "Enter on Copy applies the settings and copies nothing",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "<button onKeyDown={e => e.key === 'Enter' && e.stopPropagation()} onClick={copy}>",
+      "new": "<button onClick={copy}>"
+    },
+    {
+      "name": "an expression item is given the expression block as well as its field",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "      {def && (\n        <span className=\"chip-expr\"",
+      "new": "      {true && (\n        <span className=\"chip-expr\""
+    }
+  ]
+}
