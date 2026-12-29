@@ -213,10 +213,52 @@
       "new": "    if (!Array.isArray(o.levels)) o.levels = [];\n    {"
     },
     {
-      "name": "the RSI is given a level its class does not read against",
+      "name": "the RSI is given a level at a number its class does not read against",
       "file": "packages/ta/indicators/rsi.json",
-      "old": "\"value\": 70,",
+      "old": "\"value\": \"$overbought\",",
       "new": "\"value\": 75,"
+    },
+    {
+      "name": "the RSI is built without its overbought setting, so its reading stays at 70",
+      "file": "packages/ta/indicators/rsi.json",
+      "old": "\"overbought\": \"$overbought\",",
+      "new": "\"overbought\": 70,"
+    },
+    {
+      "name": "the CCI is built without its oversold setting, so its reading stays at -100",
+      "file": "packages/ta/indicators/cci.json",
+      "old": "\"oversold\": \"$oversold\"",
+      "new": "\"oversold\": -100"
+    },
+    {
+      "name": "the Stochastic Oscillator is built with its two levels the wrong way round",
+      "file": "packages/ta/indicators/stoch.json",
+      "old": "\"overbought\": \"$overbought\",\n      \"oversold\": \"$oversold\"",
+      "new": "\"overbought\": \"$oversold\",\n      \"oversold\": \"$overbought\""
+    },
+    {
+      "name": "the RSI is smoothed by another average than the one its class comes with",
+      "file": "packages/ta/indicators/rsi.json",
+      "old": "\"$class\": \"WSMA\"",
+      "new": "\"$class\": \"SMA\""
+    },
+    {
+      "name": "the overbought level of the CCI starts off its class's own",
+      "file": "packages/ta/indicators/cci.json",
+      "old": "\"default\": 100,",
+      "new": "\"default\": 150,"
+    },
+    {
+      "name": "the oversold level of the Stochastic Oscillator starts off its class's own",
+      "file": "packages/ta/indicators/stoch.json",
+      "old": "\"default\": 20,",
+      "new": "\"default\": 30,"
+    },
+    {
+      "name": "the oversold level of the RSI may be set above its overbought level",
+      "file": "packages/ta/indicators/rsi.json",
+      "old": "\"atMost\": [\n        \"oversold\",\n        \"overbought\"\n      ]",
+      "new": "\"atMost\": [\n        \"overbought\",\n        \"overbought\"\n      ]"
     },
     {
       "name": "the overbought level of an indicator is drawn at its oversold setting",

@@ -142,6 +142,9 @@ describe('expressions on hand-built bars', () => {
     };
     expect(refused('close > AO(40, 34)')).toEqual(["Awesome Oscillator's short (40) must be below its long (34)", 8]);
     expect(refused('MFI(3, oversold = 90)')).toEqual(["Money Flow Index's oversold (90) must be at most its overbought (80)", 0]);
+    expect(refused('RSI(14, oversold = 80)')).toEqual(["Relative Strength Index's oversold (80) must be at most its overbought (70)", 0]);
+    expect(refused('CCI(20, 50, 60)')).toEqual(["Commodity Channel Index's oversold (60) must be at most its overbought (50)", 0]);
+    expect(refused('STOCH(14, 3, 3, 10, 90)')).toEqual(["Stochastic Oscillator's oversold (90) must be at most its overbought (10)", 0]);
     expect(refused('AO(2, 3)')).toBe('taken');
     // A period of 1 gives an RSI nothing to average, so the range starts at 2.
     expect(refused('RSI(1)')).toEqual(["Relative Strength Index's period must be from 2 to 1000", 4]);
@@ -252,6 +255,23 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD(XAUUSD, H4)', ctx)).toThrow('must be a number written out');
   });
 
+  it('reads RSI, CCI and Stochastic written before their levels were settings, at the levels they had', () => {
+    for (const [short, full, moved] of [
+      ['RSI(14)', 'RSI(14, 70, 30)', 'RSI(14, 60, 40)'],
+      ['CCI(20)', 'CCI(20, 100, -100)', 'CCI(20, 50, -50)'],
+      ['STOCH(14, 3, 3)', 'STOCH(14, 3, 3, 80, 20)', 'STOCH(14, 3, 3, 60, 40)'],
+    ] as const) {
+      const [was, now, other] = [short, full, moved].map(text => evaluate(text, ctx));
+      expect(was!.outputs.map(o => o.label), short).toEqual(now!.outputs.map(o => o.label));
+      expect(was!.outputs[0]!.label.startsWith(full), `${short} is labelled ${was!.outputs[0]!.label}`).toBe(true);
+      const columns = (r: typeof was) => r!.outputs.map(o => Array.from(o.values, v => (Number.isNaN(v) ? null : v)));
+      expect(columns(was), short).toEqual(columns(now));
+      // The levels move the reading, the last output, and no line.
+      expect(columns(other).slice(0, -1), moved).toEqual(columns(was).slice(0, -1));
+      expect(columns(other).at(-1), moved).not.toEqual(columns(was).at(-1));
+    }
+  });
+
   it("says whether it reads the instrument's own prices", () => {
     const own = (text: string) => evaluate(text, ctx).readsOwnPrices;
     for (const text of ['RSI(14) < 30', 'H4.close > H4.open', 'C > C[1] and C[1] > C[2]', "'close' > 1", 'HH(12) > 0', 'H1.close > 0', 'volume > 0']) {
@@ -264,7 +284,7 @@ describe('expressions on the sample data', () => {
 
   it('lines a longer timeframe up exactly as a frame does', () => {
     expect(values('H4.close', ctx)).toEqual(column('H4.close'));
-    expect(values('RSI(14, H4)', ctx)).toEqual(column('H4.rsi_14'));
+    expect(values('RSI(14, H4)', ctx)).toEqual(column('H4.rsi_14_70_30'));
   });
 
   it('reads named columns and session features', () => {

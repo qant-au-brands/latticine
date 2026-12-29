@@ -92,7 +92,7 @@ describe('session features', () => {
 
   it('names indicator columns by their parameters', () => {
     const frame = buildFrame(aud, {timeframe: 'H4', indicators: [{id: 'rsi'}, {id: 'bbands', params: {period: 10}}], session: []});
-    expect([...frame.columns.keys()]).toEqual(['open', 'high', 'low', 'close', 'volume', 'rsi_14', 'rsi_14.reading', 'bbands_10_2.upper', 'bbands_10_2.middle', 'bbands_10_2.lower', 'bbands_10_2.reading']);
+    expect([...frame.columns.keys()]).toEqual(['open', 'high', 'low', 'close', 'volume', 'rsi_14_70_30', 'rsi_14_70_30.reading', 'bbands_10_2.upper', 'bbands_10_2.middle', 'bbands_10_2.lower', 'bbands_10_2.reading']);
   });
 
   it('refuses a timeframe shorter than the file holds', () => {
@@ -118,7 +118,7 @@ describe('a frame with other prices', () => {
     expect(swapped.columns.get('close')!.values[100]).toBe(frame.bars.c[100]! * 2);
     expect(swapped.columns.get('session.minute')).toBe(frame.columns.get('session.minute'));
     expect(swapped.columns.get('XAUUSD.close')).toBe(frame.columns.get('XAUUSD.close'));
-    expect(['rsi_14', 'H4.close'].filter(name => swapped.columns.has(name))).toEqual([]);
+    expect(['rsi_14_70_30', 'H4.close'].filter(name => swapped.columns.has(name))).toEqual([]);
     expect(swapped.close).toBe(frame.close);
   });
 

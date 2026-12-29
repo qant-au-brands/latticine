@@ -4,7 +4,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
-import {brokenRule, checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors, type ParamValue} from '../src/index.ts';
+import {brokenRule, checkDescriptor, computeIndicator, defaultParams, indicators, instantiate, loadDescriptors, type ParamValue, type Reading, readingValue} from '../src/index.ts';
 
 /** 600 bars of a seeded random walk, with real highs, lows and volumes. */
 function walk() {
@@ -157,7 +157,7 @@ describe('indicator descriptors', () => {
     // Short below long in three oscillators, the three periods of the Ultimate Oscillator, the two
     // accelerations of the Parabolic SAR, and the two thresholds of every indicator that has them.
     expect(indicators().filter(d => d.params.some(p => p.key === 'oversold')).every(d => d.descriptor.rules?.some(r => 'atMost' in r && r.atMost.join() === 'oversold,overbought'))).toBe(true);
-    expect(rules).toBe(27);
+    expect(rules).toBe(30);
   });
 
   it('draws no line of an indicator over the price off the price scale, unless the output says so', () => {
@@ -279,7 +279,7 @@ describe('indicator descriptors', () => {
 
   it('draws the overbought and oversold levels of every indicator that has them as settings', () => {
     const set = indicators().filter(d => d.params.some(p => p.key === 'overbought'));
-    expect(set).toHaveLength(21);
+    expect(set).toHaveLength(24);
     for (const d of set) {
       expect(d.descriptor.levels, d.id).toEqual([
         {value: '$overbought', label: 'Overbought'},
@@ -288,16 +288,59 @@ describe('indicator descriptors', () => {
     }
   });
 
-  it('draws a fixed level only where the class itself changes its reading', () => {
-    // No threshold is invented: a level that is not a setting is one the class reads against, as it is built here.
-    const fixed = indicators().flatMap(d => (d.descriptor.levels ?? []).filter(l => typeof l.value === 'number').map(l => ({d, value: l.value as number})));
-    expect(Object.fromEntries([...new Set(fixed.map(f => f.d.id))].map(id => [id, fixed.filter(f => f.d.id === id).map(f => f.value)]))).toEqual({cci: [100, -100], rsi: [70, 30], stoch: [80, 20]});
-    for (const {d, value} of fixed) {
-      const instance = instantiate(d.descriptor) as unknown as {calculateSignalState(result: unknown): string};
+  it('reads against every level it draws: the reading changes there, wherever a setting puts it', () => {
+    // No threshold is invented. A level is one the class is built with, so its reading changes
+    // just there: at the number, or at the setting, which is moved off its default first.
+    const set = indicators().filter(d => d.descriptor.levels);
+    expect(set).toHaveLength(24);
+    let checked = 0;
+    for (const d of set) {
+      const moved = (key: string, end: 'min' | 'max') => {
+        const p = d.params.find(q => q.key === key) as {default: number; min: number; max: number} | undefined;
+        return p ? {[key]: (p.default + p[end]) / 2} : {};
+      };
+      const params = {...defaultParams(d), ...moved('overbought', 'max'), ...moved('oversold', 'min')};
+      const instance = instantiate(d.descriptor, params) as unknown as {calculateSignalState(result: unknown): string};
       const outputs = d.descriptor.outputs;
       const reading = (v: number) => instance.calculateSignalState(outputs[0]!.from === undefined ? v : Object.fromEntries(outputs.map(o => [o.from, v])));
-      const near = [reading(value - 1e-6), reading(value), reading(value + 1e-6)];
-      expect(new Set(near).size, `${d.id}: the reading is ${near[0]} on both sides of ${value}`).toBeGreaterThan(1);
+      for (const level of d.descriptor.levels!) {
+        const value = typeof level.value === 'number' ? level.value : (params[level.value.slice(1)] as number);
+        const near = [reading(value - 1e-6), reading(value), reading(value + 1e-6)];
+        expect(new Set(near).size, `${d.id}: the reading is ${near[0]} on both sides of ${value}`).toBeGreaterThan(1);
+        checked++;
+      }
+    }
+    expect(checked).toBe(48);
+  });
+
+  it('gives RSI, Stochastic and CCI the numbers of their classes as they come, wherever the levels are set', () => {
+    // Their levels were fixed numbers before they were settings. A chart saved then holds only
+    // the periods, and must draw what it drew: the class built with nothing else.
+    const whole = bars.t.map((_, b) => ({open: bars.o[b]!, high: bars.h[b]!, low: bars.l[b]!, close: bars.c[b]!, volume: bars.v[b]!}));
+    type Plain = {add(input: never): unknown; getSignal(): {state: string}};
+    const cases: {id: string; saved: Record<string, ParamValue>; moved: {overbought: number; oversold: number}; plain: Plain; inputs: unknown[]; from?: string}[] = [
+      {id: 'rsi', saved: {period: 14}, moved: {overbought: 60, oversold: 40}, plain: new library.RSI(14), inputs: bars.c},
+      {id: 'cci', saved: {period: 20}, moved: {overbought: 50, oversold: -50}, plain: new library.CCI(20), inputs: whole},
+      {id: 'stoch', saved: {k: 14, slowing: 3, d: 3}, moved: {overbought: 60, oversold: 40}, plain: new library.StochasticOscillator({kPeriod: 14, kSlowingPeriod: 3, dPeriod: 3}), inputs: whole, from: 'stochK'},
+    ];
+    for (const c of cases) {
+      const def = indicators().find(d => d.id === c.id)!;
+      const first = def.outputs[0]!.key;
+      const expected = c.inputs.map(input => {
+        const result = c.plain.add(input as never);
+        if (result === null || result === undefined) return {value: null, reading: null};
+        return {value: c.from ? (result as Record<string, number>)[c.from]! : (result as number), reading: readingValue(c.plain.getSignal().state as Reading)};
+      });
+      expect(expected.filter(e => e.value !== null).length, c.id).toBeGreaterThan(500);
+      const saved = computeIndicator(def, c.saved, bars);
+      expect(saved[first], c.id).toEqual(expected.map(e => e.value));
+      expect(saved.reading, c.id).toEqual(expected.map(e => e.reading));
+      // Moved levels move the reading and nothing else: it is off zero just where the line is at or past one.
+      const moved = computeIndicator(def, {...c.saved, ...c.moved}, bars);
+      expect(moved[first], c.id).toEqual(saved[first]);
+      const past = saved[first]!.map(v => (v === null ? null : v >= c.moved.overbought || v <= c.moved.oversold ? 1 : 0));
+      expect(moved.reading!.map(r => (r === null ? null : Math.abs(r))), c.id).toEqual(past);
+      expect(moved.reading, c.id).not.toEqual(saved.reading);
     }
   });
 

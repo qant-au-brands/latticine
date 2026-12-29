@@ -153,6 +153,6 @@ describe('a value that looks ahead is marked, wherever it goes', () => {
     const on: ExprContext = {frame, source};
     expect(marks("'perfect-equity.position' > 0", on)).toEqual({outputs: [['perfect-equity.position']], read: [{name: 'perfect-equity.position', at: 0}]});
     expect(marks("close > 5 and SMA(2, 'H4.perfect-equity.position') > 0", on).read).toEqual([{name: 'H4.perfect-equity.position', at: 21}]);
-    expect(marks("'perfect-equity.equity' > 'rsi_2'", on)).toEqual({outputs: [null], read: []});
+    expect(marks("'perfect-equity.equity' > 'rsi_2_70_30'", on)).toEqual({outputs: [null], read: []});
   });
 });

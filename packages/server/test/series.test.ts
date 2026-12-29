@@ -69,9 +69,13 @@ describe('the list of indicators', () => {
     const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]; fills?: {between: string[]}[]}[];
     expect(list).toHaveLength(159);
     const of = (id: string) => list.find(d => d.id === id)!;
-    expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}], outputs: [{key: 'value'}, {key: 'reading'}]});
-    // A level at a number, and a level at a setting, which the chart works out from the item.
-    expect(of('rsi').levels).toEqual([{value: 70, label: 'Overbought'}, {value: 30, label: 'Oversold'}]);
+    expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}, {key: 'overbought'}, {key: 'oversold'}], outputs: [{key: 'value'}, {key: 'reading'}]});
+    // A level is at a setting, which the chart works out from the item. RSI, Stochastic and CCI
+    // drew fixed levels until theirs were settings, as they are for the rest.
+    for (const id of ['rsi', 'stoch', 'cci']) {
+      expect(of(id).levels, id).toEqual([{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}]);
+      expect(of(id).params.map(p => p.key).slice(-2), id).toEqual(['overbought', 'oversold']);
+    }
     expect(of('mfi').levels).toEqual([{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}]);
     expect(of('sma').levels).toBeUndefined();
     // The two lines a band is shaded between.

@@ -89,7 +89,7 @@ export interface Frame {
   joins: JoinReport[];
 }
 
-/** The column name for an indicator output: `rsi_14`, `bbands_20_2.upper`. */
+/** The column name for an indicator output, from its id and every setting in order: `sma_20`, `rsi_14_70_30`, `bbands_20_2.upper`. */
 export function indicatorName(ref: IndicatorRef, output?: string): string {
   const def = findIndicator(ref.id);
   const params = {...defaultParams(def), ...ref.params};

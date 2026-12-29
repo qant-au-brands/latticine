@@ -88,13 +88,14 @@ timeframe with every input as a named column. A value in a row is known when tha
 and not before.
 
 - Prices: `open`, `high`, `low`, `close`, `volume`.
-- Indicators, named by their parameters: `rsi_14`, `bbands_20_2.upper`.
+- Indicators, named by their parameters, every one in order: `sma_20`, `rsi_14_70_30`,
+  `bbands_20_2.upper`.
 - Readings, where an indicator gives one: +1 bullish, -1 bearish, 0 sideways, empty while it
   warms up, as in `streak_14.reading`. A reading describes the series, not a trade.
 - Session and seasonal features from the calendar: `session.minute`, `session.weekday`,
   `session.month`, `session.dayOfMonth`, `session.tradingDayOfMonth`, `session.barOfDay`
   and `session.minutesToEnd` (to the next pause, early close or end of the trading day).
-- A longer timeframe of the same instrument, prefixed by it: `H1.close`, `D1.rsi_14`. A value
+- A longer timeframe of the same instrument, prefixed by it: `H1.close`, `D1.sma_20`. A value
   reaches a shorter bar only once its own bar has closed, so the 10:00 hour shows on the
   five-minute bars from the one that closes at 11:00.
 - Another instrument, prefixed by its symbol: `XAUUSD.close`, built on its own calendar.

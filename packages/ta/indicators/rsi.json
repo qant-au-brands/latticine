@@ -13,10 +13,43 @@
       "default": 14,
       "min": 2,
       "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 70,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 30,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
     }
   ],
   "construct": [
-    "$period"
+    "$period",
+    {
+      "$class": "WSMA"
+    },
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
+    }
   ],
   "outputs": [
     {
@@ -26,11 +59,11 @@
   ],
   "levels": [
     {
-      "value": 70,
+      "value": "$overbought",
       "label": "Overbought"
     },
     {
-      "value": 30,
+      "value": "$oversold",
       "label": "Oversold"
     }
   ]

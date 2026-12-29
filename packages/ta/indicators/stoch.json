@@ -29,6 +29,32 @@
       "default": 3,
       "min": 1,
       "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
     }
   ],
   "construct": [
@@ -36,6 +62,10 @@
       "kPeriod": "$k",
       "kSlowingPeriod": "$slowing",
       "dPeriod": "$d"
+    },
+    {
+      "overbought": "$overbought",
+      "oversold": "$oversold"
     }
   ],
   "outputs": [
@@ -57,11 +87,11 @@
   ],
   "levels": [
     {
-      "value": 80,
+      "value": "$overbought",
       "label": "Overbought"
     },
     {
-      "value": 20,
+      "value": "$oversold",
       "label": "Oversold"
     }
   ]

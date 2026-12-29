@@ -140,8 +140,8 @@ as it is read, so none of these waits for the first chart that asks for the indi
   the value of that numeric parameter, so the line follows the setting, and `{"value": 70,
   "label": "Overbought"}` is at a number. No threshold is made up: a number must be one the
   class itself reads against as the file builds it, and a test fails on a level where the
-  class's reading does not change. Today 24 indicators have levels: the 21 with overbought
-  and oversold settings, and `rsi`, `stoch` and `cci` at the library's own thresholds.
+  class's reading does not change. Today 24 indicators have levels, each at its overbought
+  and oversold settings, which the class is built with; none is at a number.
 - `fills`: optional, the shading between two lines of the indicator:
   `{"between": ["upper", "lower"]}` names the keys of two outputs. Both are numbers and both
   are drawn in the same pane, over the price or below it. The shading runs from the first
