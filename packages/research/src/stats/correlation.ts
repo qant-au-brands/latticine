@@ -248,3 +248,25 @@ export function concordance(a: Values, b: Values): number {
   const {ab, aa, bb} = aboutMeans(a, ma, b, mb);
   return clamp1((2 * ab) / (aa + bb + a.length * (ma - mb) ** 2));
 }
+
+/** The middle value, or the mean of the middle two. */
+function medianOf(v: Values): number {
+  const sorted = Float64Array.from(v).sort();
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * Quadrant correlation (Blomqvist, 1950): the share of pairs in which both values are on the
+ * same side of their medians, less the share on opposite sides. A pair with a value at its
+ * median counts as neither, so over an odd number of pairs it cannot reach 1. Only the sides
+ * count, so one wild value moves it no more than any other.
+ */
+export function quadrantCorrelation(a: Values, b: Values): number {
+  if (flat(a) || flat(b)) return NaN;
+  const ma = medianOf(a);
+  const mb = medianOf(b);
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.sign(a[i]! - ma) * Math.sign(b[i]! - mb);
+  return sum / a.length;
+}

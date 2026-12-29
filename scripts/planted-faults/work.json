@@ -99,6 +99,12 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "standardError), whole: {2: {...PERIOD, min: 3}}},",
       "new": "standardError), work: undefined, whole: {2: {...PERIOD, min: 3}}},"
+    },
+    {
+      "name": "the quadrant correlation is counted as if it did not sort",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "quadrantCorrelation, 100000, ([p], bars) => 8 * p! * Math.log2(p!) * bars),",
+      "new": "quadrantCorrelation, 100000, ([p], bars) => 8 * p! * bars),"
     }
   ]
 }

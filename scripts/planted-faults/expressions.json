@@ -290,6 +290,42 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "two are equal', concordance),",
       "new": "two are equal', pearson),"
+    },
+    {
+      "name": "quadrant correlation: measured about the means, not the medians",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  const ma = medianOf(a);\n  const mb = medianOf(b);",
+      "new": "  const ma = meanOf(a);\n  const mb = meanOf(b);"
+    },
+    {
+      "name": "quadrant correlation: a flat b is not seen",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  if (flat(a) || flat(b)) return NaN;\n  const ma = medianOf(a);",
+      "new": "  if (flat(a)) return NaN;\n  const ma = medianOf(a);"
+    },
+    {
+      "name": "quadrant correlation: the median of an even number is its upper middle value",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "(sorted[mid - 1]! + sorted[mid]!) / 2",
+      "new": "sorted[mid]!"
+    },
+    {
+      "name": "quadrant correlation: the median is taken from the window as it comes, unsorted",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "const sorted = Float64Array.from(v).sort();\n  const mid",
+      "new": "const sorted = Float64Array.from(v);\n  const mid"
+    },
+    {
+      "name": "quadrant correlation: the signs are added, not multiplied",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "Math.sign(a[i]! - ma) * Math.sign(b[i]! - mb)",
+      "new": "Math.sign(a[i]! - ma) + Math.sign(b[i]! - mb)"
+    },
+    {
+      "name": "quadrant gives Spearman's correlation",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "less the share on opposite sides', quadrantCorrelation,",
+      "new": "less the share on opposite sides', spearman,"
     }
   ]
 }

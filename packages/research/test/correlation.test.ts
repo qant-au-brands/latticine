@@ -16,6 +16,7 @@ import {
   orthogonalSlope,
   partialCorrelation,
   pearson,
+  quadrantCorrelation,
   ranks,
   Rng,
   rollingKendall,
@@ -140,7 +141,8 @@ describe('correlation measures', () => {
     // The mean of three 0.1s comes out a rounding error above 0.1, so only a direct check sees it is flat.
     const flat = [0.1, 0.1, 0.1];
     const other = [1, 3, 2];
-    for (const f of [pearson, spearman, kendall, distanceCorrelation]) expect(f(flat, other), f.name).toBeNaN();
+    for (const f of [pearson, spearman, kendall, distanceCorrelation, quadrantCorrelation]) expect(f(flat, other), f.name).toBeNaN();
+    expect(quadrantCorrelation(other, flat)).toBeNaN();
     expect(trendCorrelation(flat)).toBeNaN();
     expect(autocorrelation(flat, 1)).toBeNaN();
     expect(partialCorrelation(other, [2, 1, 3], flat)).toBeNaN();
@@ -182,6 +184,31 @@ describe('correlation measures', () => {
     expect(concordance(flat, [0.2, 0.2, 0.2])).toBeCloseTo(0, 12);
     expect(concordance(flat, other)).toBeCloseTo(0, 12);
     expect(concordance(other, flat)).toBeCloseTo(0, 12);
+  });
+
+  // Expected values from numpy: the mean of the products of the signs about the two medians.
+  it('give the quadrant correlation: the pairs on the same side of both medians, less those on opposite sides', () => {
+    close(rolling(5, quadrantCorrelation, A, B), [0.4, 0.2, 0.4, 0.2]);
+    close(rolling(6, quadrantCorrelation, A, B), [1 / 3, 2 / 3, 1 / 3]);
+    // With itself, every pair counts but the one at the median of an odd number, which is on neither side.
+    const five = [3, 8, 1, 9, 4];
+    const six = [3, 8, 1, 9, 4, 7];
+    expect(quadrantCorrelation(five, five)).toBe(0.8);
+    expect(quadrantCorrelation(six, six)).toBe(1);
+    expect(quadrantCorrelation(six, six.map(x => -x))).toBe(-1);
+    // Three values at the median of a: only the first pair and the last are on a side of both.
+    expect(quadrantCorrelation([1, 2, 2, 2, 3], [1, 2, 3, 4, 5])).toBe(0.4);
+    expect(quadrantCorrelation(B, A)).toBe(quadrantCorrelation(A, B));
+  });
+
+  it('keep the quadrant correlation as it is when a series is bent or one value runs wild, since only the sides count', () => {
+    const bent = B.map(x => Math.exp(x));
+    expect(rolling(5, quadrantCorrelation, A, bent)).toEqual(rolling(5, quadrantCorrelation, A, B));
+    expect(rolling(6, quadrantCorrelation, A, bent)).toEqual(rolling(6, quadrantCorrelation, A, B));
+    // The 1 of A, its lowest value, as a loss of a thousand: on the same side of the same median.
+    const wild = A.map(x => (x === 1 ? -1000 : x));
+    expect(quadrantCorrelation(wild, B)).toBe(quadrantCorrelation(A, B));
+    expect(Math.abs(pearson(wild, B) - pearson(A, B))).toBeGreaterThan(0.25);
   });
 });
 
@@ -314,6 +341,8 @@ describe('correlation in expressions', () => {
   it('runs each measure over a rolling window of the series given', () => {
     same(values('correl(H, L, 5)'), pad(5, rolling(5, pearson, A, B)));
     same(values('spearman(H, L, 5)'), pad(5, rolling(5, spearman, A, B)));
+    same(values('quadrant(H, L, 5)'), pad(5, rolling(5, quadrantCorrelation, A, B)));
+    same(values('QUADRANT(H, L, 6)'), pad(6, rolling(6, quadrantCorrelation, A, B)));
     same(values('KENDALL(H, L, 5)'), pad(5, rolling(5, kendall, A, B)));
     same(values('distCorrel(H, L, 5)'), pad(5, rolling(5, distanceCorrelation, A, B)));
     same(values('partialCorrel(H, L, H * L, 5)'), pad(5, rolling(5, partialCorrelation, A, B, A.map((a, i) => a * B[i]!))));
@@ -360,7 +389,7 @@ describe('correlation in expressions', () => {
     windows.forEach(w => (expected[w.at(-1)!] = pearson(w.map(i => A[i]!), w.map(i => B[i]!))));
     same(values(`correl(H, ${gappy}, 3)`), expected);
     expect(values(`kendall(H, ${gappy}, 3)`).map(v => !Number.isNaN(v))).toEqual(expected.map(v => !Number.isNaN(v)));
-    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope], ['concord', concordance]] as const) {
+    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope], ['concord', concordance], ['quadrant', quadrantCorrelation]] as const) {
       const over = new Array(8).fill(NaN);
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
@@ -376,6 +405,7 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('alpha(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('orthoBeta(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('concord(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('quadrant(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
   });
 });

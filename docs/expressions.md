@@ -114,6 +114,7 @@ series is flat, and so is the concordance, which is unknown only when both are f
 | `correl(a, b, period)` | Pearson's correlation: how close the pairs lie to a straight line | -1 to 1 |
 | `concord(a, b, period)` | the concordance correlation coefficient: how close the pairs lie to the line on which the two are equal, where Pearson's asks only for some straight line. It is Pearson's made smaller by any difference in level or in spread, so it is 1 only when the two series are the same. Its moments divide by `period`, as its definition has them. | -1 to 1 |
 | `spearman(a, b, period)` | Spearman's rank correlation: Pearson's on the ranks, so any steady rise or fall together scores 1, straight or curved, and one outlier counts for less. Equal values share their average rank. | -1 to 1 |
+| `quadrant(a, b, period)` | quadrant correlation: the share of bars on the same side of both medians, less the share on opposite sides. Only the side counts, so one wild value moves it no further than any other, and bending a series leaves it as it is. A bar at a median is on neither side, so with an odd period the most it can reach is `(period - 1) / period`. | -1 to 1 |
 | `kendall(a, b, period)` | Kendall's tau-b: of every pair of bars in the window, the share that move the same way in both, less the share that move opposite ways, with ties taken out | -1 to 1 |
 | `distCorrel(a, b, period)` | distance correlation: 0 only when the two are independent, so it sees a link that is not a straight line, such as one series moving with the size of the other's moves, which Pearson's can score as 0. Its cost grows with the square of the period, which can be at most 1000. | 0 to 1 |
 | `partialCorrel(a, b, c, period)` | the correlation of `a` and `b` with `c` held fixed: what is left of their link once each one's straight-line link to `c` is taken out | -1 to 1 |
@@ -193,9 +194,9 @@ a message that gives the count and the longest period that would fit. On three m
 bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of 136 fits. The
 longest periods there are about 18,600 for `correl`, `concord`, `rsquared`, `covar`,
 `autoCorrel` and the five under Least Squares, 8,000 for `partialCorrel` and `trendCorrel`,
-4,650 for `kendall` and 236 for `spearman`. Fewer bars leave room for longer periods: a longer
-timeframe, or fewer dates. `sum` and `count` carry their total from bar to bar and take none of
-it, whatever the period.
+4,650 for `kendall`, 730 for `quadrant` and 236 for `spearman`, the last two sorting every
+window. Fewer bars leave room for longer periods: a longer timeframe, or fewer dates. `sum` and
+`count` carry their total from bar to bar and take none of it, whatever the period.
 
 **The indicators are timed.** They have no count of steps, so the indicators of one expression
 may run for 5 seconds between them, and the one running then is stopped with a message. Nearly
