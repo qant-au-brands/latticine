@@ -270,3 +270,52 @@ export function quadrantCorrelation(a: Values, b: Values): number {
   for (let i = 0; i < a.length; i++) sum += Math.sign(a[i]! - ma) * Math.sign(b[i]! - mb);
   return sum / a.length;
 }
+
+/** How many of the sorted values are below v, and how many are at most v. */
+function countsIn(sorted: Float64Array, v: number): [below: number, atMost: number] {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! < v) lo = mid + 1;
+    else hi = mid;
+  }
+  const below = lo;
+  hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! <= v) lo = mid + 1;
+    else hi = mid;
+  }
+  return [below, lo];
+}
+
+/**
+ * The xi coefficient (Chatterjee, 2021): how far b is some function of a, of any shape. The
+ * pairs are put in the order of a, and the measure is how little the rank of b then moves from
+ * each pair to the next: near 0 when b has nothing to do with a, and towards 1 as b comes to
+ * depend on a alone, whether along a line, a curve or a wave. It is not symmetric, and it can
+ * fall a little below 0. This is the form for data with ties in b.
+ *
+ * The paper breaks ties in a at random. Here they keep the order of the bars, so that the same
+ * window always gives the same number; with many equal values in a, a b that moves steadily
+ * from bar to bar then scores higher than it would with them shuffled. NaN when b is flat, and
+ * when a is: all ties, it has no order of its own to put the pairs in.
+ */
+export function xiCorrelation(a: Values, b: Values): number {
+  const n = a.length;
+  if (flat(a) || flat(b)) return NaN;
+  const order = Array.from({length: n}, (_, i) => i).sort((x, y) => a[x]! - a[y]! || x - y);
+  const sorted = Float64Array.from(b).sort();
+  let moves = 0;
+  let spread = 0;
+  let before = 0;
+  for (let k = 0; k < n; k++) {
+    const [below, atMost] = countsIn(sorted, b[order[k]!]!);
+    if (k > 0) moves += Math.abs(atMost - before);
+    before = atMost;
+    const atLeast = n - below;
+    spread += atLeast * (n - atLeast);
+  }
+  return 1 - (n * moves) / (2 * spread);
+}

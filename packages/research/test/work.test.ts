@@ -96,12 +96,12 @@ describe('the work an expression may ask for', () => {
 
   it('grows with the bars and with the period: by its square for distCorrel, and a little faster than the period for those that sort each window', () => {
     const work = (name: string, period: number, bars = 3000) => expressionWork(`${name}(${name === 'partialCorrel' ? 'H, L, C' : /^(auto|trend)/.test(name) ? 'H' : 'H, L'}, ${period})`, bars);
-    for (const name of ['correl', 'concord', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'orthoBeta', 'partialCorrel', 'autoCorrel', 'trendCorrel', 'kendall', 'spearman', 'quadrant', 'distCorrel']) {
+    for (const name of ['correl', 'concord', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'orthoBeta', 'partialCorrel', 'autoCorrel', 'trendCorrel', 'kendall', 'spearman', 'quadrant', 'xiCorrel', 'distCorrel']) {
       expect(work(name, 100), name).toBeGreaterThan(0);
       expect(work(name, 100, 6000) / work(name, 100), name).toBe(2);
       const doubled = work(name, 200) / work(name, 100);
       if (name === 'distCorrel') expect(doubled, name).toBe(4);
-      else if (['spearman', 'quadrant'].includes(name)) expect(doubled, name).toBeCloseTo(2 * (Math.log2(200) / Math.log2(100)), 12);
+      else if (['spearman', 'quadrant', 'xiCorrel'].includes(name)) expect(doubled, name).toBeCloseTo(2 * (Math.log2(200) / Math.log2(100)), 12);
       else expect(doubled, name).toBe(2);
     }
     // Sorting each window, spearman is the dearest of those that grow with the period; quadrant sorts plain numbers, at less.

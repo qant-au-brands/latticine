@@ -23,6 +23,7 @@ import {
   spearman,
   standardError,
   trendCorrelation,
+  xiCorrelation,
   type Source,
 } from '../src/index.ts';
 import {utc} from './fixtures.ts';
@@ -141,8 +142,9 @@ describe('correlation measures', () => {
     // The mean of three 0.1s comes out a rounding error above 0.1, so only a direct check sees it is flat.
     const flat = [0.1, 0.1, 0.1];
     const other = [1, 3, 2];
-    for (const f of [pearson, spearman, kendall, distanceCorrelation, quadrantCorrelation]) expect(f(flat, other), f.name).toBeNaN();
+    for (const f of [pearson, spearman, kendall, distanceCorrelation, quadrantCorrelation, xiCorrelation]) expect(f(flat, other), f.name).toBeNaN();
     expect(quadrantCorrelation(other, flat)).toBeNaN();
+    expect(xiCorrelation(other, flat)).toBeNaN();
     expect(trendCorrelation(flat)).toBeNaN();
     expect(autocorrelation(flat, 1)).toBeNaN();
     expect(partialCorrelation(other, [2, 1, 3], flat)).toBeNaN();
@@ -209,6 +211,42 @@ describe('correlation measures', () => {
     const wild = A.map(x => (x === 1 ? -1000 : x));
     expect(quadrantCorrelation(wild, B)).toBe(quadrantCorrelation(A, B));
     expect(Math.abs(pearson(wild, B) - pearson(A, B))).toBeGreaterThan(0.25);
+  });
+
+  // Expected values from numpy, written from the definition of 2021 in its form for ties. Without ties it is scipy's chatterjeexi.
+  it('give the xi coefficient: how far b is some function of a, of any shape, which a is not of b', () => {
+    close(rolling(5, xiCorrelation, A, B), [0.125, 0.125, 0.25, 0.125]);
+    expect(xiCorrelation(A, B)).toBeCloseTo(0.023255813953488413, 12);
+    expect(xiCorrelation(B, A)).toBeCloseTo(-0.3012048192771084, 12);
+    expect(xiCorrelation(A, C)).toBeCloseTo(-0.1499999999999999, 12);
+    // The square of a series is a function of it that rises and falls, and from the square the series cannot be told.
+    const x = [0.3, -1.2, 2.5, 0.9, -0.4, 1.7, -2.2, 0.1];
+    const squared = x.map(v => v * v);
+    expect(xiCorrelation(x, squared)).toBeCloseTo(0.38095238095238093, 12);
+    expect(xiCorrelation(squared, x)).toBeCloseTo(-0.33333333333333326, 12);
+    // Over more bars the curve is plain to it, and no straight line is there for Pearson's to find.
+    const wave = Array.from({length: 200}, (_, i) => 5 * Math.sin(1.7 * i));
+    expect(xiCorrelation(wave, wave.map(v => v * v))).toBeGreaterThan(0.9);
+    expect(Math.abs(pearson(wave, wave.map(v => v * v)))).toBeLessThan(0.1);
+  });
+
+  it('give a function that only rises or only falls the most that many different values can score, (n - 2) / (n + 1)', () => {
+    const x = [0.3, -1.2, 2.5, 0.9, -0.4, 1.7, -2.2, 0.1];
+    for (const f of [(v: number) => Math.exp(v), (v: number) => 1 - 3 * v, (v: number) => v ** 3]) {
+      expect(xiCorrelation(x, x.map(f))).toBeCloseTo(6 / 9, 12);
+    }
+    expect(xiCorrelation([1, 2, 3], [10, 20, 30])).toBeCloseTo(1 / 4, 12);
+    const long = Array.from({length: 500}, (_, i) => Math.sin(1.7 * i));
+    expect(xiCorrelation(long, long.map(v => Math.exp(v)))).toBeCloseTo(498 / 501, 12);
+  });
+
+  it('take equal values of a in the order of the bars, and have no value where a is all one value', () => {
+    // In bar order the ranks of b run 5, 3, 4, 2, 1. With equal values latest bar first they would run 4, 3, 5, 1, 2, and score 0.
+    expect(xiCorrelation([1, 1, 1, 2, 2], [5, 3, 4, 2, 1])).toBe(0.25);
+    // Equal values of b share a rank, and a step in b at one value of a is a function of it.
+    expect(xiCorrelation([1, 2, 3, 4], [0, 0, 1, 1])).toBe(0.5);
+    // A flat a is all ties, with no order of its own: the bars would be read in their own order, and a steady b would score.
+    expect(xiCorrelation([2, 2, 2, 2, 2], [1, 2, 3, 4, 5])).toBeNaN();
   });
 });
 
@@ -342,6 +380,8 @@ describe('correlation in expressions', () => {
     same(values('correl(H, L, 5)'), pad(5, rolling(5, pearson, A, B)));
     same(values('spearman(H, L, 5)'), pad(5, rolling(5, spearman, A, B)));
     same(values('quadrant(H, L, 5)'), pad(5, rolling(5, quadrantCorrelation, A, B)));
+    same(values('xiCorrel(H, L, 5)'), pad(5, rolling(5, xiCorrelation, A, B)));
+    same(values('xiCorrel(L, H, 5)'), pad(5, rolling(5, (a, b) => xiCorrelation(b!, a), A, B)));
     same(values('QUADRANT(H, L, 6)'), pad(6, rolling(6, quadrantCorrelation, A, B)));
     same(values('KENDALL(H, L, 5)'), pad(5, rolling(5, kendall, A, B)));
     same(values('distCorrel(H, L, 5)'), pad(5, rolling(5, distanceCorrelation, A, B)));
@@ -389,7 +429,7 @@ describe('correlation in expressions', () => {
     windows.forEach(w => (expected[w.at(-1)!] = pearson(w.map(i => A[i]!), w.map(i => B[i]!))));
     same(values(`correl(H, ${gappy}, 3)`), expected);
     expect(values(`kendall(H, ${gappy}, 3)`).map(v => !Number.isNaN(v))).toEqual(expected.map(v => !Number.isNaN(v)));
-    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope], ['concord', concordance], ['quadrant', quadrantCorrelation]] as const) {
+    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope], ['concord', concordance], ['quadrant', quadrantCorrelation], ['xiCorrel', xiCorrelation]] as const) {
       const over = new Array(8).fill(NaN);
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
@@ -406,6 +446,7 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('orthoBeta(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('concord(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('quadrant(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('xiCorrel(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
   });
 });

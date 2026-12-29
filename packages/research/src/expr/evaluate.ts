@@ -2,7 +2,7 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, concordance, covariance, distanceCorrelation, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, concordance, covariance, distanceCorrelation, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
 import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
@@ -810,6 +810,8 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   spearman: correlation('spearman(a, b, period): the rank correlation of a and b over the period', spearman, 100000, ([p], bars) => 30 * p! * Math.log2(p!) * bars),
   // It sorts both windows on every bar too, as plain numbers.
   quadrant: correlation('quadrant(a, b, period): the quadrant correlation of a and b over the period, the share of bars on the same side of both medians less the share on opposite sides', quadrantCorrelation, 100000, ([p], bars) => 8 * p! * Math.log2(p!) * bars),
+  // It sorts the bars of each window by a, and finds the rank of each b among the sorted b.
+  xicorrel: correlation('xiCorrel(a, b, period): the xi coefficient over the period, how far b is some function of a, straight or not', xiCorrelation, 100000, ([p], bars) => 30 * p! * Math.log2(p!) * bars),
   kendall: {
     min: 3,
     max: 3,

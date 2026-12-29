@@ -105,6 +105,12 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "quadrantCorrelation, 100000, ([p], bars) => 8 * p! * Math.log2(p!) * bars),",
       "new": "quadrantCorrelation, 100000, ([p], bars) => 8 * p! * bars),"
+    },
+    {
+      "name": "the xi coefficient is counted as if it did not sort",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "xiCorrelation, 100000, ([p], bars) => 30 * p! * Math.log2(p!) * bars),",
+      "new": "xiCorrelation, 100000, ([p], bars) => 30 * p! * bars),"
     }
   ]
 }

@@ -123,6 +123,7 @@ describe('a value that looks ahead is marked, wherever it goes', () => {
       'orthoBeta(close, PERFECT_EQUITY().position, 4)',
       'concord(close, PERFECT_EQUITY().position, 4)',
       'quadrant(close, PERFECT_EQUITY().position, 4)',
+      'xiCorrel(PERFECT_EQUITY().position, close, 4)',
       'max(close, PERFECT_EQUITY().position)',
       'abs(sum(PERFECT_EQUITY().position, 3)) + 1',
       'SMA(2, PERFECT_EQUITY().position)',

@@ -326,6 +326,54 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "less the share on opposite sides', quadrantCorrelation,",
       "new": "less the share on opposite sides', spearman,"
+    },
+    {
+      "name": "xi coefficient: equal values of a are taken latest bar first",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "a[x]! - a[y]! || x - y",
+      "new": "a[x]! - a[y]! || y - x"
+    },
+    {
+      "name": "xi coefficient: the bars are left in their own order, not put in the order of a",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": ".sort((x, y) => a[x]! - a[y]! || x - y);",
+      "new": ";"
+    },
+    {
+      "name": "xi coefficient: a flat a is given a value",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  if (flat(a) || flat(b)) return NaN;\n  const order",
+      "new": "  if (flat(b)) return NaN;\n  const order"
+    },
+    {
+      "name": "xi coefficient: the first pair is counted as a move from nothing",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    if (k > 0) moves += Math.abs(atMost - before);",
+      "new": "    moves += Math.abs(atMost - before);"
+    },
+    {
+      "name": "xi coefficient: equal values of b take their lowest rank, not their highest",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    if (k > 0) moves += Math.abs(atMost - before);\n    before = atMost;",
+      "new": "    if (k > 0) moves += Math.abs(below - before);\n    before = below;"
+    },
+    {
+      "name": "xi coefficient: the spread counts the values above, not those at least as high",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    const atLeast = n - below;",
+      "new": "    const atLeast = n - atMost;"
+    },
+    {
+      "name": "xi coefficient: the form for no ties is used on ties",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  return 1 - (n * moves) / (2 * spread);",
+      "new": "  return 1 - (3 * moves) / (n * n - 1);"
+    },
+    {
+      "name": "xiCorrel asks whether a follows from b",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "straight or not', xiCorrelation,",
+      "new": "straight or not', (a, b) => xiCorrelation(b!, a),"
     }
   ]
 }

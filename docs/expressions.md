@@ -115,6 +115,7 @@ series is flat, and so is the concordance, which is unknown only when both are f
 | `concord(a, b, period)` | the concordance correlation coefficient: how close the pairs lie to the line on which the two are equal, where Pearson's asks only for some straight line. It is Pearson's made smaller by any difference in level or in spread, so it is 1 only when the two series are the same. Its moments divide by `period`, as its definition has them. | -1 to 1 |
 | `spearman(a, b, period)` | Spearman's rank correlation: Pearson's on the ranks, so any steady rise or fall together scores 1, straight or curved, and one outlier counts for less. Equal values share their average rank. | -1 to 1 |
 | `quadrant(a, b, period)` | quadrant correlation: the share of bars on the same side of both medians, less the share on opposite sides. Only the side counts, so one wild value moves it no further than any other, and bending a series leaves it as it is. A bar at a median is on neither side, so with an odd period the most it can reach is `(period - 1) / period`. | -1 to 1 |
+| `xiCorrel(a, b, period)` | the xi coefficient of 2021: how far `b` is some function of `a`, of any shape. The bars of the window are put in the order of `a`, and it measures how little the rank of `b` then moves from each to the next: near 0 when `b` has nothing to do with `a`, and towards 1 as `b` comes to depend on `a` alone, along a line, a curve or a wave. It is not symmetric: `xiCorrel(a, b, period)` asks whether `b` follows from `a`. | -1 to 1 |
 | `kendall(a, b, period)` | Kendall's tau-b: of every pair of bars in the window, the share that move the same way in both, less the share that move opposite ways, with ties taken out | -1 to 1 |
 | `distCorrel(a, b, period)` | distance correlation: 0 only when the two are independent, so it sees a link that is not a straight line, such as one series moving with the size of the other's moves, which Pearson's can score as 0. Its cost grows with the square of the period, which can be at most 1000. | 0 to 1 |
 | `partialCorrel(a, b, c, period)` | the correlation of `a` and `b` with `c` held fixed: what is left of their link once each one's straight-line link to `c` is taken out | -1 to 1 |
@@ -127,6 +128,14 @@ Prices that both trend will correlate whether or not they are linked, so compare
 `correl(pctChange(close), pctChange(XAUUSD.close), 50)`. A lag is the bar indexer on one side:
 `correl(pctChange(close), pctChange(XAUUSD.close)[3], 50)` asks whether gold's move three bars
 earlier lines up with this one.
+
+`xiCorrel` reads differently from the others. It can fall below 0 by chance, the more so on a
+short period, and it cannot reach 1: over `n` different values a `b` that only rises or only
+falls with `a` scores `(n - 2) / (n + 1)`, which is 0.94 at a period of 50, so read it against
+that. Equal values of `a` keep the order of their bars, so that a chart draws the same line
+twice; where `a` has many equal values, as a series that moves in steps has, a `b` that moves
+steadily from bar to bar scores higher for it. It suits prices and their changes better than
+stepped series.
 
 **The perfect equity curve** (`PERFECT_EQUITY()`, in the indicator list) is a yardstick to
 correlate against. Its `equity` is one unit held long over every bar that closes higher and
@@ -194,9 +203,10 @@ a message that gives the count and the longest period that would fit. On three m
 bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of 136 fits. The
 longest periods there are about 18,600 for `correl`, `concord`, `rsquared`, `covar`,
 `autoCorrel` and the five under Least Squares, 8,000 for `partialCorrel` and `trendCorrel`,
-4,650 for `kendall`, 730 for `quadrant` and 236 for `spearman`, the last two sorting every
-window. Fewer bars leave room for longer periods: a longer timeframe, or fewer dates. `sum` and
-`count` carry their total from bar to bar and take none of it, whatever the period.
+4,650 for `kendall`, 730 for `quadrant`, and 236 for `xiCorrel` and `spearman`, the last three
+sorting every window. Fewer bars leave room for longer periods: a longer timeframe, or fewer
+dates. `sum` and `count` carry their total from bar to bar and take none of it, whatever the
+period.
 
 **The indicators are timed.** They have no count of steps, so the indicators of one expression
 may run for 5 seconds between them, and the one running then is stopped with a message. Nearly
