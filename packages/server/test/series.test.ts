@@ -66,7 +66,7 @@ describe('the list of indicators', () => {
   it('gives each indicator with its settings and outputs, and the levels drawn in its pane', async () => {
     const reply = await request(server.port, 'GET', '/api/indicators');
     expect(reply.status, reply.body).toBe(200);
-    const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]}[];
+    const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]; fills?: {between: string[]}[]}[];
     expect(list).toHaveLength(159);
     const of = (id: string) => list.find(d => d.id === id)!;
     expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}], outputs: [{key: 'value'}, {key: 'reading'}]});
@@ -74,5 +74,8 @@ describe('the list of indicators', () => {
     expect(of('rsi').levels).toEqual([{value: 70, label: 'Overbought'}, {value: 30, label: 'Oversold'}]);
     expect(of('mfi').levels).toEqual([{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}]);
     expect(of('sma').levels).toBeUndefined();
+    // The two lines a band is shaded between.
+    expect(of('bbands').fills).toEqual([{between: ['upper', 'lower']}]);
+    expect(of('sma').fills).toBeUndefined();
   });
 });

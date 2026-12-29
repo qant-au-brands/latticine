@@ -223,6 +223,72 @@
       "file": "packages/ta/indicators/mfi.json",
       "old": "\"value\": \"$overbought\",",
       "new": "\"value\": \"$oversold\","
+    },
+    {
+      "name": "a fill that names no output passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        for (const k of unknown) fault(`${at}.between`, `${String(k)} names no output`);\n",
+      "new": ""
+    },
+    {
+      "name": "a fill between a line and a mark passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        for (const k of marks) fault(`${at}.between`, `${k} is not a line`);\n",
+      "new": ""
+    },
+    {
+      "name": "a mark of an indicator counts as a line to shade from",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "{line: out.kind === undefined || out.kind === 'number', apart:",
+      "new": "{line: true, apart:"
+    },
+    {
+      "name": "a fill between lines of two panes passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (drawn.get(first)!.apart !== drawn.get(second)!.apart) fault(",
+      "new": "if (false) fault("
+    },
+    {
+      "name": "the pane of an output is not taken into the check of a fill",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "apart: out.pane === 'separate'});",
+      "new": "apart: false});"
+    },
+    {
+      "name": "a fill between a line and itself passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        if (first === second) return fault(`${at}.between`, 'must name two different outputs');\n",
+      "new": ""
+    },
+    {
+      "name": "a fill that names one output passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (!Array.isArray(pair) || pair.length !== 2) return fault(`${at}.between`, 'must name two outputs');",
+      "new": "if (!Array.isArray(pair) || pair.length === 0) return fault(`${at}.between`, 'must name two outputs');"
+    },
+    {
+      "name": "an unknown field of a fill passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "for (const k of Object.keys(f)) if (k !== 'between') fault(",
+      "new": "for (const k of Object.keys(f)) if (false) fault("
+    },
+    {
+      "name": "fills that are not a list pass the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (!Array.isArray(o.fills)) fault('.fills', 'must be a list');\n    else\n      o.fills.forEach(",
+      "new": "    if (Array.isArray(o.fills))\n      o.fills.forEach("
+    },
+    {
+      "name": "the Bollinger Bands are shaded from the lower band up, which shades nothing",
+      "file": "packages/ta/indicators/bbands.json",
+      "old": "\"between\": [\n        \"upper\",\n        \"lower\"\n      ]",
+      "new": "\"between\": [\n        \"lower\",\n        \"upper\"\n      ]"
+    },
+    {
+      "name": "the Donchian Channel is shaded from its upper band to its middle line",
+      "file": "packages/ta/indicators/donchian.json",
+      "old": "\"between\": [\n        \"upper\",\n        \"lower\"\n      ]",
+      "new": "\"between\": [\n        \"upper\",\n        \"middle\"\n      ]"
     }
   ]
 }

@@ -142,6 +142,13 @@ as it is read, so none of these waits for the first chart that asks for the indi
   class itself reads against as the file builds it, and a test fails on a level where the
   class's reading does not change. Today 24 indicators have levels: the 21 with overbought
   and oversold settings, and `rsi`, `stoch` and `cci` at the library's own thresholds.
+- `fills`: optional, the shading between two lines of the indicator:
+  `{"between": ["upper", "lower"]}` names the keys of two outputs. Both are numbers and both
+  are drawn in the same pane, over the price or below it. The shading runs from the first
+  down to the second, in the colour of the first and faint, so the higher line comes first:
+  where the first is under the second nothing is shaded, and a test fails on a file whose
+  first line is ever the lower one. Today four have a fill, between their bands: `abands`,
+  `bbands`, `donchian` and `keltner`.
 
 ## Keeping It Current
 

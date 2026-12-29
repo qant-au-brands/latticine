@@ -1,5 +1,5 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, and the levels of an indicator in its pane.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, and the shading between two of its lines.",
   "tests": [
     "packages/ui/test/chartWindow.test.tsx",
     "packages/ui/test/panes.test.ts"
@@ -106,6 +106,48 @@
       "file": "packages/ui/src/ChartWindow.tsx",
       "old": "levelsOf(def, item.params) : [];",
       "new": "levelsOf(def, {}) : [];"
+    },
+    {
+      "name": "a fill is drawn to the line after its first, not to its second",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[[first + from, first + to] as [number, number]]",
+      "new": "[[first + from, first + from + 1] as [number, number]]"
+    },
+    {
+      "name": "a fill is drawn from its second line to its first",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[[first + from, first + to] as [number, number]]",
+      "new": "[[first + to, first + from] as [number, number]]"
+    },
+    {
+      "name": "a fill counts its series from the first of the pane, not the first of its item",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[[first + from, first + to] as [number, number]]",
+      "new": "[[1 + from, 1 + to] as [number, number]]"
+    },
+    {
+      "name": "a fill whose second line is not in the pane is still drawn",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return from < 0 || to < 0 ? []",
+      "new": "return from < 0 ? []"
+    },
+    {
+      "name": "a fill whose first line is not in the pane is still drawn",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return from < 0 || to < 0 ? []",
+      "new": "return to < 0 ? []"
+    },
+    {
+      "name": "the pane below of an item over the price is given no fills",
+      "file": "packages/ui/src/panes.ts",
+      "old": "outputs: apart, ...(item.fills ? {fills: item.fills} : {})};",
+      "new": "outputs: apart};"
+    },
+    {
+      "name": "the chart is handed no fills",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": ", ...(def?.fills ? {fills: def.fills} : {})}));",
+      "new": "}));"
     }
   ]
 }

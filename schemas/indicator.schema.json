@@ -29,6 +29,11 @@
       "description": "Horizontal lines across the indicator's pane, to read its values against. Only for an indicator with a pane of its own.",
       "type": "array",
       "items": {"$ref": "#/$defs/level"}
+    },
+    "fills": {
+      "description": "Shading between two lines of the indicator that are drawn in the same pane, as between the bands of a channel.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/fill"}
     }
   },
   "$defs": {
@@ -121,6 +126,21 @@
           "oneOf": [{"type": "number"}, {"type": "string", "pattern": "^\\$[a-zA-Z][a-zA-Z0-9]*$"}]
         },
         "label": {"description": "Written beside the line, before its value.", "type": "string", "minLength": 1}
+      }
+    },
+    "fill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["between"],
+      "properties": {
+        "between": {
+          "description": "The keys of two different outputs, both numbers. The shading runs from the first down to the second, so the higher one comes first.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"}
+        }
       }
     }
   }

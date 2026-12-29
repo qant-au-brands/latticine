@@ -55,5 +55,13 @@
       "label": "Lower",
       "from": "lower"
     }
+  ],
+  "fills": [
+    {
+      "between": [
+        "upper",
+        "lower"
+      ]
+    }
   ]
 }

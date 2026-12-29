@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SeriesOutput} from '../src/api.ts';
-import {byPane, levelsOf, levelText, paneNumber, spanWith} from '../src/panes.ts';
+import {bandsOf, byPane, levelsOf, levelText, paneNumber, spanWith} from '../src/panes.ts';
 
 const line = (key: string, pane?: 'separate'): SeriesOutput => ({key, label: `LINREG(14).${key}`, kind: 'number', values: [1, 2, 3], ...(pane ? {pane} : {})});
 const reading: SeriesOutput = {key: 'reading', label: 'Reading', kind: 'reading', values: [1, 0, -1]};
@@ -88,5 +88,32 @@ describe('the levels of an indicator in its pane', () => {
   it('are named beside their line, with the value', () => {
     expect(levelText({value: 70, label: 'Overbought'})).toBe('Overbought 70');
     expect(levelText({value: -0.2})).toBe('-0.2');
+  });
+});
+
+describe('the shading between two lines of an indicator', () => {
+  const fills = [{between: ['upper', 'lower'] as [string, string]}];
+
+  it('lies between the series of the two lines, counted from the first series of the item', () => {
+    // Over the price the time, the high and the low come first, so the first line of the first item is series 3.
+    expect(bandsOf(fills, ['upper', 'middle', 'lower'], 3)).toEqual([[3, 5]]);
+    expect(bandsOf(fills, ['upper', 'middle', 'lower'], 6)).toEqual([[6, 8]]);
+    expect(bandsOf([{between: ['lower', 'upper']}], ['upper', 'middle', 'lower'], 1)).toEqual([[3, 1]]);
+  });
+
+  it('is left out where either line is not drawn in the pane, and where there is none to draw', () => {
+    expect(bandsOf(fills, ['upper', 'middle'], 3)).toEqual([]);
+    expect(bandsOf(fills, ['middle', 'lower'], 3)).toEqual([]);
+    expect(bandsOf(undefined, ['upper', 'lower'], 3)).toEqual([]);
+    expect(bandsOf([], ['upper', 'lower'], 3)).toEqual([]);
+  });
+
+  it('goes with the lines of an item into each pane the item is drawn in', () => {
+    const item = {uid: 'a', title: 'X(5)', pane: 'price' as const, outputs: [line('upper'), line('lower'), line('fast', 'separate'), line('slow', 'separate')], fills};
+    const [over, below] = byPane(item);
+    expect(over!.fills).toEqual(fills);
+    expect(below!.fills).toEqual(fills);
+    // An item that has none is given none.
+    expect(byPane({...item, fills: undefined}).map(p => 'fills' in p && p.fills !== undefined)).toEqual([false, false]);
   });
 });

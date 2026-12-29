@@ -6,7 +6,7 @@ import {chartKey, LATEST_MARGIN} from './chartKeys.ts';
 import {legendBar} from './legend.ts';
 import {candlesPlugin, levelsPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
-import {type Level, paneNumber, spanWith} from './panes.ts';
+import {bandsOf, type Fill, type Level, paneNumber, spanWith} from './panes.ts';
 import {useThemeVersion} from './theme.ts';
 
 export interface PlottedIndicator {
@@ -16,6 +16,8 @@ export interface PlottedIndicator {
   outputs: SeriesOutput[];
   /** The lines across its pane that its values are read against. Only in a pane of its own. */
   levels?: Level[];
+  /** The shading between two of its lines. */
+  fills?: Fill[];
 }
 
 const isMarker = (o: SeriesOutput) => o.kind !== 'number';
@@ -50,6 +52,8 @@ const SEPARATE_PANE_HEIGHT = 130;
 const MIN_SEPARATE_HEIGHT = 80;
 const MIN_PRICE_HEIGHT = 200;
 const INITIAL_BARS = 150;
+/** How faint the shading between two lines is: added to the colour of the line, which is #rrggbb. */
+const FILL_ALPHA = '1f';
 
 /** Decimal places the prices are quoted to, read from the data. */
 function priceDecimals(values: number[]): number {
@@ -179,11 +183,16 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
     let k = 0;
     const overlaySeries: uPlot.Series[] = [];
     const overlayData: (number | null)[][] = [];
+    const overlayBands: uPlot.Band[] = [];
     for (const p of overlays) {
-      for (const output of p.outputs.filter(o => !isMarker(o))) {
+      const drawn = p.outputs.filter(o => !isMarker(o));
+      // The time, the high and the low come first.
+      const first = 3 + overlaySeries.length;
+      for (const output of drawn) {
         overlaySeries.push({label: output.label, stroke: colour(k), width: 1.25, points: {show: false}});
         overlayData.push(output.values);
       }
+      for (const series of bandsOf(p.fills, drawn.map(o => o.key), first)) overlayBands.push({series, fill: colour(k) + FILL_ALPHA});
       k++;
     }
     const priceOpts = {
@@ -191,6 +200,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
         {
           series: [{}, {label: 'High', stroke: 'transparent', points: {show: false}}, {label: 'Low', stroke: 'transparent', points: {show: false}}, ...overlaySeries],
           axes: [xAxis(separate.length === 0), yAxis()],
+          bands: overlayBands,
           hooks: {setScale: [syncScale], setCursor: [onCursor]},
         },
         separate.length === 0
@@ -201,15 +211,19 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
 
     separate.forEach((p, index) => {
       const lines = p.outputs.filter(o => !isMarker(o));
+      const strokes: string[] = [];
       const series: uPlot.Series[] = lines.map(output => {
         const stroke = colour(k++);
+        strokes.push(stroke);
         return output.style === 'histogram'
           ? {label: output.label, stroke, fill: stroke + '66', width: 0, paths: uPlot.paths.bars!({size: [0.6, 100]}), points: {show: false}}
           : {label: output.label, stroke, width: 1.25, points: {show: false}};
       });
       const last = index === separate.length - 1;
       const title = p.title;
-      const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
+      // Shaded in the colour of the first line named.
+      const bands: uPlot.Band[] = bandsOf(p.fills, lines.map(o => o.key), 1).map(between => ({series: between, fill: strokes[between[0] - 1]! + FILL_ALPHA}));
+      const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], bands, hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
       const levels = p.levels ?? [];
       if (levels.length) {
         // The scale holds the levels as well as the lines, and the levels are drawn under the lines.

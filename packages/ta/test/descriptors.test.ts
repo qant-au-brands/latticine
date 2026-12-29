@@ -226,7 +226,9 @@ describe('indicator descriptors', () => {
     const paned = (d: {outputs: object[]}, at: number, pane: string) => ({...d, outputs: d.outputs.map((o, i) => (i === at ? {...o, pane} : o))});
     expect(checkDescriptor(paned(bands, 1, 'separate'))).toEqual([]);
     expect(checkDescriptor(paned(bands, 1, 'price'))).toEqual([expect.stringContaining("can only be 'separate'")]);
-    expect(checkDescriptor(paned(bands, 0, 'separate'))).toEqual([expect.stringContaining('the first output')]);
+    // The alligator has three lines over the price and no shading between them, which a line in a pane apart would break as well.
+    const alligator = JSON.parse(readFileSync(new URL('../indicators/alligator.json', import.meta.url), 'utf8'));
+    expect(checkDescriptor(paned(alligator, 0, 'separate'))).toEqual([expect.stringContaining('the first output')]);
     expect(checkDescriptor(paned(macd, 1, 'separate'))).toEqual([expect.stringContaining('already has a pane of its own')]);
     // A level is a number or one of the numeric settings, in a pane of the indicator's own.
     const mfi = JSON.parse(readFileSync(new URL('../indicators/mfi.json', import.meta.url), 'utf8'));
@@ -242,6 +244,37 @@ describe('indicator descriptors', () => {
     expect(levelled([{value: 50, label: ''}])).toEqual([expect.stringContaining('.levels[0].label: must be a label')]);
     expect(levelled([{value: 50, colour: 'red'}])).toEqual([expect.stringContaining('.levels[0].colour: is not a known field')]);
     expect(levelled([{value: 1}], good)).toEqual([expect.stringContaining('.levels: are for an indicator with a pane of its own')]);
+    // A fill lies between two lines of the indicator that are drawn in the same pane.
+    const squeeze = JSON.parse(readFileSync(new URL('../indicators/squeeze.json', import.meta.url), 'utf8'));
+    const linreg = JSON.parse(readFileSync(new URL('../indicators/linreg.json', import.meta.url), 'utf8'));
+    const filled = (fills: unknown, d: object = bands) => checkDescriptor({...d, fills});
+    expect(filled([{between: ['upper', 'lower']}])).toEqual([]);
+    expect(filled([{between: ['macd', 'signal']}], macd)).toEqual([]);
+    expect(filled({between: ['upper', 'lower']})).toEqual([expect.stringContaining('.fills: must be a list')]);
+    expect(filled(['upper'])).toEqual([expect.stringContaining('.fills[0]: must be an object')]);
+    expect(filled([{between: ['upper', 'lower'], colour: 'red'}])).toEqual([expect.stringContaining('.fills[0].colour: is not a known field')]);
+    expect(filled([{}])).toEqual([expect.stringContaining('.fills[0].between: must name two outputs')]);
+    expect(filled([{between: ['upper']}])).toEqual([expect.stringContaining('.fills[0].between: must name two outputs')]);
+    expect(filled([{between: ['upper', 'nope']}])).toEqual([expect.stringContaining('.fills[0].between: nope names no output')]);
+    expect(filled([{between: ['upper', 5]}])).toEqual([expect.stringContaining('.fills[0].between: 5 names no output')]);
+    expect(filled([{between: ['upper', 'upper']}])).toEqual([expect.stringContaining('.fills[0].between: must name two different outputs')]);
+    expect(filled([{between: ['momentum', 'isSqueezed']}], squeeze)).toEqual([expect.stringContaining('.fills[0].between: isSqueezed is not a line')]);
+    expect(filled([{between: ['prediction', 'slope']}], linreg)).toEqual([expect.stringContaining('.fills[0].between: prediction and slope are not drawn in the same pane')]);
+  });
+
+  it('shades between the bands of every band indicator, from the higher line down to the lower', () => {
+    const set = indicators().filter(d => d.descriptor.fills);
+    expect(set.map(d => d.id)).toEqual(['abands', 'bbands', 'donchian', 'keltner']);
+    for (const d of set) {
+      expect(d.descriptor.fills, d.id).toEqual([{between: ['upper', 'lower']}]);
+      // Nothing is shaded where the first line is under the second, so the first must be the higher one.
+      const out = computeIndicator(d, defaultParams(d), bars);
+      for (const {between: [first, second]} of d.descriptor.fills!) {
+        const both = out[first]!.map((v, i) => [v, out[second]![i]] as const).filter((pair): pair is readonly [number, number] => pair[0] !== null && pair[1] !== null);
+        expect(both.length, `${d.id}: bars with both lines`).toBeGreaterThan(500);
+        expect(both.filter(([a, b]) => a < b), `${d.id}: ${first} under ${second}`).toEqual([]);
+      }
+    }
   });
 
   it('draws the overbought and oversold levels of every indicator that has them as settings', () => {

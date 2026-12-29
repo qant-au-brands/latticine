@@ -26,6 +26,8 @@ export interface IndicatorDescriptor {
   outputs: OutputDescriptor[];
   /** The lines drawn across its pane (see {@link LevelDescriptor}). Only for an indicator with a pane of its own. */
   levels?: LevelDescriptor[];
+  /** The shading between two of its lines (see {@link FillDescriptor}). */
+  fills?: FillDescriptor[];
 }
 
 export const INDICATOR_GROUPS = ['trend', 'momentum', 'volatility', 'volume', 'price-action', 'statistics', 'session'] as const;
@@ -96,6 +98,15 @@ export interface LevelDescriptor {
   label?: string;
 }
 
+/**
+ * Shading between two lines of the indicator, as between the bands of a channel. It runs from
+ * the first output named down to the second, so the higher one comes first: where the first is
+ * under the second, nothing is shaded. Both are numbers, drawn in the same pane.
+ */
+export interface FillDescriptor {
+  between: [string, string];
+}
+
 /** Every class a descriptor can name: the indicator classes of the library and our own. */
 export const CLASSES: Record<string, new (...args: never[]) => unknown> = Object.fromEntries(
   Object.entries({...library, ...own}).filter(([, v]) => typeof v === 'function' && (v as {prototype?: unknown}).prototype instanceof library.TechnicalIndicator),
@@ -122,7 +133,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const fault = (path: string, message: string) => faults.push(`${where}${path}: ${message}`);
   if (typeof d !== 'object' || d === null || Array.isArray(d)) return [`${where}: not an object`];
   const o = d as Record<string, unknown>;
-  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'rules', 'construct', 'outputs', 'levels']);
+  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'rules', 'construct', 'outputs', 'levels', 'fills']);
   for (const k of Object.keys(o)) if (!allowed.has(k)) fault(`.${k}`, 'is not a known field');
   if (o.$schema !== undefined && typeof o.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
@@ -227,6 +238,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   else o.construct.forEach((v, i) => checkValue(v, `.construct[${i}]`));
 
   const outKeys = new Set<string>();
+  /** Each output by its key: whether it is a number, and whether it has a pane apart from the indicator's. */
+  const drawn = new Map<string, {line: boolean; apart: boolean}>();
   if (!Array.isArray(o.outputs) || o.outputs.length === 0) fault('.outputs', 'must list at least one output');
   else
     o.outputs.forEach((out: Record<string, unknown>, i) => {
@@ -236,7 +249,10 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if (typeof out.key !== 'string' || !KEY.test(out.key)) fault(`${at}.key`, 'must be a word of letters and digits');
       else if (out.key === 'reading') fault(`${at}.key`, "'reading' is added by itself for indicators that give one");
       else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
-      else outKeys.add(out.key);
+      else {
+        outKeys.add(out.key);
+        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', apart: out.pane === 'separate'});
+      }
       if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
       if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
       if (out.style !== undefined && out.style !== 'line' && out.style !== 'histogram') fault(`${at}.style`, "must be 'line' or 'histogram'");
@@ -250,6 +266,28 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
     });
   if (Array.isArray(o.outputs) && o.outputs.length > 1 && o.outputs.some((x: Record<string, unknown> | null) => typeof x === 'object' && x !== null && x.from === undefined)) {
     fault('.outputs', 'an indicator with several outputs must say which field each reads');
+  }
+
+  if (o.fills !== undefined) {
+    if (!Array.isArray(o.fills)) fault('.fills', 'must be a list');
+    else
+      o.fills.forEach((fill: unknown, i) => {
+        const at = `.fills[${i}]`;
+        if (typeof fill !== 'object' || fill === null || Array.isArray(fill)) return fault(at, 'must be an object');
+        const f = fill as Record<string, unknown>;
+        for (const k of Object.keys(f)) if (k !== 'between') fault(`${at}.${k}`, 'is not a known field');
+        const pair = f.between;
+        if (!Array.isArray(pair) || pair.length !== 2) return fault(`${at}.between`, 'must name two outputs');
+        const unknown = pair.filter(k => typeof k !== 'string' || !drawn.has(k));
+        for (const k of unknown) fault(`${at}.between`, `${String(k)} names no output`);
+        if (unknown.length) return;
+        const [first, second] = pair as [string, string];
+        if (first === second) return fault(`${at}.between`, 'must name two different outputs');
+        const marks = [first, second].filter(k => !drawn.get(k)!.line);
+        for (const k of marks) fault(`${at}.between`, `${k} is not a line`);
+        if (marks.length) return;
+        if (drawn.get(first)!.apart !== drawn.get(second)!.apart) fault(`${at}.between`, `${first} and ${second} are not drawn in the same pane`);
+      });
   }
   return faults;
 }

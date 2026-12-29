@@ -52,6 +52,9 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/names no parameter/, 'a "$key" in construct names a parameter'],
   [/names no numeric parameter/, 'a rule names numeric parameters, and so does a level at a setting'],
   [/are for an indicator with a pane of its own/, 'levels are drawn only in a pane of the indicator\'s own'],
+  [/names no output/, 'a fill names outputs of the indicator'],
+  [/is not a line/, 'a fill lies between lines, not marks'],
+  [/are not drawn in the same pane/, 'a fill lies between lines of one pane'],
   [/the defaults break this rule/, 'the defaults keep every rule'],
   [/is not an indicator class/, 'a class name is an indicator class, and so is each option of a choice that picks one'],
   [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
@@ -159,6 +162,10 @@ describe('each rule only a validator can check', () => {
   const macd = read('packages/ta/indicators/macd.json') as Descriptor;
   const abands = read('packages/ta/indicators/abands.json') as Descriptor;
   const ao = read('packages/ta/indicators/ao.json') as Descriptor;
+  const squeeze = read('packages/ta/indicators/squeeze.json') as Descriptor;
+  const linreg = read('packages/ta/indicators/linreg.json') as Descriptor;
+  // Three lines over the price with no shading between them, which a line in a pane apart would break as well.
+  const alligator = read('packages/ta/indicators/alligator.json') as Descriptor;
   const plain = read('profiles/default.json') as {costs: Record<string, Json>[]} & Record<string, Json>;
   const choice = abands.params.findIndex(p => p.type === 'choice');
   const firstParam = (d: Descriptor, change: Record<string, Json>) => ({...d, params: [{...d.params[0]!, ...change}, ...d.params.slice(1)]});
@@ -175,12 +182,15 @@ describe('each rule only a validator can check', () => {
     [indicator, {...rsi, construct: ['$nope']}],
     [indicator, {...ao, rules: [{less: ['short', 'smoothing']}]}],
     [indicator, {...abands, levels: [{value: 1}]}],
+    [indicator, {...abands, fills: [{between: ['upper', 'nope']}]}],
+    [indicator, {...squeeze, fills: [{between: ['momentum', 'isSqueezed']}]}],
+    [indicator, {...linreg, fills: [{between: ['prediction', 'slope']}]}],
     [indicator, {...ao, rules: [{less: ['long', 'short']}]}],
     [indicator, {...rsi, class: 'Nope'}],
     [indicator, {...abands, construct: abands.construct.map(v => (typeof v === 'object' ? {$class: '$period'} : v))}],
     [indicator, {...macd, outputs: [{key: macd.outputs[0]!.key!, label: macd.outputs[0]!.label!}, ...macd.outputs.slice(1)]}],
     [indicator, {...macd, outputs: macd.outputs.map((o, i) => (i === 1 ? {...o, pane: 'separate'} : o))}],
-    [indicator, {...abands, outputs: abands.outputs.map((o, i) => (i === 0 ? {...o, pane: 'separate'} : o))}],
+    [indicator, {...alligator, outputs: alligator.outputs.map((o, i) => (i === 0 ? {...o, pane: 'separate'} : o))}],
   ];
 
   it('has a document that shows it', () => {

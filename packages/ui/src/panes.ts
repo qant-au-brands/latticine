@@ -11,8 +11,25 @@ export function byPane(item: PlottedIndicator): PlottedIndicator[] {
   const apart = item.outputs.filter(o => o.pane === 'separate');
   if (apart.length === 0) return [item];
   const rest = item.outputs.filter(o => o.pane !== 'separate');
-  const below: PlottedIndicator = {uid: item.uid, title: apart.length === 1 ? apart[0]!.label : item.title, pane: 'separate', outputs: apart};
+  const below: PlottedIndicator = {uid: item.uid, title: apart.length === 1 ? apart[0]!.label : item.title, pane: 'separate', outputs: apart, ...(item.fills ? {fills: item.fills} : {})};
   return rest.length ? [{...item, outputs: rest}, below] : [below];
+}
+
+/** Shading between two lines of an item, each named by the key of its output: from the first down to the second. */
+export interface Fill {
+  between: [string, string];
+}
+
+/**
+ * The series each fill of an item lies between, in one pane: `drawn` is the item's lines in that
+ * pane in the order they are drawn, and `first` the series of the first of them. A fill is left
+ * out where either of its lines is not drawn in the pane.
+ */
+export function bandsOf(fills: Fill[] | undefined, drawn: string[], first: number): [number, number][] {
+  return (fills ?? []).flatMap(({between: [a, b]}) => {
+    const [from, to] = [drawn.indexOf(a), drawn.indexOf(b)];
+    return from < 0 || to < 0 ? [] : [[first + from, first + to] as [number, number]];
+  });
 }
 
 /** A line across a pane, to read its values against. */

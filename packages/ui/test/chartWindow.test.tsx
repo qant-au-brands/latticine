@@ -14,7 +14,7 @@ import {act, later, refuse, render, screen, serve, userEvent, waitFor, within} f
 // test picks a bar on it by calling what it was last given.
 interface ChartProps {
   data: {timeframe: string};
-  indicators: {uid: string; levels?: {value: number; label?: string}[]}[];
+  indicators: {uid: string; levels?: {value: number; label?: string}[]; fills?: {between: [string, string]}[]}[];
   classes: string | null;
   picked?: number | null;
   onPick?(i: number | null): void;
@@ -487,5 +487,44 @@ describe('the levels of an indicator on a chart', () => {
     await waitFor(() => expect(given.last!.indicators.map(i => i.uid)).toEqual(['s', 'e']));
     expect(levels('s')).toBeUndefined();
     expect(levels('e')).toBeUndefined();
+  });
+});
+
+// A band was two lines with nothing between them.
+describe('the shading of a band on a chart', () => {
+  const bbands: IndicatorInfo = {
+    id: 'bbands',
+    name: 'Bollinger Bands',
+    group: 'volatility',
+    pane: 'price',
+    input: 'price',
+    params: [{key: 'period', label: 'Period', type: 'integer', default: 20, min: 2, max: 1000}],
+    outputs: [
+      {key: 'upper', label: 'Upper', kind: 'number'},
+      {key: 'lower', label: 'Lower', kind: 'number'},
+    ],
+    fills: [{between: ['upper', 'lower']}],
+  };
+  const two = (body: unknown) => ({
+    items: (body as {items: {uid: string; expr: string}[]}).items.map(i => ({
+      uid: i.uid,
+      text: i.expr,
+      pane: 'price',
+      outputs: [
+        {key: 'upper', label: 'Upper', kind: 'number', values: column},
+        {key: 'lower', label: 'Lower', kind: 'number', values: column},
+      ],
+    })),
+    read,
+  });
+  const routes = {'/api/indicators': [bbands, sma], '/api/bars': bars, '/api/series': two};
+  const fills = (uid: string) => given.last!.indicators.find(i => i.uid === uid)?.fills;
+
+  it('is handed to the chart for an indicator picked from the list, and not for a typed expression', async () => {
+    await open(routes, {indicators: [{uid: 'b', id: 'bbands', params: {period: 20}}, {uid: 's', id: 'sma', params: {period: 20}}, {uid: 'e', id: 'expr', params: {}, expr: 'BBANDS(20)'}]});
+    await waitFor(() => expect(given.last!.indicators.map(i => i.uid)).toEqual(['b', 's', 'e']));
+    expect(fills('b')).toEqual([{between: ['upper', 'lower']}]);
+    expect(fills('s')).toBeUndefined();
+    expect(fills('e')).toBeUndefined();
   });
 });

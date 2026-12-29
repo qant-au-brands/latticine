@@ -21,6 +21,12 @@
       "file": "packages/server/src/series.ts",
       "old": "    levels: d.descriptor.levels,\n",
       "new": ""
+    },
+    {
+      "name": "the list of indicators leaves out their fills",
+      "file": "packages/server/src/series.ts",
+      "old": "    fills: d.descriptor.fills,\n",
+      "new": ""
     }
   ]
 }

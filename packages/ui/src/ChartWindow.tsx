@@ -182,7 +182,7 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       // A picked indicator has its levels, at its own settings; a typed expression has its lines only.
       const def = catalogue.find(d => d.id === item.id);
       const levels = def && r.pane === 'separate' ? levelsOf(def, item.params) : [];
-      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs, ...(levels.length ? {levels} : {})}));
+      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs, ...(levels.length ? {levels} : {}), ...(def?.fills ? {fills: def.fills} : {})}));
     }
     return out;
   }, [doc.indicators, lines, data, catalogue]);
