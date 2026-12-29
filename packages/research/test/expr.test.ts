@@ -313,6 +313,7 @@ describe('expressions on the sample data', () => {
       'partialAutoCorrel(pctChange(XAUUSD.close), 50, 3)',
       'CHOP(14, 55, 45).choppy',
       'CHOP(14, 55, 45).trending',
+      'SQUEEZE().fired',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

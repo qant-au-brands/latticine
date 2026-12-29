@@ -61,6 +61,14 @@
       "label": "Squeezed",
       "from": "isSqueezed",
       "kind": "bool"
+    },
+    {
+      "key": "fired",
+      "label": "Released",
+      "kind": "bool",
+      "when": {
+        "falls": "isSqueezed"
+      }
     }
   ]
 }

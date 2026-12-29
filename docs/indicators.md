@@ -58,7 +58,9 @@ the `.reading` output, +1, -1, 0 or empty. It describes the series, not a trade.
 work it from an output the class gives, with `when` (below). The Choppiness Index has two,
 beside its line: `choppy`, true while the index is above its Choppy setting (61.8), and
 `trending`, true while it is below its Trending setting (38.2). The two settings are drawn as
-levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55.
+levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55. The Squeeze
+has `fired`, labelled Released: true on the first bar that is no longer squeezed after a
+squeezed one, which is the bar the squeeze releases, and false on every other bar.
 
 **Late confirmation.** Swing highs and lows, the higher-low trail, the sequential count and the
 zigzag only give a value on the bar where a pivot or count is confirmed, which is some bars after

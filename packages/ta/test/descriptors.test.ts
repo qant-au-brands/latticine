@@ -525,6 +525,37 @@ describe('an output worked from another output', () => {
     }
   });
 
+  it('gives the Squeeze an output for the bar a squeeze ends', () => {
+    const squeeze = indicators().find(d => d.id === 'squeeze')!;
+    expect(squeeze.outputs.map(o => [o.key, o.label, o.kind])).toEqual([
+      ['momentum', 'Momentum', 'number'],
+      ['isSqueezed', 'Squeezed', 'bool'],
+      ['fired', 'Released', 'bool'],
+      ['reading', 'Reading', 'reading'],
+    ]);
+
+    // Forty quiet bars with wide ranges squeeze the bands inside the channel; then the closes run and the ranges narrow.
+    const quiet = Array.from({length: 40}, (_, i) => 100 + (i % 2) * 0.2);
+    const running = Array.from({length: 20}, (_, i) => 100 + (i + 1) * (i + 2));
+    const shaped = [...quiet, ...running];
+    const hand = computeIndicator(squeeze, defaultParams(squeeze), made(shaped, shaped.map((c, i) => (i < 40 ? [c + 1, c - 1] : [c + 0.2, c - 0.2]))));
+    const none = new Array<null>(38).fill(null);
+    expect(hand.isSqueezed).toEqual([...none, 1, 1, 1, 1, ...new Array<number>(18).fill(0)]);
+    // The one release is on the first bar that is no longer squeezed. The first bar with a value has none.
+    expect(hand.fired).toEqual([...none, null, 0, 0, 0, 1, ...new Array<number>(17).fill(0)]);
+
+    // On the long run of bars: one release for every squeeze that ends, on the bar it ends, and the class's two outputs as they were.
+    const out = computeIndicator(squeeze, defaultParams(squeeze), bars);
+    const plain = new library.TTMSqueeze({bbInterval: 20, bbMultiplier: 2, kcInterval: 20, kcMultiplier: 1.5});
+    const results = bars.t.map((_, i) => plain.add({high: bars.h[i]!, low: bars.l[i]!, close: bars.c[i]!}) ?? null);
+    expect(out.momentum).toEqual(results.map(r => r && r.momentum));
+    const on = results.map(r => r && (r.isSqueezed ? 1 : 0));
+    expect(out.isSqueezed).toEqual(on);
+    const first = on.findIndex(v => v !== null);
+    expect(out.fired).toEqual(on.map((v, i) => (i <= first ? null : on[i - 1] === 1 && v === 0 ? 1 : 0)));
+    expect(out.fired!.filter(v => v === 1)).toHaveLength(15);
+  });
+
   it('is refused where the file does not say how to work it', () => {
     const sma = read('sma');
     const base = {...sma, params: [...sma.params, {key: 'level', label: 'Level', type: 'number', default: 10, min: 0, max: 100}]};

@@ -446,6 +446,12 @@
       "file": "schemas/indicator.schema.json",
       "old": "{\"type\": \"string\", \"pattern\": \"^\\\\$[a-zA-Z][a-zA-Z0-9]*$\"}]\n    },\n    \"level\"",
       "new": "{}]\n    },\n    \"level\""
+    },
+    {
+      "name": "the squeeze has no output for the bar it releases",
+      "file": "packages/ta/indicators/squeeze.json",
+      "old": ",\n    {\n      \"key\": \"fired\",\n      \"label\": \"Released\",\n      \"kind\": \"bool\",\n      \"when\": {\n        \"falls\": \"isSqueezed\"\n      }\n    }\n  ]",
+      "new": "\n  ]"
     }
   ]
 }
