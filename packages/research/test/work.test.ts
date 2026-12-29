@@ -96,7 +96,7 @@ describe('the work an expression may ask for', () => {
 
   it('grows with the bars and with the period: by its square for distCorrel, and a little faster than the period for spearman', () => {
     const work = (name: string, period: number, bars = 3000) => expressionWork(`${name}(${name === 'partialCorrel' ? 'H, L, C' : /^(auto|trend)/.test(name) ? 'H' : 'H, L'}, ${period})`, bars);
-    for (const name of ['correl', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'partialCorrel', 'autoCorrel', 'trendCorrel', 'kendall', 'spearman', 'distCorrel']) {
+    for (const name of ['correl', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'orthoBeta', 'partialCorrel', 'autoCorrel', 'trendCorrel', 'kendall', 'spearman', 'distCorrel']) {
       expect(work(name, 100), name).toBeGreaterThan(0);
       expect(work(name, 100, 6000) / work(name, 100), name).toBe(2);
       const doubled = work(name, 200) / work(name, 100);

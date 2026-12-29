@@ -153,13 +153,21 @@ same windows as the correlations, gaps and all.
 | `alpha(a, b, period)` | the intercept: where the line puts `a` when `b` is 0, the mean of `a` less `beta` times the mean of `b` |
 | `resid(a, b, period)` | the residual of the last bar: how far `a` is above the line there, in the units of `a` |
 | `stdErr(a, b, period)` | the standard error of the line: the root of the sum of the squared residuals over `period - 2`. The period is 3 at least. |
+| `orthoBeta(a, b, period)` | the slope of the orthogonal line, also called total least squares: the one that leaves the smallest sum of squared distances at right angles to itself, so that neither series is the one explained |
 
-With `b` flat there is no line, and all four are unknown. With `a` flat the line is level:
+With `b` flat there is no line, and the first four are unknown. With `a` flat the line is level:
 `beta`, `resid` and `stdErr` are 0 and `alpha` is the value `a` holds. On every bar
 `alpha + beta * b + resid` is `a` again, and `resid(a, b, 100) / stdErr(a, b, 100)` is the
 last bar's distance from the line in standard errors. The line is not the same turned round:
 `beta(a, b, period)` times `beta(b, a, period)` is the correlation squared, and 1 only where
 the points lie on one line.
+
+The orthogonal line is the same turned round: `orthoBeta(b, a, period)` is one over
+`orthoBeta(a, b, period)`, and it lies between the two least squares slopes, steeper than that
+of `a` on `b`. A distance at right angles mixes the units of the two series, so the slope
+changes with them: use it on like units, such as two logs or two percentage changes. It is
+unknown where the line stands upright, which is where `b` is flat, or the two are unrelated
+and `a` is the wider; and where both are flat.
 
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.
@@ -183,7 +191,7 @@ them. An expression that asks for more is refused at once, at the function that 
 a message that gives the count and the longest period that would fit. On three months of minute
 bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of 136 fits. The
 longest periods there are about 18,600 for `correl`, `rsquared`, `covar`, `autoCorrel` and the
-four of the least squares line, 8,000 for `partialCorrel` and `trendCorrel`, 4,650 for `kendall`
+five under Least Squares, 8,000 for `partialCorrel` and `trendCorrel`, 4,650 for `kendall`
 and 236 for `spearman`. Fewer bars leave room for longer periods: a longer timeframe, or fewer
 dates. `sum` and `count` carry their total from bar to bar and take none of it, whatever the
 period.

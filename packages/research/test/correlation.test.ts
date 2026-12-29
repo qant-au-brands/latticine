@@ -12,6 +12,7 @@ import {
   lastResidual,
   lineIntercept,
   lineSlope,
+  orthogonalSlope,
   partialCorrelation,
   pearson,
   ranks,
@@ -200,6 +201,53 @@ describe('the least squares line of one series on another', () => {
     expect(standardError([1, 2], [1, 3])).toBeNaN();
     expect(lineSlope([1, 2], [1, 3])).toBe(0.5);
   });
+
+  // Expected values from numpy: the direction of the first principal axis of each window, a against b.
+  it('gives the slope of the orthogonal line, which turned round is one over itself', () => {
+    close(rolling(5, orthogonalSlope, A, B), [2.350450377355041, 1.989200914525352, 1.5642741374710156, 1.2305531318595586]);
+    close(rolling(5, (a, b) => orthogonalSlope(b!, a!), A, B), [0.4254503773550407, 0.5027144280388652, 0.6392741374710154, 0.8126426840983642]);
+    rolling(5, (a, b) => orthogonalSlope(a!, b!) * orthogonalSlope(b!, a!), A, B).forEach(product => expect(product).toBeCloseTo(1, 12));
+    // A line that is there is found, rising or falling.
+    const b = [0.6531, 0.6542, 0.6519, 0.6557, 0.6538, 0.6561, 0.6549];
+    expect(orthogonalSlope(b.map(x => 2 + 3 * x), b)).toBeCloseTo(3, 9);
+    expect(orthogonalSlope(b.map(x => 2 - 3 * x), b)).toBeCloseTo(-3, 9);
+  });
+
+  it('is the line the squared distances at right angles are smallest about, between the two least squares slopes', () => {
+    for (let k = 0; k + 5 <= A.length; k++) {
+      const [a, b] = [A.slice(k, k + 5), B.slice(k, k + 5)];
+      const slope = orthogonalSlope(a, b);
+      const [ab, aa, bb] = [comoment(a, b), comoment(a, a), comoment(b, b)];
+      // Through the two means with a slope of s, the squared distances at right angles sum to this.
+      const across = (s: number) => (aa - 2 * s * ab + s * s * bb) / (1 + s * s);
+      for (const d of [0.01, -0.01]) expect(across(slope + d)).toBeGreaterThan(across(slope));
+      // The line of a on b is the flatter of the two least squares lines, and that of b on a turned round the steeper.
+      expect(Math.abs(slope)).toBeGreaterThan(Math.abs(lineSlope(a, b)));
+      expect(Math.abs(slope)).toBeLessThan(Math.abs(1 / lineSlope(b, a)));
+      expect(Math.sign(slope)).toBe(Math.sign(ab));
+    }
+  });
+
+  it('keeps its digits where the orthogonal line is nearly level or nearly upright', () => {
+    // An exact line with a slope of a thousand millionth. One form of the root for both cases gave 0 for it.
+    const b = [1, 2, 3, 4, 5, 6, 7, 8];
+    const a = b.map(x => 1e-9 * x);
+    expect(orthogonalSlope(a, b) / 1e-9).toBeCloseTo(1, 9);
+    expect(orthogonalSlope(b, a) / 1e9).toBeCloseTo(1, 9);
+  });
+
+  it('has no orthogonal slope for a line that stands upright, or for two flat series', () => {
+    const flat = [0.1, 0.1, 0.1, 0.1];
+    const other = [1, 3, 2, 5];
+    expect(orthogonalSlope(other, flat)).toBeNaN();
+    expect(orthogonalSlope(flat, flat)).toBeNaN();
+    expect(orthogonalSlope(flat, other)).toBe(0);
+    // Unrelated, the line lies along the wider of the two: level when that is b, upright when it is a.
+    expect(orthogonalSlope([1, -1, 1, -1], [2, 2, -2, -2])).toBe(0);
+    expect(orthogonalSlope([2, 2, -2, -2], [1, -1, 1, -1])).toBeNaN();
+    // As wide as each other and unrelated, they have no direction at all.
+    expect(orthogonalSlope([1, -1, 1, -1], [1, 1, -1, -1])).toBeNaN();
+  });
 });
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -243,6 +291,7 @@ describe('correlation in expressions', () => {
     same(values('beta(H, L, 5)'), pad(5, rolling(5, lineSlope, A, B)));
     same(values('resid(H, L, 5)'), pad(5, rolling(5, lastResidual, A, B)));
     same(values('stdErr(H, L, 5)'), pad(5, rolling(5, standardError, A, B)));
+    same(values('orthoBeta(H, L, 5)'), pad(5, rolling(5, orthogonalSlope, A, B)));
     // Put back together, the line of each bar gives the bar: a is alpha + beta * b + resid.
     same(values('alpha(H, L, 5) + beta(H, L, 5) * L + resid(H, L, 5)'), pad(5, A.slice(4)));
   });
@@ -253,6 +302,9 @@ describe('correlation in expressions', () => {
     expect(values('stdErr(H, L * 0 + 0.1, 4)').every(Number.isNaN)).toBe(true);
     // With a flat, the line is level: no slope, and the covariance is 0 as it was.
     same(values('beta(L * 0 + 0.1, H, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
+    // The orthogonal line: upright where b is flat, level where a is.
+    expect(values('orthoBeta(H, L * 0 + 0.1, 3)').every(Number.isNaN)).toBe(true);
+    same(values('orthoBeta(L * 0 + 0.1, H, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
     same(values('covar(H, L * 0 + 0.1, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
   });
 
@@ -267,7 +319,7 @@ describe('correlation in expressions', () => {
     windows.forEach(w => (expected[w.at(-1)!] = pearson(w.map(i => A[i]!), w.map(i => B[i]!))));
     same(values(`correl(H, ${gappy}, 3)`), expected);
     expect(values(`kendall(H, ${gappy}, 3)`).map(v => !Number.isNaN(v))).toEqual(expected.map(v => !Number.isNaN(v)));
-    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError]] as const) {
+    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError], ['orthoBeta', orthogonalSlope]] as const) {
       const over = new Array(8).fill(NaN);
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
@@ -281,6 +333,7 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('partialCorrel(H, L, 5)', ctx)).toThrow('takes 4 inputs');
     expect(() => evaluate('spearman(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('alpha(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('orthoBeta(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
   });
 });

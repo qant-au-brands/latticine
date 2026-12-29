@@ -3,7 +3,7 @@ import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDe
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
 import {autocorrelation, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
-import {lastResidual, lineIntercept, lineSlope, standardError} from '../stats/leastSquares.ts';
+import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
 
@@ -855,6 +855,7 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   resid: correlation('resid(a, b, period): how far a is above its least squares line on b, on the last bar of the period', lastResidual),
   // It passes over the window once more than the others, for the residuals, and still measured under their weight: 2.7 to their 2.3.
   stderr: {...correlation('stdErr(a, b, period): the standard error of the least squares line of a on b over the period', standardError), whole: {2: {...PERIOD, min: 3}}},
+  orthobeta: correlation('orthoBeta(a, b, period): the slope of the orthogonal (total least squares) line of a and b over the period', orthogonalSlope),
 };
 
 function barAt(b: SessionBars, i: number): BarInput {

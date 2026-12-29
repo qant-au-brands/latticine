@@ -2,7 +2,7 @@
  * The least squares line of one series on another over one window: a = alpha + beta * b, the
  * straight line that leaves the smallest sum of squared distances, measured in a. The two
  * windows are of equal length with no unknowns. With b flat there is no line to fit, and every
- * measure here is NaN.
+ * measure here is NaN. The orthogonal line, which measures at right angles to itself, is last.
  */
 import {aboutMeans, flat, meanOf} from './correlation.ts';
 
@@ -47,4 +47,23 @@ export function standardError(a: Values, b: Values): number {
   let sum = 0;
   for (let i = 0; i < a.length; i++) sum += (a[i]! - line.ma - line.beta * (b[i]! - line.mb)) ** 2;
   return Math.sqrt(sum / (a.length - 2));
+}
+
+/**
+ * The slope of the orthogonal line, also called total least squares: the straight line that
+ * leaves the smallest sum of squared distances measured at right angles to it, so that neither
+ * series is the one explained. It lies between the slope of a on b and one over the slope of b
+ * on a, and turned round it is exactly one over itself. It depends on the units of both.
+ *
+ * NaN when both are flat, and when the line stands upright: b flat, or the two unrelated with a
+ * the wider. Of the two forms of the root, each is used where it does not subtract like from like.
+ */
+export function orthogonalSlope(a: Values, b: Values): number {
+  if (flat(b)) return NaN;
+  if (flat(a)) return 0;
+  const {ab, aa, bb} = aboutMeans(a, meanOf(a), b, meanOf(b));
+  const wider = aa - bb;
+  if (ab === 0) return wider < 0 ? 0 : NaN;
+  const root = Math.sqrt(wider * wider + 4 * ab * ab);
+  return wider >= 0 ? (wider + root) / (2 * ab) : (2 * ab) / (root - wider);
 }

@@ -224,6 +224,42 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "standardError), whole: {2: {...PERIOD, min: 3}}},",
       "new": "standardError), whole: {2: {...PERIOD, min: 2}}},"
+    },
+    {
+      "name": "orthogonal slope: level where b is flat and unknown where a is",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  if (flat(b)) return NaN;\n  if (flat(a)) return 0;",
+      "new": "  if (flat(a)) return NaN;\n  if (flat(b)) return 0;"
+    },
+    {
+      "name": "orthogonal slope: two unrelated series get a level line whichever is the wider",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  if (ab === 0) return wider < 0 ? 0 : NaN;",
+      "new": "  if (ab === 0) return 0;"
+    },
+    {
+      "name": "orthogonal slope: the root is short of the covariance",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "Math.sqrt(wider * wider + 4 * ab * ab)",
+      "new": "Math.sqrt(wider * wider + 2 * ab * ab)"
+    },
+    {
+      "name": "orthogonal slope: the wider is taken the wrong way round",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  const wider = aa - bb;",
+      "new": "  const wider = bb - aa;"
+    },
+    {
+      "name": "orthogonal slope: one form of the root for a level line and an upright one",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  return wider >= 0 ? (wider + root) / (2 * ab) : (2 * ab) / (root - wider);",
+      "new": "  return (wider + root) / (2 * ab);"
+    },
+    {
+      "name": "orthoBeta gives the least squares slope",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "orthogonalSlope),",
+      "new": "lineSlope),"
     }
   ]
 }
