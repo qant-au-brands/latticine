@@ -68,7 +68,7 @@ starts with the analysis features, and each later task builds on the ones before
 | 2 | Signal Families | 7 | Calendar filters, price patterns and your own series as columns |
 | 3 | New Analyses | 6 | Signal evaluation, market structure and a data quality report |
 | 4 | The Helper Interface | 7 | Questions answered and analyses run through an AI assistant on your machine |
-| 5 | The 0.1 Baseline | 7 | Provenance, golden outputs and full tests, fixed as version 0.1 |
+| 5 | The 0.1 Baseline | 9 | Provenance, golden outputs and full tests, fixed as version 0.1 |
 | 6 | Indicator and Condition Sweeps | 8 | Brute-force runs over indicators, parameters and conditions, corrected for how many were tried |
 | 7 | Rule Sets in Simulation | 7 | Entry and exit rules as data, replayed by two programs that must agree |
 | 8 | Performance Reporting | 8 | One full report on any simulated run |
@@ -154,7 +154,9 @@ The analysis side is fixed as a tested baseline that later work can be compared 
 | 5.4 | Browser tests of each tab, the pickers, the bar path, Settings, and both themes |
 | 5.5 | Tests of the vendored libraries, and each library indicator through the registry against the same class run directly |
 | 5.6 | The browser tests in continuous integration, beside the audit, typecheck, lint, tests, build and planted faults that run there today |
-| 5.7 | Docs brought up to date, a changelog, and version 0.1.0 |
+| 5.7 | In place: the first full code review, with all 37 of its findings corrected |
+| 5.8 | A second full code review and a full test pass at the baseline |
+| 5.9 | Docs brought up to date, a changelog, and version 0.1.0 |
 
 ### 6. Indicator and Condition Sweeps
 
