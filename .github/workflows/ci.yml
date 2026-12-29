@@ -14,6 +14,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The steps take about three minutes. A run that hangs is ended here, while the runner can
+    # still hand over its log: left alone it has gone on until the runner was lost, log and all.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -42,6 +45,7 @@ jobs:
     # Each known wrong change is made in turn and a test must fail for it. A job of its own:
     # it takes some minutes, and the build does not wait for it.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
