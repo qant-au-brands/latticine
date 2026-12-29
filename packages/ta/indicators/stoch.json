@@ -54,5 +54,15 @@
       "label": "%J",
       "from": "stochJ"
     }
+  ],
+  "levels": [
+    {
+      "value": 80,
+      "label": "Overbought"
+    },
+    {
+      "value": 20,
+      "label": "Oversold"
+    }
   ]
 }

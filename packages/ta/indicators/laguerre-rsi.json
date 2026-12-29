@@ -56,5 +56,15 @@
       "key": "value",
       "label": "LRSI"
     }
+  ],
+  "levels": [
+    {
+      "value": "$overbought",
+      "label": "Overbought"
+    },
+    {
+      "value": "$oversold",
+      "label": "Oversold"
+    }
   ]
 }

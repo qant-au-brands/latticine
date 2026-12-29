@@ -120,5 +120,15 @@
       "label": "%D",
       "from": "d"
     }
+  ],
+  "levels": [
+    {
+      "value": "$overbought",
+      "label": "Overbought"
+    },
+    {
+      "value": "$oversold",
+      "label": "Oversold"
+    }
   ]
 }

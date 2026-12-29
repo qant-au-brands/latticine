@@ -180,7 +180,7 @@ describe('indicator descriptors', () => {
   });
 
   it('names every indicator, setting and output in Title Case', () => {
-    const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label)].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
+    const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
     expect(indicators()).toHaveLength(159);
   });
@@ -228,6 +228,44 @@ describe('indicator descriptors', () => {
     expect(checkDescriptor(paned(bands, 1, 'price'))).toEqual([expect.stringContaining("can only be 'separate'")]);
     expect(checkDescriptor(paned(bands, 0, 'separate'))).toEqual([expect.stringContaining('the first output')]);
     expect(checkDescriptor(paned(macd, 1, 'separate'))).toEqual([expect.stringContaining('already has a pane of its own')]);
+    // A level is a number or one of the numeric settings, in a pane of the indicator's own.
+    const mfi = JSON.parse(readFileSync(new URL('../indicators/mfi.json', import.meta.url), 'utf8'));
+    const levelled = (levels: unknown, d: object = mfi) => checkDescriptor({...d, levels});
+    expect(levelled([{value: '$overbought', label: 'Overbought'}, {value: 50}])).toEqual([]);
+    expect(levelled({value: 50})).toEqual([expect.stringContaining('.levels: must be a list')]);
+    expect(levelled([50])).toEqual([expect.stringContaining('.levels[0]: must be an object')]);
+    expect(levelled([{label: 'Middle'}])).toEqual([expect.stringContaining('.levels[0].value: must be a number or a numeric parameter, as "$key"')]);
+    expect(levelled([{value: 'fifty'}])).toEqual([expect.stringContaining('.levels[0].value: must be a number or a numeric parameter, as "$key"')]);
+    expect(levelled([{value: Infinity}])).toEqual([expect.stringContaining('.levels[0].value: must be a number or a numeric parameter')]);
+    expect(levelled([{value: '$nope'}])).toEqual([expect.stringContaining('.levels[0].value: $nope names no numeric parameter')]);
+    expect(levelled([{value: '$smoothing'}], ao)).toEqual([expect.stringContaining('.levels[0].value: $smoothing names no numeric parameter')]);
+    expect(levelled([{value: 50, label: ''}])).toEqual([expect.stringContaining('.levels[0].label: must be a label')]);
+    expect(levelled([{value: 50, colour: 'red'}])).toEqual([expect.stringContaining('.levels[0].colour: is not a known field')]);
+    expect(levelled([{value: 1}], good)).toEqual([expect.stringContaining('.levels: are for an indicator with a pane of its own')]);
+  });
+
+  it('draws the overbought and oversold levels of every indicator that has them as settings', () => {
+    const set = indicators().filter(d => d.params.some(p => p.key === 'overbought'));
+    expect(set).toHaveLength(21);
+    for (const d of set) {
+      expect(d.descriptor.levels, d.id).toEqual([
+        {value: '$overbought', label: 'Overbought'},
+        {value: '$oversold', label: 'Oversold'},
+      ]);
+    }
+  });
+
+  it('draws a fixed level only where the class itself changes its reading', () => {
+    // No threshold is invented: a level that is not a setting is one the class reads against, as it is built here.
+    const fixed = indicators().flatMap(d => (d.descriptor.levels ?? []).filter(l => typeof l.value === 'number').map(l => ({d, value: l.value as number})));
+    expect(Object.fromEntries([...new Set(fixed.map(f => f.d.id))].map(id => [id, fixed.filter(f => f.d.id === id).map(f => f.value)]))).toEqual({cci: [100, -100], rsi: [70, 30], stoch: [80, 20]});
+    for (const {d, value} of fixed) {
+      const instance = instantiate(d.descriptor) as unknown as {calculateSignalState(result: unknown): string};
+      const outputs = d.descriptor.outputs;
+      const reading = (v: number) => instance.calculateSignalState(outputs[0]!.from === undefined ? v : Object.fromEntries(outputs.map(o => [o.from, v])));
+      const near = [reading(value - 1e-6), reading(value), reading(value + 1e-6)];
+      expect(new Set(near).size, `${d.id}: the reading is ${near[0]} on both sides of ${value}`).toBeGreaterThan(1);
+    }
   });
 
   it('lets the perfect equity curve alone look ahead, by one bar, and only in its position', () => {

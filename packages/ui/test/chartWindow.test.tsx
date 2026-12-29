@@ -14,7 +14,7 @@ import {act, later, refuse, render, screen, serve, userEvent, waitFor, within} f
 // test picks a bar on it by calling what it was last given.
 interface ChartProps {
   data: {timeframe: string};
-  indicators: unknown[];
+  indicators: {uid: string; levels?: {value: number; label?: string}[]}[];
   classes: string | null;
   picked?: number | null;
   onPick?(i: number | null): void;
@@ -445,5 +445,47 @@ describe('the expression in the settings box of an indicator', () => {
     expect(screen.getByLabelText('Expression').tagName).toBe('INPUT');
     expect(screen.queryByRole('group', {name: 'Expression'})).toBeNull();
     expect(screen.queryByRole('button', {name: 'Copy'})).toBeNull();
+  });
+});
+
+// An oscillator is read against its levels, and the chart drew none.
+describe('the levels of an indicator on a chart', () => {
+  const mfi: IndicatorInfo = {
+    id: 'mfi',
+    name: 'Money Flow Index',
+    group: 'volume',
+    pane: 'separate',
+    input: 'high-low-close-volume',
+    params: [
+      {key: 'period', label: 'Period', type: 'integer', default: 14, min: 2, max: 1000},
+      {key: 'overbought', label: 'Overbought', type: 'number', default: 80, min: 0, max: 100},
+      {key: 'oversold', label: 'Oversold', type: 'number', default: 20, min: 0, max: 100},
+    ],
+    outputs: [{key: 'value', label: 'MFI', kind: 'number'}],
+    levels: [{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}],
+  };
+  const below = (body: unknown) => ({
+    items: (body as {items: {uid: string; expr: string}[]}).items.map(i => ({uid: i.uid, text: i.expr, pane: i.expr.startsWith('MFI') ? 'separate' : 'price', outputs: [{key: 'value', label: 'V', kind: 'number', values: column}]})),
+    read,
+  });
+  const routes = {'/api/indicators': [mfi, sma], '/api/bars': bars, '/api/series': below};
+  const levels = (uid: string) => given.last!.indicators.find(i => i.uid === uid)?.levels;
+
+  it('are handed to the chart at the settings of the item, and follow a field when it is applied', async () => {
+    const {user} = await open(routes, {indicators: [{uid: 'm', id: 'mfi', params: {period: 14, overbought: 80, oversold: 20}}]});
+    await waitFor(() => expect(levels('m')).toEqual([{value: 80, label: 'Overbought'}, {value: 20, label: 'Oversold'}]));
+    await user.click(screen.getByRole('button', {name: 'MFI(14, 80, 20)'}));
+    await user.type(screen.getByLabelText('Overbought'), '{Backspace}{Backspace}90');
+    // Typed and not applied: the chart is as it was.
+    expect(levels('m')).toEqual([{value: 80, label: 'Overbought'}, {value: 20, label: 'Oversold'}]);
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    await waitFor(() => expect(levels('m')).toEqual([{value: 90, label: 'Overbought'}, {value: 20, label: 'Oversold'}]));
+  });
+
+  it('are none for an indicator that declares none, and none for a typed expression', async () => {
+    await open(routes, {indicators: [{uid: 's', id: 'sma', params: {period: 20}}, {uid: 'e', id: 'expr', params: {}, expr: 'MFI(14, 80, 20)'}]});
+    await waitFor(() => expect(given.last!.indicators.map(i => i.uid)).toEqual(['s', 'e']));
+    expect(levels('s')).toBeUndefined();
+    expect(levels('e')).toBeUndefined();
   });
 });

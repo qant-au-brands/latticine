@@ -64,5 +64,15 @@
       "key": "value",
       "label": "RMI"
     }
+  ],
+  "levels": [
+    {
+      "value": "$overbought",
+      "label": "Overbought"
+    },
+    {
+      "value": "$oversold",
+      "label": "Oversold"
+    }
   ]
 }

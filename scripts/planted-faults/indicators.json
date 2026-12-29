@@ -169,6 +169,60 @@
       "file": "packages/ta/indicators/rsi.json",
       "old": "      \"min\": 2,",
       "new": "      \"min\": 1,"
+    },
+    {
+      "name": "a level that names no parameter passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (!numbers.has(l.value.slice(1))) fault(",
+      "new": "if (false) fault("
+    },
+    {
+      "name": "a level of an indicator over the price passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "      if (o.pane !== 'separate') fault('.levels', 'are for an indicator with a pane of its own');\n",
+      "new": ""
+    },
+    {
+      "name": "a level that is text, or has no value, passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "} else if (typeof l.value !== 'number' || !Number.isFinite(l.value)) fault(",
+      "new": "} else if (typeof l.value === 'number' && !Number.isFinite(l.value)) fault("
+    },
+    {
+      "name": "a level that is not a finite number passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "} else if (typeof l.value !== 'number' || !Number.isFinite(l.value)) fault(",
+      "new": "} else if (typeof l.value !== 'number') fault("
+    },
+    {
+      "name": "an unknown field of a level passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "for (const k of Object.keys(l)) if (!LEVEL_FIELDS.has(k)) fault(",
+      "new": "for (const k of Object.keys(l)) if (false) fault("
+    },
+    {
+      "name": "an empty label of a level passes the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (l.label !== undefined && (typeof l.label !== 'string' || !l.label)) fault(",
+      "new": "if (l.label !== undefined && typeof l.label !== 'string') fault("
+    },
+    {
+      "name": "levels that are not a list pass the check",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "    if (!Array.isArray(o.levels)) fault('.levels', 'must be a list');\n    else {",
+      "new": "    if (!Array.isArray(o.levels)) o.levels = [];\n    {"
+    },
+    {
+      "name": "the RSI is given a level its class does not read against",
+      "file": "packages/ta/indicators/rsi.json",
+      "old": "\"value\": 70,",
+      "new": "\"value\": 75,"
+    },
+    {
+      "name": "the overbought level of an indicator is drawn at its oversold setting",
+      "file": "packages/ta/indicators/mfi.json",
+      "old": "\"value\": \"$overbought\",",
+      "new": "\"value\": \"$oversold\","
     }
   ]
 }

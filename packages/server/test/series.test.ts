@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
-import {send, startServer, type TestServer} from './server.ts';
+import {request, send, startServer, type TestServer} from './server.ts';
 
 let server: TestServer;
 beforeAll(async () => {
@@ -59,5 +59,20 @@ describe('the lines of a chart', () => {
     expect(drawn(slope!)).toEqual({pane: 'separate', outputs: [['slope', 'separate']]});
     expect(drawn(bands!)).toMatchObject({pane: 'price'});
     expect((bands as {outputs: Output[]}).outputs.every(o => o.pane === undefined)).toBe(true);
+  });
+});
+
+describe('the list of indicators', () => {
+  it('gives each indicator with its settings and outputs, and the levels drawn in its pane', async () => {
+    const reply = await request(server.port, 'GET', '/api/indicators');
+    expect(reply.status, reply.body).toBe(200);
+    const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]}[];
+    expect(list).toHaveLength(159);
+    const of = (id: string) => list.find(d => d.id === id)!;
+    expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}], outputs: [{key: 'value'}, {key: 'reading'}]});
+    // A level at a number, and a level at a setting, which the chart works out from the item.
+    expect(of('rsi').levels).toEqual([{value: 70, label: 'Overbought'}, {value: 30, label: 'Oversold'}]);
+    expect(of('mfi').levels).toEqual([{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}]);
+    expect(of('sma').levels).toBeUndefined();
   });
 });

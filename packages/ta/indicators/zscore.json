@@ -53,5 +53,15 @@
       "key": "value",
       "label": "Z"
     }
+  ],
+  "levels": [
+    {
+      "value": "$overbought",
+      "label": "Overbought"
+    },
+    {
+      "value": "$oversold",
+      "label": "Oversold"
+    }
   ]
 }

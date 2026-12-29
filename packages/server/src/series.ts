@@ -16,6 +16,7 @@ export function indicatorList() {
     input: d.input,
     params: d.params,
     outputs: d.outputs,
+    levels: d.descriptor.levels,
   }));
 }
 

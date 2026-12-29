@@ -15,6 +15,38 @@ export function byPane(item: PlottedIndicator): PlottedIndicator[] {
   return rest.length ? [{...item, outputs: rest}, below] : [below];
 }
 
+/** A line across a pane, to read its values against. */
+export interface Level {
+  value: number;
+  label?: string;
+}
+
+/**
+ * The levels of a picked indicator at the settings of its item. A level at a setting is where
+ * that setting is, so the line follows its field; a setting the item does not hold is at its
+ * default. What is not a number draws no line.
+ */
+export function levelsOf(info: {params: {key: string; default: number | string}[]; levels?: {value: number | string; label?: string}[]}, params: Record<string, number | string>): Level[] {
+  return (info.levels ?? []).flatMap(level => {
+    const key = typeof level.value === 'string' ? level.value.slice(1) : null;
+    const value = key === null ? (level.value as number) : Number(params[key] ?? info.params.find(p => p.key === key)?.default);
+    return Number.isFinite(value) ? [{value, ...(level.label ? {label: level.label} : {})}] : [];
+  });
+}
+
+/** What the scale of a pane spans: its lines in view, widened to hold its levels, so that a level is never off the pane. */
+export function spanWith(levels: Level[], min: number | null, max: number | null): [number | null, number | null] {
+  const values = levels.map(l => l.value);
+  const low = [...(min === null ? [] : [min]), ...values];
+  const high = [...(max === null ? [] : [max]), ...values];
+  return [low.length ? Math.min(...low) : null, high.length ? Math.max(...high) : null];
+}
+
+/** What is written beside a level: its name, where it has one, and its value. */
+export function levelText(level: Level): string {
+  return level.label ? `${level.label} ${level.value}` : String(level.value);
+}
+
 /** A value of a pane below, for the legend: four decimals, or three figures where four decimals would show none of it. */
 export function paneNumber(v: number): string {
   const size = Math.abs(v);

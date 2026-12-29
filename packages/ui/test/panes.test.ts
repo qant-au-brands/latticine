@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SeriesOutput} from '../src/api.ts';
-import {byPane, paneNumber} from '../src/panes.ts';
+import {byPane, levelsOf, levelText, paneNumber, spanWith} from '../src/panes.ts';
 
 const line = (key: string, pane?: 'separate'): SeriesOutput => ({key, label: `LINREG(14).${key}`, kind: 'number', values: [1, 2, 3], ...(pane ? {pane} : {})});
 const reading: SeriesOutput = {key: 'reading', label: 'Reading', kind: 'reading', values: [1, 0, -1]};
@@ -48,5 +48,45 @@ describe('a value of a pane below, in the legend', () => {
     expect(paneNumber(0.0000312)).toBe('0.0000312');
     expect(paneNumber(-0.00009876)).toBe('-0.0000988');
     expect(paneNumber(0.00099)).toBe('0.000990');
+  });
+});
+
+describe('the levels of an indicator in its pane', () => {
+  const mfi = {
+    params: [
+      {key: 'period', label: 'Period', type: 'integer', default: 14},
+      {key: 'overbought', label: 'Overbought', type: 'number', default: 80},
+      {key: 'oversold', label: 'Oversold', type: 'number', default: 20},
+    ],
+    levels: [{value: '$overbought', label: 'Overbought'}, {value: '$oversold', label: 'Oversold'}, {value: 50}],
+  };
+
+  it('are at the settings of the item, so a level follows its field', () => {
+    expect(levelsOf(mfi, {period: 14, overbought: 90, oversold: 10})).toEqual([{value: 90, label: 'Overbought'}, {value: 10, label: 'Oversold'}, {value: 50}]);
+  });
+
+  it('are at the default of a setting the item does not hold', () => {
+    expect(levelsOf(mfi, {period: 14})).toEqual([{value: 80, label: 'Overbought'}, {value: 20, label: 'Oversold'}, {value: 50}]);
+  });
+
+  it('are none for an indicator that declares none, and none at what is not a number', () => {
+    expect(levelsOf({params: mfi.params}, {period: 14})).toEqual([]);
+    expect(levelsOf(mfi, {overbought: 'high', oversold: 20})).toEqual([{value: 20, label: 'Oversold'}, {value: 50}]);
+  });
+
+  it('are held by the scale of the pane, wherever its lines are', () => {
+    const levels = [{value: 70}, {value: 30}];
+    expect(spanWith(levels, 40, 60)).toEqual([30, 70]);
+    expect(spanWith(levels, 10, 95)).toEqual([10, 95]);
+    expect(spanWith(levels, 45, 95)).toEqual([30, 95]);
+    // No line in view: the levels alone.
+    expect(spanWith(levels, null, null)).toEqual([30, 70]);
+    expect(spanWith([], 40, 60)).toEqual([40, 60]);
+    expect(spanWith([], null, null)).toEqual([null, null]);
+  });
+
+  it('are named beside their line, with the value', () => {
+    expect(levelText({value: 70, label: 'Overbought'})).toBe('Overbought 70');
+    expect(levelText({value: -0.2})).toBe('-0.2');
   });
 });

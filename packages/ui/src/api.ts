@@ -82,6 +82,8 @@ export interface IndicatorInfo {
   input: string;
   params: ParamInfo[];
   outputs: {key: string; label: string; kind: string; style?: string}[];
+  /** The lines drawn across its pane: each at a number, or at the value of a setting, written "$key". */
+  levels?: {value: number | string; label?: string}[];
 }
 
 /**

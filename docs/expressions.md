@@ -198,4 +198,9 @@ One line of an indicator over the price may have a pane of its own. The slope of
 a price, so it is drawn below, while the forecast and the intercept stay over the bars.
 `LINREG(14).slope` by itself is a line of a pane below as well.
 
+An indicator picked from the list also draws its levels: dashed lines across its pane, each
+named at its right end, such as the overbought and oversold levels of `MFI` at 80 and 20. A
+level that is a setting follows its field, and the scale of the pane always holds the levels.
+An expression typed by hand draws its lines only.
+
 Signals and readings describe the series under test, for research. They are not advice.

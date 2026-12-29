@@ -23,5 +23,15 @@
       "key": "value",
       "label": "CCI"
     }
+  ],
+  "levels": [
+    {
+      "value": 100,
+      "label": "Overbought"
+    },
+    {
+      "value": -100,
+      "label": "Oversold"
+    }
   ]
 }

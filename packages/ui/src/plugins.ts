@@ -1,6 +1,7 @@
 import type uPlot from 'uplot';
 import type {Bars} from '@latticine/core';
 import {clampView, LATEST_MARGIN, ZOOM_STEP} from './chartKeys.ts';
+import {type Level, levelText} from './panes.ts';
 
 /** The visible bar indexes, clamped to the data. */
 function visible(u: uPlot, n: number): [number, number] {
@@ -132,6 +133,41 @@ export function sessionLinesPlugin(days: number[], daily: boolean, colour: strin
           ctx.lineTo(x, bbox.top + bbox.height);
         }
         ctx.stroke();
+        ctx.restore();
+      },
+    },
+  };
+}
+
+/**
+ * Draws the levels of a pane: a dashed line across it at each, named at its right end, where the
+ * room past the latest bar is. Drawn under the lines of the indicator, as the session lines are.
+ */
+export function levelsPlugin(levels: Level[], colour: string, textColour: string): uPlot.Plugin {
+  return {
+    hooks: {
+      drawAxes: u => {
+        const {ctx, bbox} = u;
+        const size = 11 * devicePixelRatio;
+        ctx.save();
+        ctx.strokeStyle = colour;
+        ctx.fillStyle = textColour;
+        ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio));
+        ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+        ctx.font = `${size}px system-ui, sans-serif`;
+        ctx.textAlign = 'right';
+        for (const level of levels) {
+          const y = Math.round(u.valToPos(level.value, 'y', true)) + 0.5;
+          if (y < bbox.top || y > bbox.top + bbox.height) continue;
+          ctx.beginPath();
+          ctx.moveTo(bbox.left, y);
+          ctx.lineTo(bbox.left + bbox.width, y);
+          ctx.stroke();
+          // Above the line, or under it where the line is at the top of the pane.
+          const above = y - bbox.top > size + 4 * devicePixelRatio;
+          ctx.textBaseline = above ? 'bottom' : 'top';
+          ctx.fillText(levelText(level), bbox.left + bbox.width - 4 * devicePixelRatio, y + (above ? -2 : 2) * devicePixelRatio);
+        }
         ctx.restore();
       },
     },

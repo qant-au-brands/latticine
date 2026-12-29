@@ -23,5 +23,15 @@
       "key": "value",
       "label": "RSI"
     }
+  ],
+  "levels": [
+    {
+      "value": 70,
+      "label": "Overbought"
+    },
+    {
+      "value": 30,
+      "label": "Oversold"
+    }
   ]
 }

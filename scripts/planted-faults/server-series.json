@@ -15,6 +15,12 @@
       "file": "packages/server/src/series.ts",
       "old": " ...(o.looksAhead ? {looksAhead: o.looksAhead} : {}), values:",
       "new": " values:"
+    },
+    {
+      "name": "the list of indicators leaves out their levels",
+      "file": "packages/server/src/series.ts",
+      "old": "    levels: d.descriptor.levels,\n",
+      "new": ""
     }
   ]
 }

@@ -7,7 +7,7 @@ import {DateField} from './DateField.tsx';
 import {daySpan, toInput, ymdOfSeconds} from './dates.ts';
 import {type ChartDoc, EXPR, type IndicatorInstance, newUid} from './model.ts';
 import {NumberField} from './NumberField.tsx';
-import {byPane} from './panes.ts';
+import {byPane, levelsOf} from './panes.ts';
 import {chartArea, linesFor, NO_ERRORS, put, type RequestErrors, sideNotes} from './chartRequests.ts';
 import {Select, type SelectOption} from './Select.tsx';
 
@@ -179,10 +179,13 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
       if (!r || 'error' in r) continue;
       // A picked indicator draws its values; its reading is there to use in an expression.
       const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading');
-      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs}));
+      // A picked indicator has its levels, at its own settings; a typed expression has its lines only.
+      const def = catalogue.find(d => d.id === item.id);
+      const levels = def && r.pane === 'separate' ? levelsOf(def, item.params) : [];
+      out.push(...byPane({uid: item.uid, title: r.text, pane: r.pane, outputs, ...(levels.length ? {levels} : {})}));
     }
     return out;
-  }, [doc.indicators, lines, data]);
+  }, [doc.indicators, lines, data, catalogue]);
 
   const calendar = calendars.find(c => c.id === doc.calendar);
   const dataset = datasets.find(d => d.id === doc.dataset);

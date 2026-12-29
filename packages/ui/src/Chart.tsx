@@ -4,9 +4,9 @@ import {type CalendarSpec, ymdToMs} from '@latticine/core';
 import type {BarsResponse, PathClass, SeriesOutput} from './api.ts';
 import {chartKey, LATEST_MARGIN} from './chartKeys.ts';
 import {legendBar} from './legend.ts';
-import {candlesPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
+import {candlesPlugin, levelsPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
-import {paneNumber} from './panes.ts';
+import {type Level, paneNumber, spanWith} from './panes.ts';
 import {useThemeVersion} from './theme.ts';
 
 export interface PlottedIndicator {
@@ -14,6 +14,8 @@ export interface PlottedIndicator {
   title: string;
   pane: 'price' | 'separate';
   outputs: SeriesOutput[];
+  /** The lines across its pane that its values are read against. Only in a pane of its own. */
+  levels?: Level[];
 }
 
 const isMarker = (o: SeriesOutput) => o.kind !== 'number';
@@ -208,6 +210,21 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       const last = index === separate.length - 1;
       const title = p.title;
       const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
+      const levels = p.levels ?? [];
+      if (levels.length) {
+        // The scale holds the levels as well as the lines, and the levels are drawn under the lines.
+        opts.scales = {
+          ...opts.scales,
+          y: {
+            range: (u, min, max) => {
+              // With a level there is always a span, whether or not a line is in view.
+              const [low, high] = spanWith(levels, min, max);
+              return padded(u, low!, high!, 'y');
+            },
+          },
+        };
+        opts.plugins = [...(opts.plugins ?? []), levelsPlugin(levels, cssVar('--session-line'), axisStroke)];
+      }
       plots.push(new uPlot({...opts, width: 100, height: 100}, [xs, ...lines.map(o => o.values)] as uPlot.AlignedData, addPane(title)));
     });
 

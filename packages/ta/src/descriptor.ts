@@ -24,6 +24,8 @@ export interface IndicatorDescriptor {
   /** The constructor's arguments, in order (see {@link ConstructValue}). */
   construct: ConstructValue[];
   outputs: OutputDescriptor[];
+  /** The lines drawn across its pane (see {@link LevelDescriptor}). Only for an indicator with a pane of its own. */
+  levels?: LevelDescriptor[];
 }
 
 export const INDICATOR_GROUPS = ['trend', 'momentum', 'volatility', 'volume', 'price-action', 'statistics', 'session'] as const;
@@ -83,6 +85,17 @@ export interface OutputDescriptor {
   lookAhead?: 1;
 }
 
+/**
+ * A horizontal line across the indicator's pane, to read its values against: at a number, or at
+ * the value of a numeric parameter (`"$key"`), so that the line follows the setting. A number is
+ * a threshold the class itself reads against, as the file builds it: a test fails on any other.
+ */
+export interface LevelDescriptor {
+  value: number | string;
+  /** Written beside the line, before its value. */
+  label?: string;
+}
+
 /** Every class a descriptor can name: the indicator classes of the library and our own. */
 export const CLASSES: Record<string, new (...args: never[]) => unknown> = Object.fromEntries(
   Object.entries({...library, ...own}).filter(([, v]) => typeof v === 'function' && (v as {prototype?: unknown}).prototype instanceof library.TechnicalIndicator),
@@ -101,6 +114,7 @@ const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
 const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'style', 'kind', 'pane', 'lookAhead']);
+const LEVEL_FIELDS = new Set(['value', 'label']);
 
 /** The schema's rules, checked by hand so no validator library is needed. Returns the faults found. */
 export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
@@ -108,7 +122,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
   const fault = (path: string, message: string) => faults.push(`${where}${path}: ${message}`);
   if (typeof d !== 'object' || d === null || Array.isArray(d)) return [`${where}: not an object`];
   const o = d as Record<string, unknown>;
-  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'rules', 'construct', 'outputs']);
+  const allowed = new Set(['$schema', 'id', 'name', 'group', 'class', 'pane', 'description', 'params', 'rules', 'construct', 'outputs', 'levels']);
   for (const k of Object.keys(o)) if (!allowed.has(k)) fault(`.${k}`, 'is not a known field');
   if (o.$schema !== undefined && typeof o.$schema !== 'string') fault('.$schema', 'must be text');
   if (typeof o.id !== 'string' || !ID.test(o.id)) fault('.id', 'must be lower case words joined by hyphens');
@@ -166,6 +180,23 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         const [a, b] = [numbers.get(below as string)!, numbers.get(above as string)!];
         if (!(kind === 'less' ? a < b : a <= b)) fault(at, `the defaults break this rule: ${String(below)} (${a}) must be ${kind === 'less' ? 'below' : 'at most'} ${String(above)} (${b})`);
       });
+  }
+
+  if (o.levels !== undefined) {
+    if (!Array.isArray(o.levels)) fault('.levels', 'must be a list');
+    else {
+      if (o.pane !== 'separate') fault('.levels', 'are for an indicator with a pane of its own');
+      o.levels.forEach((level: unknown, i) => {
+        const at = `.levels[${i}]`;
+        if (typeof level !== 'object' || level === null || Array.isArray(level)) return fault(at, 'must be an object');
+        const l = level as Record<string, unknown>;
+        for (const k of Object.keys(l)) if (!LEVEL_FIELDS.has(k)) fault(`${at}.${k}`, 'is not a known field');
+        if (typeof l.value === 'string' && l.value.startsWith('$')) {
+          if (!numbers.has(l.value.slice(1))) fault(`${at}.value`, `${l.value} names no numeric parameter`);
+        } else if (typeof l.value !== 'number' || !Number.isFinite(l.value)) fault(`${at}.value`, 'must be a number or a numeric parameter, as "$key"');
+        if (l.label !== undefined && (typeof l.label !== 'string' || !l.label)) fault(`${at}.label`, 'must be a label');
+      });
+    }
   }
 
   const checkValue = (v: unknown, at: string): void => {

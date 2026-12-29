@@ -1,7 +1,8 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator, and what is copied from it.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, and the levels of an indicator in its pane.",
   "tests": [
-    "packages/ui/test/chartWindow.test.tsx"
+    "packages/ui/test/chartWindow.test.tsx",
+    "packages/ui/test/panes.test.ts"
   ],
   "faults": [
     {
@@ -45,6 +46,66 @@
       "file": "packages/ui/src/ChartWindow.tsx",
       "old": "      {def && (\n        <span className=\"chip-expr\"",
       "new": "      {true && (\n        <span className=\"chip-expr\""
+    },
+    {
+      "name": "a level ignores its field and stays at the default of its setting",
+      "file": "packages/ui/src/panes.ts",
+      "old": "Number(params[key] ?? info.params.find(p => p.key === key)?.default)",
+      "new": "Number(info.params.find(p => p.key === key)?.default)"
+    },
+    {
+      "name": "a level at a setting the item does not hold is not drawn",
+      "file": "packages/ui/src/panes.ts",
+      "old": "Number(params[key] ?? info.params.find(p => p.key === key)?.default)",
+      "new": "Number(params[key])"
+    },
+    {
+      "name": "a level at what is not a number is handed to the chart",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return Number.isFinite(value) ? [{value,",
+      "new": "return true ? [{value,"
+    },
+    {
+      "name": "a level loses its name",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[{value, ...(level.label ? {label: level.label} : {})}]",
+      "new": "[{value}]"
+    },
+    {
+      "name": "a level below the lines in view is off the scale of its pane",
+      "file": "packages/ui/src/panes.ts",
+      "old": "const low = [...(min === null ? [] : [min]), ...values];",
+      "new": "const low = min === null ? values : [min];"
+    },
+    {
+      "name": "a level above the lines in view is off the scale of its pane",
+      "file": "packages/ui/src/panes.ts",
+      "old": "const high = [...(max === null ? [] : [max]), ...values];",
+      "new": "const high = max === null ? values : [max];"
+    },
+    {
+      "name": "a pane with no line in view spans from zero, not from its levels",
+      "file": "packages/ui/src/panes.ts",
+      "old": "const low = [...(min === null ? [] : [min]), ...values];",
+      "new": "const low = [...(min === null ? [0] : [min]), ...values];"
+    },
+    {
+      "name": "the text beside a level leaves out its value",
+      "file": "packages/ui/src/panes.ts",
+      "old": "return level.label ? `${level.label} ${level.value}` : String(level.value);",
+      "new": "return level.label ?? String(level.value);"
+    },
+    {
+      "name": "the chart is handed no levels",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "const levels = def && r.pane === 'separate' ? levelsOf(def, item.params) : [];",
+      "new": "const levels: never[] = [];"
+    },
+    {
+      "name": "the chart is handed the levels at the defaults, not at the settings of the item",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "levelsOf(def, item.params) : [];",
+      "new": "levelsOf(def, {}) : [];"
     }
   ]
 }
