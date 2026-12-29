@@ -107,7 +107,7 @@ on which every series has a value. A bar where one is unknown gets no value of i
 window reaches back past it: gold has no bar in its daily pause, and on an AUDUSD chart
 `correl(close, XAUUSD.close, 200)` still has a value on every other bar. A flat window, with
 nothing to measure, is unknown. The covariance is the one exception: it is 0 when either series
-is flat, and `beta` with it unless the flat one is `b`, which leaves nothing to divide by.
+is flat.
 
 | Function | Measures | Range |
 |---|---|---|
@@ -120,7 +120,6 @@ is flat, and `beta` with it unless the flat one is `b`, which leaves nothing to 
 | `trendCorrel(x, period)` | Pearson's correlation of `x` with a straight rising line: 1 for a steady rise, -1 for a steady fall (the correlation trend indicator) | -1 to 1 |
 | `rsquared(a, b, period)` | Pearson's correlation squared: the share of the variance of `a` that a straight line on `b` explains | 0 to 1 |
 | `covar(a, b, period)` | the sample covariance, which divides by `period - 1` | any |
-| `beta(a, b, period)` | the covariance of `a` and `b` over the variance of `b`: how far `a` moves for each unit `b` moves | any |
 
 Prices that both trend will correlate whether or not they are linked, so compare their changes:
 `correl(pctChange(close), pctChange(XAUUSD.close), 50)`. A lag is the bar indexer on one side:
@@ -142,6 +141,26 @@ beside every such line, and an [event study](event-study.md) refuses such a cond
 value and its place in the text. The equity of the curve carries no mark: it is booked on the bar
 each move happens.
 
+### Least Squares
+
+The straight line that gives `a` best from `b`, `a = alpha + beta * b`: the one that leaves the
+smallest sum of squared distances, measured in `a`. It is fitted again on every bar, over the
+same windows as the correlations, gaps and all.
+
+| Function | Gives |
+|---|---|
+| `beta(a, b, period)` | the slope: how far `a` moves for each unit `b` moves, their covariance over the variance of `b` |
+| `alpha(a, b, period)` | the intercept: where the line puts `a` when `b` is 0, the mean of `a` less `beta` times the mean of `b` |
+| `resid(a, b, period)` | the residual of the last bar: how far `a` is above the line there, in the units of `a` |
+| `stdErr(a, b, period)` | the standard error of the line: the root of the sum of the squared residuals over `period - 2`. The period is 3 at least. |
+
+With `b` flat there is no line, and all four are unknown. With `a` flat the line is level:
+`beta`, `resid` and `stdErr` are 0 and `alpha` is the value `a` holds. On every bar
+`alpha + beta * b + resid` is `a` again, and `resid(a, b, 100) / stdErr(a, b, 100)` is the
+last bar's distance from the line in standard errors. The line is not the same turned round:
+`beta(a, b, period)` times `beta(b, a, period)` is the correlation squared, and 1 only where
+the points lie on one line.
+
 A condition that must have held for several bars says so with bars back:
 `close > SMA(50) and close[1] > SMA(50)[1] and close[2] > SMA(50)[2]`.
 
@@ -156,17 +175,18 @@ reason.
 Everything is worked out by the one program that also serves the page, so a line that took
 minutes would hold every open tab for as long. Two limits keep one expression to a few seconds.
 
-**The correlation functions are counted before they start.** Each reads its whole window again
-on every bar, so its work is the bars times the period, and times the period again for
-`distCorrel`. The count is weighted so that a thousand million steps is about a second on a
-recent desktop machine, and the functions of one expression may take 5,000 million between
+**The correlation and least squares functions are counted before they start.** Each reads its
+whole window again on every bar, so its work is the bars times the period, and times the period
+again for `distCorrel`. The count is weighted so that a thousand million steps is about a second
+on a recent desktop machine, and the functions of one expression may take 5,000 million between
 them. An expression that asks for more is refused at once, at the function that goes past, with
 a message that gives the count and the longest period that would fit. On three months of minute
 bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of 136 fits. The
-longest periods there are about 18,600 for `correl`, `rsquared`, `covar`, `beta` and
-`autoCorrel`, 8,000 for `partialCorrel` and `trendCorrel`, 4,650 for `kendall` and 236 for
-`spearman`. Fewer bars leave room for longer periods: a longer timeframe, or fewer dates. `sum`
-and `count` carry their total from bar to bar and take none of it, whatever the period.
+longest periods there are about 18,600 for `correl`, `rsquared`, `covar`, `autoCorrel` and the
+four of the least squares line, 8,000 for `partialCorrel` and `trendCorrel`, 4,650 for `kendall`
+and 236 for `spearman`. Fewer bars leave room for longer periods: a longer timeframe, or fewer
+dates. `sum` and `count` carry their total from bar to bar and take none of it, whatever the
+period.
 
 **The indicators are timed.** They have no count of steps, so the indicators of one expression
 may run for 5 seconds between them, and the one running then is stopped with a message. Nearly

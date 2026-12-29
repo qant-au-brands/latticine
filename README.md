@@ -34,9 +34,10 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   `SMA(14, HH(12))`, `ATR(24, XAUUSD)` on an AUDUSD chart, `RSI(14, H4)`.
 - Expressions for conditions, price action and signals: `H[1] > H[2] and L[1] < L[2]`,
   `HH(12)[1] > LL(5)[2]`, `signal(long = crossesAbove(close, SMA(50)))`, with maths (`round`, `abs`,
-  `if` ...), rolling sums and counts, and ten measures of how series move together (Pearson,
-  Spearman, Kendall, distance and partial correlation, among others), with a perfect equity
-  curve to correlate against. True or false is marked with ticks and crosses on the bars, and
+  `if` ...), rolling sums and counts, nine measures of how series move together (Pearson,
+  Spearman, Kendall, distance and partial correlation, among others), the least squares line of
+  one series on another with its residual and standard error, and a perfect equity curve to
+  correlate against. True or false is marked with ticks and crosses on the bars, and
   signals with arrows. See
   [docs/expressions.md](docs/expressions.md).
 - Our own indicators sit beside the vendored library's, on its base classes. See

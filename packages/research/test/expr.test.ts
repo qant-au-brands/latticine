@@ -304,6 +304,7 @@ describe('expressions on the sample data', () => {
       'RSI(14, H4) > 50 and crossesAbove(close, EMA(20))',
       'signal(long = STREAK(5, SMA(10)).reading == 1, short = STREAK(5, SMA(10)).reading == -1)',
       'H4.high[1] - D1.low',
+      'resid(close, XAUUSD.close, 40) / stdErr(close, XAUUSD.close, 40) + alpha(pctChange(close), pctChange(XAUUSD.close), 30)',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

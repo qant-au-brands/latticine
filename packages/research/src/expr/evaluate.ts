@@ -2,7 +2,8 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, comoments, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, covariance, distanceCorrelation, partialCorrelation, pearson, rollingKendall, spearman, trendCorrelation} from '../stats/correlation.ts';
+import {lastResidual, lineIntercept, lineSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
 
@@ -848,10 +849,12 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   },
   rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),
   covar: correlation('covar(a, b, period): the sample covariance of a and b over the period', covariance),
-  beta: correlation('beta(a, b, period): the covariance of a and b over the variance of b, over the period', (a, b) => {
-    const {ab, bb} = comoments(a, b);
-    return bb === 0 ? NaN : ab / bb;
-  }),
+  // The least squares line of a on b, a = alpha + beta * b, over the same windows; see stats/leastSquares.ts.
+  beta: correlation('beta(a, b, period): the slope of the least squares line of a on b over the period, their covariance over the variance of b', lineSlope),
+  alpha: correlation('alpha(a, b, period): the intercept of the least squares line of a on b over the period', lineIntercept),
+  resid: correlation('resid(a, b, period): how far a is above its least squares line on b, on the last bar of the period', lastResidual),
+  // It passes over the window once more than the others, for the residuals, and still measured under their weight: 2.7 to their 2.3.
+  stderr: {...correlation('stdErr(a, b, period): the standard error of the least squares line of a on b over the period', standardError), whole: {2: {...PERIOD, min: 3}}},
 };
 
 function barAt(b: SessionBars, i: number): BarInput {

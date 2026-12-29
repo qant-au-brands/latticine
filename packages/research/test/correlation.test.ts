@@ -9,12 +9,16 @@ import {
   evaluate,
   type ExprContext,
   kendall,
+  lastResidual,
+  lineIntercept,
+  lineSlope,
   partialCorrelation,
   pearson,
   ranks,
   Rng,
   rollingKendall,
   spearman,
+  standardError,
   trendCorrelation,
   type Source,
 } from '../src/index.ts';
@@ -142,6 +146,62 @@ describe('correlation measures', () => {
   });
 });
 
+/*
+ * The least squares line of a on b, a = alpha + beta * b. Expected values from scipy 1.17's
+ * linregress, fitted to each window on its own, with the residuals taken from the fitted line.
+ */
+describe('the least squares line of one series on another', () => {
+  it('gives the intercept, the slope, the last residual and the standard error', () => {
+    close(rolling(5, lineIntercept, A, B), [0.36842105263157876, 2.2115384615384617, 1.96551724137931, 2.753968253968255]);
+    close(rolling(5, lineSlope, A, B), [1.0526315789473684, 0.7115384615384616, 0.6896551724137931, 0.5317460317460316]);
+    close(rolling(5, lastResidual, A, B), [0.47368421052631593, 1.0769230769230766, 0.8965517241379306, -3.9444444444444446]);
+    close(rolling(5, standardError, A, B), [3.117578907680451, 3.2796966714027467, 2.9980836791401333, 2.809187496685544]);
+  });
+
+  it('finds a line that is there: a series that is 2 + 3b has alpha 2, beta 3, no residual and no standard error', () => {
+    const b = [0.6531, 0.6542, 0.6519, 0.6557, 0.6538, 0.6561, 0.6549];
+    const a = b.map(x => 2 + 3 * x);
+    expect(lineIntercept(a, b)).toBeCloseTo(2, 9);
+    expect(lineSlope(a, b)).toBeCloseTo(3, 9);
+    expect(Math.abs(lastResidual(a, b))).toBeLessThan(1e-12);
+    // Summed one by one. Taken from the three sums of the fit, it came out near 1e-10.
+    expect(standardError(a, b)).toBeLessThan(1e-12);
+  });
+
+  it('is the line the squared residuals are smallest about', () => {
+    for (let k = 0; k + 5 <= A.length; k++) {
+      const [a, b] = [A.slice(k, k + 5), B.slice(k, k + 5)];
+      const [alpha, beta] = [lineIntercept(a, b), lineSlope(a, b)];
+      const residuals = (i: number, s: number) => a.map((x, j) => x - (alpha + i) - (beta + s) * b[j]!);
+      const squares = (r: number[]) => r.reduce((sum, x) => sum + x * x, 0);
+      const fitted = residuals(0, 0);
+      // The two equations the line solves: its residuals sum to nothing, and so do their products with b.
+      expect(fitted.reduce((sum, x) => sum + x, 0)).toBeCloseTo(0, 12);
+      expect(fitted.reduce((sum, x, j) => sum + x * b[j]!, 0)).toBeCloseTo(0, 11);
+      expect(lastResidual(a, b)).toBeCloseTo(fitted.at(-1)!, 12);
+      expect(standardError(a, b) ** 2 * 3).toBeCloseTo(squares(fitted), 11);
+      // What the line leaves is the share of the variance of a that the correlation does not explain.
+      expect(squares(fitted)).toBeCloseTo(comoment(a, a) * (1 - pearson(a, b) ** 2), 11);
+      for (const [i, s] of [[0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) expect(squares(residuals(i!, s!))).toBeGreaterThan(squares(fitted));
+    }
+  });
+
+  it('has no line where b is flat, even at a value whose mean is not exact, and a level one where a is', () => {
+    const flat = [0.1, 0.1, 0.1];
+    const other = [1, 3, 2];
+    for (const f of [lineIntercept, lineSlope, lastResidual, standardError]) expect(f(other, flat), f.name).toBeNaN();
+    expect(lineSlope(flat, other)).toBeCloseTo(0, 12);
+    expect(lineIntercept(flat, other)).toBeCloseTo(0.1, 12);
+    expect(lastResidual(flat, other)).toBeCloseTo(0, 12);
+    expect(standardError(flat, other)).toBeCloseTo(0, 12);
+    // Two pairs: the line passes through both, and nothing is left to measure. Worked out, it is
+    // a rounding error over nothing: infinity for these two, and unknown for 1, 2 on 1, 3.
+    expect(standardError([1.1, 2.3], [0.7, 1.9])).toBeNaN();
+    expect(standardError([1, 2], [1, 3])).toBeNaN();
+    expect(lineSlope([1, 2], [1, 3])).toBe(0.5);
+  });
+});
+
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
 
 /** Hourly bars with the given highs and lows, the close midway. */
@@ -178,6 +238,24 @@ describe('correlation in expressions', () => {
     same(values('covar(H, L, 5)'), pad(5, rolling(5, covariance, A, B)));
   });
 
+  it('runs the least squares line of a on b over a rolling window', () => {
+    same(values('alpha(H, L, 5)'), pad(5, rolling(5, lineIntercept, A, B)));
+    same(values('beta(H, L, 5)'), pad(5, rolling(5, lineSlope, A, B)));
+    same(values('resid(H, L, 5)'), pad(5, rolling(5, lastResidual, A, B)));
+    same(values('stdErr(H, L, 5)'), pad(5, rolling(5, standardError, A, B)));
+    // Put back together, the line of each bar gives the bar: a is alpha + beta * b + resid.
+    same(values('alpha(H, L, 5) + beta(H, L, 5) * L + resid(H, L, 5)'), pad(5, A.slice(4)));
+  });
+
+  it('has no beta where b is flat, even at a value whose mean is not exact', () => {
+    // Three bars at 0.1 average a rounding error above 0.1, which left a variance to divide by: beta came out 0.
+    for (const name of ['beta', 'alpha', 'resid']) expect(values(`${name}(H, L * 0 + 0.1, 3)`).every(Number.isNaN), name).toBe(true);
+    expect(values('stdErr(H, L * 0 + 0.1, 4)').every(Number.isNaN)).toBe(true);
+    // With a flat, the line is level: no slope, and the covariance is 0 as it was.
+    same(values('beta(L * 0 + 0.1, H, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
+    same(values('covar(H, L * 0 + 0.1, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
+  });
+
   it('reaches back past a bar where an input is unknown, which gets no value of its own', () => {
     // H[1] is unknown on the first bar, so the first full window ends one bar later.
     expect(values('kendall(H[1], L, 3)').map(v => !Number.isNaN(v))).toEqual([false, false, false, true, true, true, true, true]);
@@ -189,6 +267,11 @@ describe('correlation in expressions', () => {
     windows.forEach(w => (expected[w.at(-1)!] = pearson(w.map(i => A[i]!), w.map(i => B[i]!))));
     same(values(`correl(H, ${gappy}, 3)`), expected);
     expect(values(`kendall(H, ${gappy}, 3)`).map(v => !Number.isNaN(v))).toEqual(expected.map(v => !Number.isNaN(v)));
+    for (const [name, measure] of [['alpha', lineIntercept], ['resid', lastResidual], ['stdErr', standardError]] as const) {
+      const over = new Array(8).fill(NaN);
+      windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
+      same(values(`${name}(H, ${gappy}, 3)`), over);
+    }
     expect(values(gappy).map(v => !Number.isNaN(v))).toEqual(A.map((_, i) => known.includes(i)));
   });
 
@@ -197,5 +280,7 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('distCorrel(H, L, 1001)', ctx)).toThrow('from 2 to 1000');
     expect(() => evaluate('partialCorrel(H, L, 5)', ctx)).toThrow('takes 4 inputs');
     expect(() => evaluate('spearman(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('alpha(H, L, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
   });
 });

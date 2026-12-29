@@ -1,5 +1,5 @@
 {
-  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, and the mark on a value that reads the next bar.",
+  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, the least squares line, and the mark on a value that reads the next bar.",
   "tests": [
     "packages/research/test/expr.test.ts",
     "packages/research/test/correlation.test.ts",
@@ -158,6 +158,72 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "const price = entry(SHORT, name) ?? (entry(PRICE_NAMES, lower) ? lower : undefined);",
       "new": "const price = SHORT[name] ?? (lower in PRICE_NAMES ? lower : undefined);"
+    },
+    {
+      "name": "least squares: a line is fitted where b is flat, and none where a is",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  if (flat(b)) return null;",
+      "new": "  if (flat(a)) return null;"
+    },
+    {
+      "name": "least squares: the slope divides by the variance of a",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  const {ab, bb} = aboutMeans(a, ma, b, mb);\n  return {beta: ab / bb, ma, mb};",
+      "new": "  const {ab, aa} = aboutMeans(a, ma, b, mb);\n  return {beta: ab / aa, ma, mb};"
+    },
+    {
+      "name": "least squares: the intercept adds the slope times the mean of b",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "line.ma - line.beta * line.mb : NaN;",
+      "new": "line.ma + line.beta * line.mb : NaN;"
+    },
+    {
+      "name": "least squares: the residual is of the first pair of the window",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  const last = a.length - 1;",
+      "new": "  const last = 0;"
+    },
+    {
+      "name": "least squares: the residual is the line less the value",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  return line ? a[last]! - line.ma - line.beta * (b[last]! - line.mb) : NaN;",
+      "new": "  return line ? line.ma + line.beta * (b[last]! - line.mb) - a[last]! : NaN;"
+    },
+    {
+      "name": "least squares: the standard error divides by n - 1",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  return Math.sqrt(sum / (a.length - 2));",
+      "new": "  return Math.sqrt(sum / (a.length - 1));"
+    },
+    {
+      "name": "least squares: the standard error of two pairs is worked out",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "  if (!line || a.length < 3) return NaN;",
+      "new": "  if (!line) return NaN;"
+    },
+    {
+      "name": "least squares: the residuals of the standard error are not squared",
+      "file": "packages/research/src/stats/leastSquares.ts",
+      "old": "(b[i]! - line.mb)) ** 2;",
+      "new": "(b[i]! - line.mb)) ** 1;"
+    },
+    {
+      "name": "alpha gives the slope",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "lineIntercept),",
+      "new": "lineSlope),"
+    },
+    {
+      "name": "resid gives the standard error",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "lastResidual),",
+      "new": "standardError),"
+    },
+    {
+      "name": "stdErr takes a period of 2",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "standardError), whole: {2: {...PERIOD, min: 3}}},",
+      "new": "standardError), whole: {2: {...PERIOD, min: 2}}},"
     }
   ]
 }

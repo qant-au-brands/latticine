@@ -93,6 +93,12 @@
       "file": "packages/research/src/season/grid.ts",
       "old": "    tested.forEach((g, t) => (nulls[t]![b] = counts[g]! > 0 ? sums[g]! / counts[g]! - overall : NaN));\n    yield;\n",
       "new": "    tested.forEach((g, t) => (nulls[t]![b] = counts[g]! > 0 ? sums[g]! / counts[g]! - overall : NaN));\n"
+    },
+    {
+      "name": "the standard error of the line takes none of the allowance",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "standardError), whole: {2: {...PERIOD, min: 3}}},",
+      "new": "standardError), work: undefined, whole: {2: {...PERIOD, min: 3}}},"
     }
   ]
 }

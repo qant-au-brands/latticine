@@ -8,6 +8,7 @@ export * from './frame/time.ts';
 export * from './stats/ar.ts';
 export * from './stats/bootstrap.ts';
 export * from './stats/correlation.ts';
+export * from './stats/leastSquares.ts';
 export * from './stats/interval.ts';
 export * from './stats/multiple.ts';
 export * from './stats/numerics.ts';

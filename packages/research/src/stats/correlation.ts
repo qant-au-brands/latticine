@@ -6,14 +6,14 @@
 
 type Values = ArrayLike<number>;
 
-function meanOf(v: Values): number {
+export function meanOf(v: Values): number {
   let sum = 0;
   for (let i = 0; i < v.length; i++) sum += v[i]!;
   return sum / v.length;
 }
 
 /** True when every value is the same. Checked directly, because a mean can miss a flat window by a rounding error. */
-function flat(v: Values): boolean {
+export function flat(v: Values): boolean {
   for (let i = 1; i < v.length; i++) if (v[i] !== v[0]) return false;
   return true;
 }
@@ -40,7 +40,7 @@ export function comoments(a: Values, b: Values): {ab: number; aa: number; bb: nu
 }
 
 /** A function of its own, and the means too: with every loop in the one function they ran at a third of the speed. */
-function aboutMeans(a: Values, ma: number, b: Values, mb: number): {ab: number; aa: number; bb: number} {
+export function aboutMeans(a: Values, ma: number, b: Values, mb: number): {ab: number; aa: number; bb: number} {
   let ab = 0;
   let aa = 0;
   let bb = 0;
