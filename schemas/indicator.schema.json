@@ -110,8 +110,8 @@
         "when": {"$ref": "#/$defs/when"},
         "style": {"enum": ["line", "histogram"]},
         "pane": {
-          "description": "For a line of an indicator over the price that is not itself a price: it is drawn in a pane of its own. Never the first output.",
-          "const": "separate"
+          "description": "For a line that is not drawn where the indicator is. 'separate': a line of an indicator over the price that is not itself a price, drawn in a pane of its own. 'price': a line of an indicator with a pane of its own that is a price, drawn over the bars. Never the first output.",
+          "enum": ["price", "separate"]
         },
         "kind": {"description": "'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default.", "enum": ["number", "bool", "signal"]},
         "lookAhead": {"description": "1 when the class gives this output one input late, so it is placed back on the bar before, where it reads the next bar. Only the perfect equity curve may do this.", "const": 1}

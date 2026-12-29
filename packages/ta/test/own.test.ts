@@ -1,11 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
-import {StochasticRSI} from 'trading-signals';
+import {ElderRay, StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AverageRange,
   computeIndicator,
+  defineIndicator,
   Doji,
+  ElderRayLines,
   Engulfing,
   findIndicator,
   GarmanKlassVolatility,
@@ -396,4 +398,78 @@ describe('Stochastic RSI', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new StochasticRSILines(3), inputs: W.c.slice(0, 14), divergentInput: 150}));
+});
+
+describe('Elder-Ray with its average', () => {
+  // The average of three bars weighs the newest close by a half, and has a value from the third
+  // bar: 10, 11, 11, 13, 13, 16.5, 13.25. Bull power is the high less it, bear power the low less it.
+  const E = bars([
+    [10, 11, 8, 10],
+    [12, 13, 10, 12],
+    [11, 12, 9, 11],
+    [15, 16, 13, 15],
+    [13, 14, 11, 13],
+    [20, 21, 19, 20],
+    [10, 11, 9, 10],
+  ]);
+
+  it('gives the average the two powers are measured from', () => {
+    expectOutput('elder-ray', {period: 3}, E, 'average', [_, _, 11, 13, 13, 16.5, 13.25]);
+    expectOutput('elder-ray', {period: 3}, E, 'bullPower', [_, _, 1, 3, 1, 4.5, -2.25]);
+    expectOutput('elder-ray', {period: 3}, E, 'bearPower', [_, _, -2, 0, -2, 2.5, -4.25]);
+    // Bullish with both powers above zero, bearish with both below, sideways between.
+    expectOutput('elder-ray', {period: 3}, E, 'reading', [_, _, 0, 0, 0, 1, -1]);
+  });
+
+  it('gives the powers and the reading the library gives, and holds the average to them on every bar', () => {
+    const R = bars(
+      Array.from({length: 120}, (_v, i) => {
+        const close = 100 + 6 * Math.sin(i / 3) + 3 * Math.sin(i * 1.7) + i * 0.05;
+        return [close - 0.4, close + 1 + (i % 3) * 0.3, close - 1.2 - (i % 4) * 0.2, close] as [number, number, number, number];
+      })
+    );
+    const out = computeIndicator(findIndicator('elder-ray'), {period: 13}, R);
+    // The indicator as its file was before the average: the library's class by itself.
+    const before = defineIndicator({
+      id: 'elder-ray',
+      name: 'Elder Ray Index',
+      group: 'momentum',
+      class: 'ElderRay',
+      pane: 'separate',
+      params: [{key: 'period', label: 'Period', type: 'integer', default: 13, min: 1, max: 1000}],
+      construct: ['$period'],
+      outputs: [
+        {key: 'bullPower', label: 'Bull Power', from: 'bullPower', style: 'histogram'},
+        {key: 'bearPower', label: 'Bear Power', from: 'bearPower', style: 'histogram'},
+      ],
+    });
+    const was = computeIndicator(before, {period: 13}, R);
+    for (const key of ['bullPower', 'bearPower', 'reading']) expect(out[key], key).toEqual(was[key]);
+    expect(new ElderRay(13).updates(R.t.map((_t, i) => ({high: R.h[i]!, low: R.l[i]!, close: R.c[i]!})), false).map(r => r?.bullPower ?? null)).toEqual(out.bullPower);
+
+    const first = out.bullPower!.findIndex(v => v !== null);
+    expect(first).toBe(12);
+    expect(out.average!.slice(0, first).every(v => v === null)).toBe(true);
+    for (let i = first; i < R.t.length; i++) {
+      expect(out.average![i], `the high less the bull power at ${i}`).toBeCloseTo(R.h[i]! - out.bullPower![i]!, 10);
+      expect(out.average![i], `the low less the bear power at ${i}`).toBeCloseTo(R.l[i]! - out.bearPower![i]!, 10);
+    }
+    // All three readings come up on these bars.
+    expect([...new Set(out.reading!.slice(first))].sort()).toEqual([-1, 0, 1]);
+  });
+
+  it('is the class the Elder Ray Index names, with the average drawn over the price', () => {
+    const def = findIndicator('elder-ray');
+    expect(def.descriptor.class).toBe('ElderRayLines');
+    expect(def.pane).toBe('separate');
+    expect(def.params.map(p => [p.key, p.default])).toEqual([['period', 13]]);
+    expect(def.outputs.map(o => [o.key, o.label, o.style, o.pane])).toEqual([
+      ['bullPower', 'Bull Power', 'histogram', undefined],
+      ['bearPower', 'Bear Power', 'histogram', undefined],
+      ['average', 'Average', undefined, 'price'],
+      ['reading', 'Reading', undefined, undefined],
+    ]);
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new ElderRayLines(2), inputs: candles.slice(0, 4), divergentInput: {high: 200, low: 50, close: 150}}));
 });

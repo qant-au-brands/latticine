@@ -168,16 +168,18 @@ describe('indicator descriptors', () => {
     const high = Math.max(...bars.h) * 1.2;
     const off: string[] = [];
     for (const def of indicators()) {
-      if (def.pane !== 'price') continue;
+      // A line is drawn where its indicator is, unless the output names the other pane: one that is a
+      // price, among the lines of an indicator with a pane of its own, is drawn over the bars.
+      if (!def.outputs.some(o => (o.pane ?? def.pane) === 'price')) continue;
       const out = computeIndicator(def, defaultParams(def), bars);
       for (const o of def.outputs) {
-        if (o.kind !== 'number' || o.pane === 'separate') continue;
+        if (o.kind !== 'number' || (o.pane ?? def.pane) !== 'price') continue;
         const values = out[o.key]!.filter((v): v is number => v !== null);
         if (values.filter(v => v >= low && v <= high).length < values.length * 0.99) off.push(`${def.id}.${o.key}`);
       }
     }
     expect(off).toEqual([]);
-    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['linreg.slope separate']);
+    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['elder-ray.average price', 'linreg.slope separate']);
   });
 
   it('names every indicator, setting and output in Title Case', () => {
@@ -226,11 +228,18 @@ describe('indicator descriptors', () => {
     const macd = JSON.parse(readFileSync(new URL('../indicators/macd.json', import.meta.url), 'utf8'));
     const paned = (d: {outputs: object[]}, at: number, pane: string) => ({...d, outputs: d.outputs.map((o, i) => (i === at ? {...o, pane} : o))});
     expect(checkDescriptor(paned(bands, 1, 'separate'))).toEqual([]);
-    expect(checkDescriptor(paned(bands, 1, 'price'))).toEqual([expect.stringContaining("can only be 'separate'")]);
+    expect(checkDescriptor(paned(bands, 1, 'price'))).toEqual([expect.stringContaining('.outputs[1].pane: the indicator is already drawn over the price')]);
+    expect(checkDescriptor(paned(bands, 1, 'below'))).toEqual([expect.stringContaining(".outputs[1].pane: must be 'price' or 'separate'")]);
     // The alligator has three lines over the price and no shading between them, which a line in a pane apart would break as well.
     const alligator = JSON.parse(readFileSync(new URL('../indicators/alligator.json', import.meta.url), 'utf8'));
     expect(checkDescriptor(paned(alligator, 0, 'separate'))).toEqual([expect.stringContaining('the first output')]);
     expect(checkDescriptor(paned(macd, 1, 'separate'))).toEqual([expect.stringContaining('already has a pane of its own')]);
+    // The other way: a price among the lines of an indicator with a pane of its own is drawn over the bars.
+    expect(checkDescriptor(paned(macd, 1, 'price'))).toEqual([]);
+    expect(checkDescriptor(paned(macd, 0, 'price'))).toEqual([expect.stringContaining('the first output')]);
+    // It has left the pane of the others, so nothing is shaded between it and them.
+    expect(checkDescriptor({...paned(macd, 1, 'price'), fills: [{between: ['macd', 'signal']}]})).toEqual([expect.stringContaining('macd and signal are not drawn in the same pane')]);
+    expect(checkDescriptor({...macd, fills: [{between: ['macd', 'signal']}]})).toEqual([]);
     // A level is a number or one of the numeric settings, in a pane of the indicator's own.
     const mfi = JSON.parse(readFileSync(new URL('../indicators/mfi.json', import.meta.url), 'utf8'));
     const levelled = (levels: unknown, d: object = mfi) => checkDescriptor({...d, levels});

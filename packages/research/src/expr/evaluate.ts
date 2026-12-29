@@ -22,8 +22,12 @@ export interface SeriesOutput {
   label: string;
   kind: SeriesKind;
   style?: 'line' | 'histogram';
-  /** 'separate' for an output that is not on the scale of the others, to be drawn in a pane of its own. */
-  pane?: 'separate';
+  /**
+   * Set for an output that is not drawn where the others are: 'separate' for one that is not on
+   * their scale, to be drawn in a pane of its own, and 'price' for a price among outputs that have
+   * a pane of their own, to be drawn over the bars.
+   */
+  pane?: 'price' | 'separate';
   /**
    * What it was worked out from that reads a later bar, by name; left out when nothing. The mark
    * stays on everything built from such a value, a bar back included.
@@ -320,7 +324,7 @@ class Evaluator {
     }
     const out = of.outputs.find(o => o.key === node.field);
     if (!out) throw new ExprError(`no output named ${node.field}; this has ${of.outputs.map(o => o.key).join(', ')}`, node.at);
-    return {type: 'series', outputs: [out], pane: out.kind === 'reading' || out.pane === 'separate' ? 'separate' : of.pane};
+    return {type: 'series', outputs: [out], pane: out.kind === 'reading' ? 'separate' : (out.pane ?? of.pane)};
   }
 
   #isAxisInstrument(scope: BarsScope): boolean {
@@ -539,9 +543,10 @@ class Evaluator {
     }
     return {
       type: 'series',
+      // A price is over this chart's bars only where it is a price of this chart's instrument.
       outputs: def.outputs.map(o => {
         const name = o.key === 'value' ? label : `${label}.${o.key}`;
-        return {key: o.key, label: name, kind: o.kind, style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ? {looksAhead: [this.#ahead(name, node.at)]} : {}), values: values.get(o.key)!};
+        return {key: o.key, label: name, kind: o.kind, style: o.style, ...(o.pane === 'separate' || (o.pane === 'price' && onAxis) ? {pane: o.pane} : {}), ...(o.lookAhead ? {looksAhead: [this.#ahead(name, node.at)]} : {}), values: values.get(o.key)!};
       }),
       pane: def.pane === 'price' && onAxis ? 'price' : 'separate',
     };

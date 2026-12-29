@@ -3,16 +3,18 @@ import type {PlottedIndicator} from './Chart.tsx';
 /**
  * One chart item as the panes draw it. The lines of an item over the price share the price scale,
  * so an output that is not a price (the slope of a regression line) is taken out of it and drawn
- * in a pane below. One such output names its pane; several keep the item's name. An item that
- * already has a pane of its own is left whole.
+ * in a pane below. One such output names its pane; several keep the item's name. The other way,
+ * a price among the lines of an item with a pane of its own (the average the Elder Ray Index
+ * measures from) is taken out of that pane and drawn over the bars, and the levels of the item
+ * stay in its pane. An item whose outputs all belong where it is drawn is left whole.
  */
 export function byPane(item: PlottedIndicator): PlottedIndicator[] {
-  if (item.pane !== 'price') return [item];
-  const apart = item.outputs.filter(o => o.pane === 'separate');
+  const other = item.pane === 'price' ? 'separate' : 'price';
+  const apart = item.outputs.filter(o => o.pane === other);
   if (apart.length === 0) return [item];
-  const rest = item.outputs.filter(o => o.pane !== 'separate');
-  const below: PlottedIndicator = {uid: item.uid, title: apart.length === 1 ? apart[0]!.label : item.title, pane: 'separate', outputs: apart, ...(item.fills ? {fills: item.fills} : {})};
-  return rest.length ? [{...item, outputs: rest}, below] : [below];
+  const rest = item.outputs.filter(o => o.pane !== other);
+  const moved: PlottedIndicator = {uid: item.uid, title: other === 'separate' && apart.length === 1 ? apart[0]!.label : item.title, pane: other, outputs: apart, ...(item.fills ? {fills: item.fills} : {})};
+  return rest.length ? [{...item, outputs: rest}, moved] : [moved];
 }
 
 /** Shading between two lines of an item, each named by the key of its output: from the first down to the second. */

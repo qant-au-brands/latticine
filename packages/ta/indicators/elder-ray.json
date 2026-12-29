@@ -3,7 +3,7 @@
   "id": "elder-ray",
   "name": "Elder Ray Index",
   "group": "momentum",
-  "class": "ElderRay",
+  "class": "ElderRayLines",
   "pane": "separate",
   "params": [
     {
@@ -30,6 +30,12 @@
       "label": "Bear Power",
       "from": "bearPower",
       "style": "histogram"
+    },
+    {
+      "key": "average",
+      "label": "Average",
+      "from": "average",
+      "pane": "price"
     }
   ]
 }

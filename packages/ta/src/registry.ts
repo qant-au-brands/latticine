@@ -30,8 +30,8 @@ export interface OutputDef {
   label: string;
   style?: 'line' | 'histogram';
   kind: OutputKind;
-  /** 'separate' for a line of an indicator over the price that is drawn in a pane of its own (see the descriptor's `pane`). */
-  pane?: 'separate';
+  /** Set for a line that is not drawn where its indicator is: in a pane of its own, or over the price (see the descriptor's `pane`). */
+  pane?: 'price' | 'separate';
   /** 1 when each value arrives one input late and belongs on the bar before (see the descriptor's `lookAhead`). */
   lookAhead?: 1;
 }

@@ -5,13 +5,14 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a JSON
-file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26), volume
-(15), price action (11), statistics (7) and session (4). 130 are the vendored library's classes
-and 29 are our own. Every indicator the library has is here. The two classes left out are
-`Period`, a rolling window helper that `highest` and `lowest` already cover, and
-`StochasticRSI`, which runs inside our own `StochasticRSILines` so that its %K and %D lines can
-be shown.
+**159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26),
+volume (15), price action (11), statistics (7) and session (4). 129 are the vendored library's
+classes and 30 are our own. Every indicator the library has is here. Three of its classes have
+no file of their own: `Period`, a rolling window helper that `highest` and `lowest` already
+cover, and `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
+`ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
+lines of the one and the average of the other.
 
 On a chart or in an expression, the indicators of one line may run for 5 seconds between them:
 see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
@@ -41,6 +42,10 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   class works the two out and returns the raw value alone, so this one runs it and gives all
   three. A bar on which the RSI has not moved over the period has no value; the library answers
   100 there, on a scale that runs from 0 to 1.
+- `ElderRayLines`: the Elder Ray Index with the average its two powers are measured from, the
+  exponential average of the close. The library's class keeps the average to itself, so this
+  one runs it, and the same average beside it, and gives all three. The average is a price, so
+  it is drawn over the bars while the two powers keep their pane.
 - `PerfectEquity`: the perfect equity curve, one unit long over every rise and short over every
   fall with no costs, and the position that takes it. The position is the one output allowed to
   look ahead, by one bar: its descriptor marks it `"lookAhead": 1`, the code that runs indicators
@@ -146,9 +151,11 @@ as it is read, so none of these waits for the first chart that asks for the indi
   the first bar its output has a value either, since what came before is not known. `"pane":
   "separate"` is for a line of an indicator over the price that is not itself a price, such as
   the slope in `linreg.json`: the chart draws it in a pane of its own below, and the price scale
-  is left to the prices. It is never the first output, which is the one read when an expression
-  names no field. A test runs every indicator over the price and fails on a line that leaves the
-  price scale without it.
+  is left to the prices. `"pane": "price"` is the other way, for a line of an indicator with a
+  pane of its own that is a price, such as the average in `elder-ray.json`: the chart draws it
+  over the bars, and the rest stays in the pane. Neither is ever the first output, which is the
+  one read when an expression names no field. A test runs every indicator and fails on a line
+  over the price that leaves the price scale.
 - `levels`: optional, the lines drawn across the indicator's pane to read its values against,
   only for an indicator with a pane of its own. Each has a `value` and may have a `label`, which
   is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at the value

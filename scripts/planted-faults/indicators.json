@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, an output with a pane of its own, the orders two settings must keep, an output worked from another output, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -96,13 +96,13 @@
     {
       "name": "an output read by its field keeps the pane of its indicator",
       "file": "packages/research/src/expr/evaluate.ts",
-      "old": "pane: out.kind === 'reading' || out.pane === 'separate' ? 'separate' : of.pane}",
+      "old": "pane: out.kind === 'reading' ? 'separate' : (out.pane ?? of.pane)}",
       "new": "pane: out.kind === 'reading' ? 'separate' : of.pane}"
     },
     {
       "name": "the pane of an output is lost on the way out of an expression",
       "file": "packages/research/src/expr/evaluate.ts",
-      "old": "style: o.style, ...(o.pane ? {pane: o.pane} : {}), ...(o.lookAhead ?",
+      "old": "style: o.style, ...(o.pane === 'separate' || (o.pane === 'price' && onAxis) ? {pane: o.pane} : {}), ...(o.lookAhead ?",
       "new": "style: o.style, ...(o.lookAhead ?"
     },
     {
@@ -294,7 +294,7 @@
     {
       "name": "the pane of an output is not taken into the check of a fill",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "apart: out.pane === 'separate', worked:",
+      "old": "apart: out.pane !== undefined, worked:",
       "new": "apart: false, worked:"
     },
     {
@@ -452,6 +452,78 @@
       "file": "packages/ta/indicators/squeeze.json",
       "old": ",\n    {\n      \"key\": \"fired\",\n      \"label\": \"Released\",\n      \"kind\": \"bool\",\n      \"when\": {\n        \"falls\": \"isSqueezed\"\n      }\n    }\n  ]",
       "new": "\n  ]"
+    },
+    {
+      "name": "the Elder-Ray average is of a longer period than its powers are measured from",
+      "file": "packages/ta/src/own/ElderRayLines.ts",
+      "old": "this.#average = new EMA(interval);",
+      "new": "this.#average = new EMA(interval + 1);"
+    },
+    {
+      "name": "the Elder-Ray average has a value before the powers have",
+      "file": "packages/ta/src/own/ElderRayLines.ts",
+      "old": "    if (powers === null) return null;\n",
+      "new": "    if (powers === null) return this.setResult({bullPower: NaN, bearPower: NaN, average}, replace);\n"
+    },
+    {
+      "name": "Elder-Ray reads bullish with one power above zero",
+      "file": "packages/ta/src/own/ElderRayLines.ts",
+      "old": "if (result.bullPower > 0 && result.bearPower > 0) return TradingSignal.BULLISH;",
+      "new": "if (result.bullPower > 0 || result.bearPower > 0) return TradingSignal.BULLISH;"
+    },
+    {
+      "name": "Elder-Ray reads bearish with one power below zero",
+      "file": "packages/ta/src/own/ElderRayLines.ts",
+      "old": "return result.bullPower < 0 && result.bearPower < 0 ? TradingSignal.BEARISH",
+      "new": "return result.bullPower < 0 || result.bearPower < 0 ? TradingSignal.BEARISH"
+    },
+    {
+      "name": "the Elder-Ray average is left in the pane of the two powers",
+      "file": "packages/ta/indicators/elder-ray.json",
+      "old": "      \"from\": \"average\",\n      \"pane\": \"price\"\n",
+      "new": "      \"from\": \"average\"\n"
+    },
+    {
+      "name": "an output may ask for the pane its indicator already has",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        else if (out.pane === o.pane) fault(`${at}.pane`, out.pane === 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own');\n",
+      "new": ""
+    },
+    {
+      "name": "an output may name a pane that is not one",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        if (out.pane !== 'price' && out.pane !== 'separate') fault(`${at}.pane`, \"must be 'price' or 'separate'\");\n        else if (out.pane === o.pane)",
+      "new": "        if (out.pane === o.pane)"
+    },
+    {
+      "name": "an output that asks for the price pane of an indicator over the price is told it has a pane of its own",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "out.pane === 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own'",
+      "new": "out.pane !== 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own'"
+    },
+    {
+      "name": "a price of another instrument is drawn over this chart's price",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "(o.pane === 'price' && onAxis)",
+      "new": "o.pane === 'price'"
+    },
+    {
+      "name": "a price in a pane of its own is left there by the chart window",
+      "file": "packages/ui/src/panes.ts",
+      "old": "  const other = item.pane === 'price' ? 'separate' : 'price';\n",
+      "new": "  const other = 'separate';\n"
+    },
+    {
+      "name": "the levels of an item go over the price with its average",
+      "file": "packages/ui/src/panes.ts",
+      "old": "const moved: PlottedIndicator = {uid: item.uid, title:",
+      "new": "const moved: PlottedIndicator = {...item, title:"
+    },
+    {
+      "name": "a price taken out of a pane is named as a pane below is",
+      "file": "packages/ui/src/panes.ts",
+      "old": "title: other === 'separate' && apart.length === 1 ? apart[0]!.label : item.title",
+      "new": "title: apart.length === 1 ? apart[0]!.label : item.title"
     }
   ]
 }

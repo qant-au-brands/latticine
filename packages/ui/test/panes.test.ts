@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {SeriesOutput} from '../src/api.ts';
 import {bandsOf, byPane, levelsOf, levelText, paneNumber, spanWith} from '../src/panes.ts';
 
-const line = (key: string, pane?: 'separate'): SeriesOutput => ({key, label: `LINREG(14).${key}`, kind: 'number', values: [1, 2, 3], ...(pane ? {pane} : {})});
+const line = (key: string, pane?: 'price' | 'separate'): SeriesOutput => ({key, label: `LINREG(14).${key}`, kind: 'number', values: [1, 2, 3], ...(pane ? {pane} : {})});
 const reading: SeriesOutput = {key: 'reading', label: 'Reading', kind: 'reading', values: [1, 0, -1]};
 
 describe('the panes one chart item is drawn in', () => {
@@ -11,6 +11,9 @@ describe('the panes one chart item is drawn in', () => {
     expect(byPane(over)).toEqual([over]);
     const below = {uid: 'b', title: 'RSI(14)', pane: 'separate' as const, outputs: [line('value'), reading]};
     expect(byPane(below)).toEqual([below]);
+    // A price read by itself out of an indicator with a pane of its own is an item over the price already.
+    const picked = {uid: 'c', title: 'ELDER_RAY(13).average', pane: 'price' as const, outputs: [line('average', 'price')]};
+    expect(byPane(picked)).toEqual([picked]);
   });
 
   it('takes an output that is not a price out of the price pane, into a pane named after it', () => {
@@ -32,6 +35,16 @@ describe('the panes one chart item is drawn in', () => {
   it('does not split an item that already has a pane of its own', () => {
     const item = {uid: 'a', title: 'LINREG(14).slope', pane: 'separate' as const, outputs: [line('slope', 'separate')]};
     expect(byPane(item)).toEqual([item]);
+  });
+
+  it('takes a price out of a pane of its own, to draw it over the bars', () => {
+    const levels = [{value: 0, label: 'Zero'}];
+    const item = {uid: 'a', title: 'ELDER_RAY(13)', pane: 'separate' as const, outputs: [line('bullPower'), line('bearPower'), line('average', 'price'), reading], levels};
+    expect(byPane(item)).toEqual([
+      // The levels are lines across the pane of its own, and stay there.
+      {uid: 'a', title: 'ELDER_RAY(13)', pane: 'separate', outputs: [line('bullPower'), line('bearPower'), reading], levels},
+      {uid: 'a', title: 'ELDER_RAY(13)', pane: 'price', outputs: [line('average', 'price')]},
+    ]);
   });
 });
 
@@ -115,5 +128,10 @@ describe('the shading between two lines of an indicator', () => {
     expect(below!.fills).toEqual(fills);
     // An item that has none is given none.
     expect(byPane({...item, fills: undefined}).map(p => 'fills' in p && p.fills !== undefined)).toEqual([false, false]);
+    // The same the other way, for prices taken out of a pane of its own.
+    const [own, price] = byPane({uid: 'b', title: 'Y(5)', pane: 'separate' as const, outputs: [line('fast'), line('slow'), line('upper', 'price'), line('lower', 'price')], fills});
+    expect([own!.pane, price!.pane]).toEqual(['separate', 'price']);
+    expect(own!.fills).toEqual(fills);
+    expect(price!.fills).toEqual(fills);
   });
 });

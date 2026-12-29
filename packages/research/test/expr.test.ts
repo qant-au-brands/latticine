@@ -174,6 +174,20 @@ describe('expressions on hand-built bars', () => {
     expect(evaluate('SMA(2, LINREG(3).slope)', ctx).pane).toBe('separate');
     expect(evaluate('SMA(2, LINREG(3).intercept)', ctx).pane).toBe('price');
     expect(evaluate('max(LINREG(3).slope, 0)', ctx).pane).toBe('separate');
+    // The other way: the Elder Ray Index has a pane of its own, and its average is a price.
+    const ray = evaluate('ELDER_RAY(3)', ctx);
+    expect(ray.pane).toBe('separate');
+    expect(ray.outputs.map(o => [o.key, o.pane])).toEqual([
+      ['bullPower', undefined],
+      ['bearPower', undefined],
+      ['average', 'price'],
+      ['reading', undefined],
+    ]);
+    expect(evaluate('ELDER_RAY(3).average', ctx).pane).toBe('price');
+    expect(evaluate('ELDER_RAY(3).bullPower', ctx).pane).toBe('separate');
+    expect(evaluate('ELDER_RAY(3).reading', ctx).pane).toBe('separate');
+    expect(evaluate('SMA(2, ELDER_RAY(3).average)', ctx).pane).toBe('price');
+    expect(evaluate('ELDER_RAY(3).average - close', ctx).pane).toBe('separate');
     expect(evaluate('if(H > 6, L > 2, H < 9)', ctx).outputs[0]!.kind).toBe('bool');
   });
 
@@ -249,6 +263,15 @@ describe('expressions on the sample data', () => {
     expect(values('ATR(14, XAUUSD)', ctx)).toEqual(column('XAUUSD.atr_14'));
   });
 
+  it('draws a price of another instrument in a pane of its own, with the rest of its indicator', () => {
+    // The average of the Elder Ray Index goes over the chart's own price. Gold's average is not on that scale.
+    expect(evaluate('ELDER_RAY(13)', ctx).outputs.map(o => o.pane)).toEqual([undefined, undefined, 'price', undefined]);
+    expect(evaluate('ELDER_RAY(13).average', ctx).pane).toBe('price');
+    expect(evaluate('ELDER_RAY(13, H4).average', ctx).pane).toBe('price');
+    expect(evaluate('ELDER_RAY(13, XAUUSD)', ctx).outputs.map(o => o.pane)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(evaluate('ELDER_RAY(13, XAUUSD).average', ctx).pane).toBe('separate');
+  });
+
   it('takes an input with the parameters left at their defaults', () => {
     expect(values('ATR(XAUUSD)', ctx)).toEqual(column('XAUUSD.atr_14'));
     expect(evaluate('MACD(XAUUSD)', ctx).outputs[0]!.label).toBe('MACD(12, 26, 9, XAUUSD).macd');
@@ -314,6 +337,7 @@ describe('expressions on the sample data', () => {
       'CHOP(14, 55, 45).choppy',
       'CHOP(14, 55, 45).trending',
       'SQUEEZE().fired',
+      'ELDER_RAY(13).average',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

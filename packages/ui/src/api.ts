@@ -100,8 +100,8 @@ export interface SeriesOutput {
   label: string;
   kind: SeriesKind;
   style?: 'line' | 'histogram';
-  /** 'separate' for an output of an item over the price that is drawn in a pane of its own. */
-  pane?: 'separate';
+  /** Set for an output that is not drawn where its item is: 'separate' for one drawn in a pane of its own, 'price' for one drawn over the bars. */
+  pane?: 'price' | 'separate';
   /** What it was worked out from that reads the next bar, by name; left out when nothing. */
   looksAhead?: string[];
   values: (number | null)[];

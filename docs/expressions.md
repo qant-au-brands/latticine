@@ -248,7 +248,11 @@ the list draws its numbers; its reading is there for an expression to use.
 
 One line of an indicator over the price may have a pane of its own. The slope of `LINREG` is not
 a price, so it is drawn below, while the forecast and the intercept stay over the bars.
-`LINREG(14).slope` by itself is a line of a pane below as well.
+`LINREG(14).slope` by itself is a line of a pane below as well. The other way, one line of an
+indicator with a pane of its own may be a price: the average that `ELDER_RAY` measures its two
+powers from is drawn over the bars, and so is `ELDER_RAY(13).average` by itself. Worked on
+another instrument, as in `ELDER_RAY(13, XAUUSD)`, it is not a price of this chart, and stays in
+the pane.
 
 An indicator picked from the list also draws its levels: dashed lines across its pane, each
 named at its right end, such as the overbought and oversold levels of `MFI` at 80 and 20. A

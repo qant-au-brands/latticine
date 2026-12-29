@@ -62,6 +62,7 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/must be a class name or a choice parameter/, 'a "$class" that names a parameter names a choice'],
   [/must say which field each reads/, 'an indicator with several outputs read from its class names a field for each'],
   [/already has a pane of its own/, 'an output asks for a pane of its own only in an indicator over the price'],
+  [/is already drawn over the price/, 'an output asks to be drawn over the price only in an indicator with a pane of its own'],
   [/the first output is read when no field is named/, 'the first output is drawn where the indicator is'],
 ];
 
@@ -194,6 +195,7 @@ describe('each rule only a validator can check', () => {
     [indicator, {...abands, construct: abands.construct.map(v => (typeof v === 'object' ? {$class: '$period'} : v))}],
     [indicator, {...macd, outputs: [{key: macd.outputs[0]!.key!, label: macd.outputs[0]!.label!}, ...macd.outputs.slice(1)]}],
     [indicator, {...macd, outputs: macd.outputs.map((o, i) => (i === 1 ? {...o, pane: 'separate'} : o))}],
+    [indicator, {...alligator, outputs: alligator.outputs.map((o, i) => (i === 1 ? {...o, pane: 'price'} : o))}],
     [indicator, {...alligator, outputs: alligator.outputs.map((o, i) => (i === 0 ? {...o, pane: 'separate'} : o))}],
   ];
 

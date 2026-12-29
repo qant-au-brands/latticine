@@ -59,6 +59,18 @@ describe('the lines of a chart', () => {
     expect(drawn(slope!)).toEqual({pane: 'separate', outputs: [['slope', 'separate']]});
     expect(drawn(bands!)).toMatchObject({pane: 'price'});
     expect((bands as {outputs: Output[]}).outputs.every(o => o.pane === undefined)).toBe(true);
+    // The other way: the average of the Elder Ray Index is a price, drawn over the bars from a pane of its own.
+    const [ray, average] = await lines('ELDER_RAY(13)', 'ELDER_RAY(13).average');
+    expect(drawn(ray!)).toEqual({
+      pane: 'separate',
+      outputs: [
+        ['bullPower', 'with the item'],
+        ['bearPower', 'with the item'],
+        ['average', 'price'],
+        ['reading', 'with the item'],
+      ],
+    });
+    expect(drawn(average!)).toEqual({pane: 'price', outputs: [['average', 'price']]});
   });
 });
 

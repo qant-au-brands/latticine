@@ -32,7 +32,7 @@ export interface SeriesRequest {
 }
 
 type SeriesItem =
-  | {uid: string; text: string; pane: 'price' | 'separate'; outputs: {key: string; label: string; kind: string; style?: string; pane?: 'separate'; looksAhead?: string[]; values: (number | null)[]}[]}
+  | {uid: string; text: string; pane: 'price' | 'separate'; outputs: {key: string; label: string; kind: string; style?: string; pane?: 'price' | 'separate'; looksAhead?: string[]; values: (number | null)[]}[]}
   | {uid: string; error: string; at?: number};
 
 type Frame = ExprContext['frame'];

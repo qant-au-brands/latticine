@@ -76,11 +76,14 @@ export interface OutputDescriptor {
   /** 'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default. */
   kind?: 'number' | 'bool' | 'signal';
   /**
-   * 'separate' for a line of an indicator over the price that is not itself a price, such as the
-   * slope of a regression line: it is drawn in a pane of its own, and the price scale is left to
-   * the prices. Never the first output, which is the one read when no field is named.
+   * For a line that is not drawn where the indicator is. 'separate' is for a line of an indicator
+   * over the price that is not itself a price, such as the slope of a regression line: it is drawn
+   * in a pane of its own, and the price scale is left to the prices. 'price' is the other way, for
+   * a line of an indicator with a pane of its own that is a price, such as the average the Elder
+   * Ray Index measures from: it is drawn over the bars. Never the first output, which is the one
+   * read when no field is named.
    */
-  pane?: 'separate';
+  pane?: 'price' | 'separate';
   /**
    * 1 when the class gives this output one input late, so it is placed back on the bar before:
    * that bar's value then reads the next bar. Only the perfect equity curve may do this, and a
@@ -268,7 +271,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
       else {
         outKeys.add(out.key);
-        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', mark: out.kind === 'bool', apart: out.pane === 'separate', worked: out.when !== undefined});
+        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', mark: out.kind === 'bool', apart: out.pane !== undefined, worked: out.when !== undefined});
       }
       if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
       if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
@@ -276,8 +279,8 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       if (out.kind !== undefined && out.kind !== 'number' && out.kind !== 'bool' && out.kind !== 'signal') fault(`${at}.kind`, "must be 'number', 'bool' or 'signal'");
       if (out.lookAhead !== undefined && out.lookAhead !== 1) fault(`${at}.lookAhead`, 'can only be 1');
       if (out.pane !== undefined) {
-        if (out.pane !== 'separate') fault(`${at}.pane`, "can only be 'separate'");
-        else if (o.pane !== 'price') fault(`${at}.pane`, 'the indicator already has a pane of its own');
+        if (out.pane !== 'price' && out.pane !== 'separate') fault(`${at}.pane`, "must be 'price' or 'separate'");
+        else if (out.pane === o.pane) fault(`${at}.pane`, out.pane === 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own');
         else if (i === 0) fault(`${at}.pane`, 'the first output is read when no field is named, and is drawn where the indicator is');
       }
     });
