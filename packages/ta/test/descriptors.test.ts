@@ -285,8 +285,25 @@ describe('indicator descriptors', () => {
     expect(filled([{between: ['prediction', 'slope']}], linreg)).toEqual([expect.stringContaining('.fills[0].between: prediction and slope are not drawn in the same pane')]);
   });
 
+  it('takes a fill in two tones, one for each way round the two lines are', () => {
+    const macd = JSON.parse(readFileSync(new URL('../indicators/macd.json', import.meta.url), 'utf8'));
+    const toned = (tones: unknown) => checkDescriptor({...macd, fills: [{between: ['macd', 'signal'], tones}]});
+    expect(toned(['up', 'down'])).toEqual([]);
+    expect(toned(['down', 'up'])).toEqual([]);
+    const how = '.fills[0].tones: must be ["up", "down"] or ["down", "up"]';
+    for (const tones of [['up', 'up'], ['up'], ['up', 'down', 'up'], ['up', 'red'], ['green', 'red'], 'up', true, null, {up: 'down'}, []]) {
+      expect(toned(tones), JSON.stringify(tones)).toEqual([expect.stringContaining(how)]);
+    }
+    // The tones are checked where the two lines are not: a fill with both wrong says both.
+    expect(checkDescriptor({...macd, fills: [{between: ['macd', 'nope'], tones: ['up', 'red']}]})).toEqual([
+      expect.stringContaining(how),
+      expect.stringContaining('.fills[0].between: nope names no output'),
+    ]);
+  });
+
   it('shades between the bands of every band indicator, from the higher line down to the lower', () => {
-    const set = indicators().filter(d => d.descriptor.fills);
+    // A fill in two tones is shaded both ways round, so either of its lines may be the higher.
+    const set = indicators().filter(d => d.descriptor.fills?.some(f => !f.tones));
     expect(set.map(d => d.id)).toEqual(['abands', 'bbands', 'donchian', 'keltner']);
     for (const d of set) {
       expect(d.descriptor.fills, d.id).toEqual([{between: ['upper', 'lower']}]);

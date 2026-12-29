@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -312,7 +312,7 @@
     {
       "name": "an unknown field of a fill passes the check",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "for (const k of Object.keys(f)) if (k !== 'between') fault(",
+      "old": "for (const k of Object.keys(f)) if (k !== 'between' && k !== 'tones') fault(",
       "new": "for (const k of Object.keys(f)) if (false) fault("
     },
     {
@@ -608,6 +608,42 @@
       "file": "schemas/indicator.schema.json",
       "old": "{\"description\": \"Only a line is drawn behind its bar.\", \"properties\": {\"kind\": {\"const\": \"number\"}}}",
       "new": "{\"description\": \"Only a line is drawn behind its bar.\", \"properties\": {}}"
+    },
+    {
+      "name": "tones are not a known field of a fill",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (k !== 'between' && k !== 'tones') fault(",
+      "new": "if (k !== 'between') fault("
+    },
+    {
+      "name": "a fill takes the same tone twice",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": " && tones[0] !== tones[1])) {",
+      "new": ")) {"
+    },
+    {
+      "name": "a fill takes a tone that is not up or down",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "tones.every(t => t === 'up' || t === 'down')",
+      "new": "tones.every(t => typeof t === 'string')"
+    },
+    {
+      "name": "a fill takes one tone, or three",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "Array.isArray(tones) && tones.length === 2 && tones.every(",
+      "new": "Array.isArray(tones) && tones.every("
+    },
+    {
+      "name": "the schema takes the same tone twice",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"enum\": [[\"up\", \"down\"], [\"down\", \"up\"]]",
+      "new": "\"enum\": [[\"up\", \"down\"], [\"down\", \"up\"], [\"up\", \"up\"]]"
+    },
+    {
+      "name": "the schema takes the tones one way round only",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"enum\": [[\"up\", \"down\"], [\"down\", \"up\"]]",
+      "new": "\"enum\": [[\"up\", \"down\"]]"
     }
   ]
 }

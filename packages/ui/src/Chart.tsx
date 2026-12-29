@@ -6,7 +6,7 @@ import {chartKey, keptView, latestView} from './chartKeys.ts';
 import {afterLast, legendBar} from './legend.ts';
 import {candlesPlugin, levelsPlugin, type MarkerSeries, markersPlugin, navigationPlugin, pickPlugin, sessionLinesPlugin, type Shading, shadingPlugin} from './plugins.ts';
 import {cssVar, SERIES_COLOURS} from './model.ts';
-import {bandsOf, drawnAt, type Fill, type Level, paneNumber, placed, roomAhead, spanWith} from './panes.ts';
+import {type Band, bandsOf, drawnAt, type Fill, type Level, paneNumber, placed, roomAhead, spanWith} from './panes.ts';
 import {useThemeVersion} from './theme.ts';
 
 /** A line or a mark of a chart item. */
@@ -118,6 +118,8 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
     const overlays = indicators.filter(p => p.pane === 'price' || !p.outputs.some(o => !isMarker(o)));
     const markers: MarkerSeries[] = indicators.flatMap(p => p.outputs.filter(isMarker).map(o => ({kind: o.kind as MarkerSeries['kind'], values: o.values})));
     const colour = (k: number) => cssVar(SERIES_COLOURS[k % SERIES_COLOURS.length]!);
+    // A shading: faint, in the colour of its item, or in the chart's colour for up or down where it has a tone.
+    const shade = ([from, to, tone]: Band, own: string): uPlot.Band => ({series: [from, to], fill: (tone ? cssVar(`--${tone}`) : own) + FILL_ALPHA});
     const axisStroke = cssVar('--axis');
     const gridStroke = cssVar('--grid');
     const syncKey = `latticine-${Math.random()}`;
@@ -203,7 +205,7 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
         overlaySeries.push({label: output.label, stroke: colour(k), width: 1.25, points: {show: false}});
         overlayData.push(at(output.values, output.shift));
       }
-      for (const series of bandsOf(p.fills, drawn.map(o => o.key), first)) overlayBands.push({series, fill: colour(k) + FILL_ALPHA});
+      for (const band of bandsOf(p.fills, drawn.map(o => o.key), first)) overlayBands.push(shade(band, colour(k)));
       k++;
     }
     const priceOpts = {
@@ -232,8 +234,8 @@ export function Chart({data, calendar, indicators, classes = null, picked = null
       });
       const last = index === separate.length - 1;
       const title = p.title;
-      // Shaded in the colour of the first line named.
-      const bands: uPlot.Band[] = bandsOf(p.fills, lines.map(o => o.key), 1).map(between => ({series: between, fill: strokes[between[0] - 1]! + FILL_ALPHA}));
+      // Shaded in the colour of the first line named, where the shading has no tone of its own.
+      const bands: uPlot.Band[] = bandsOf(p.fills, lines.map(o => o.key), 1).map(band => shade(band, strokes[band[0] - 1]!));
       const opts = common({series: [{}, ...series], axes: [xAxis(last), yAxis()], bands, hooks: {setScale: [syncScale]}}, last) as uPlot.Options;
       const levels = p.levels ?? [];
       if (levels.length) {

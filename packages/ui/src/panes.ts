@@ -56,20 +56,38 @@ export function roomAhead(items: {outputs: {shift?: number}[]}[]): number {
   return Math.max(0, ...items.flatMap(item => item.outputs.map(o => o.shift ?? 0)));
 }
 
-/** Shading between two lines of an item, each named by the key of its output: from the first down to the second. */
+/**
+ * Shading between two lines of an item, each named by the key of its output: from the first down
+ * to the second. With `tones` it is shaded both ways round: in the first tone where the first
+ * line is over the second, and in the second where it is under.
+ */
 export interface Fill {
   between: [string, string];
+  tones?: [Tone, Tone];
 }
+
+/** A colour of the chart that a shading in two tones is drawn in. */
+export type Tone = 'up' | 'down';
+
+/** One shading as the chart draws it: from one series down to another, and in a tone where it is not in the colour of its item. */
+export type Band = [from: number, to: number, tone?: Tone];
 
 /**
  * The series each fill of an item lies between, in one pane: `drawn` is the item's lines in that
  * pane in the order they are drawn, and `first` the series of the first of them. A fill is left
- * out where either of its lines is not drawn in the pane.
+ * out where either of its lines is not drawn in the pane. A fill in two tones is two shadings,
+ * the second the other way round, since a shading is drawn only from the higher line down.
  */
-export function bandsOf(fills: Fill[] | undefined, drawn: string[], first: number): [number, number][] {
-  return (fills ?? []).flatMap(({between: [a, b]}) => {
+export function bandsOf(fills: Fill[] | undefined, drawn: string[], first: number): Band[] {
+  return (fills ?? []).flatMap(({between: [a, b], tones}): Band[] => {
     const [from, to] = [drawn.indexOf(a), drawn.indexOf(b)];
-    return from < 0 || to < 0 ? [] : [[first + from, first + to] as [number, number]];
+    if (from < 0 || to < 0) return [];
+    return tones
+      ? [
+          [first + from, first + to, tones[0]],
+          [first + to, first + from, tones[1]],
+        ]
+      : [[first + from, first + to]];
   });
 }
 

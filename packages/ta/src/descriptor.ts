@@ -130,9 +130,14 @@ export interface LevelDescriptor {
  * Shading between two lines of the indicator, as between the bands of a channel. It runs from
  * the first output named down to the second, so the higher one comes first: where the first is
  * under the second, nothing is shaded. Both are numbers, drawn in the same pane.
+ *
+ * With `tones` it is shaded both ways round, for two lines that cross: in the first tone where
+ * the first line is over the second, and in the second tone where it is under. The tones are
+ * the chart's own colours for up and down.
  */
 export interface FillDescriptor {
   between: [string, string];
+  tones?: ['up', 'down'] | ['down', 'up'];
 }
 
 /** Every class a descriptor can name: the indicator classes of the library and our own. */
@@ -354,7 +359,11 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         const at = `.fills[${i}]`;
         if (typeof fill !== 'object' || fill === null || Array.isArray(fill)) return fault(at, 'must be an object');
         const f = fill as Record<string, unknown>;
-        for (const k of Object.keys(f)) if (k !== 'between') fault(`${at}.${k}`, 'is not a known field');
+        for (const k of Object.keys(f)) if (k !== 'between' && k !== 'tones') fault(`${at}.${k}`, 'is not a known field');
+        const tones = f.tones;
+        if (tones !== undefined && !(Array.isArray(tones) && tones.length === 2 && tones.every(t => t === 'up' || t === 'down') && tones[0] !== tones[1])) {
+          fault(`${at}.tones`, 'must be ["up", "down"] or ["down", "up"]');
+        }
         const pair = f.between;
         if (!Array.isArray(pair) || pair.length !== 2) return fault(`${at}.between`, 'must name two outputs');
         const unknown = pair.filter(k => typeof k !== 'string' || !drawn.has(k));

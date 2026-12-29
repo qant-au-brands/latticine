@@ -266,6 +266,19 @@ describe('the cases the review found', () => {
     }
   });
 
+  it('a fill in two tones is refused by both unless its tones are up and down, one each', () => {
+    const macd = read('packages/ta/indicators/macd.json') as Record<string, Json>;
+    const toned = (tones: Json): Json => ({...macd, fills: [{between: ['macd', 'signal'], tones}]});
+    for (const tones of [['up', 'down'], ['down', 'up']]) {
+      expect(indicator.bySchema(toned(tones)), JSON.stringify(tones)).toBe(true);
+      expect(indicator.faults(toned(tones)), JSON.stringify(tones)).toEqual([]);
+    }
+    for (const tones of [['up', 'up'], ['up'], ['up', 'down', 'up'], ['up', 'red'], 'up', true, null, []] as Json[]) {
+      expect(indicator.bySchema(toned(tones)), JSON.stringify(tones)).toBe(false);
+      expect(indicator.faults(toned(tones)), JSON.stringify(tones)).toHaveLength(1);
+    }
+  });
+
   it('a line drawn ahead of its bar or behind it is refused by both unless it says by how many bars, one way, and is a line', () => {
     type Doc = {outputs: Record<string, Json>[]} & Record<string, Json>;
     const bands = read('packages/ta/indicators/abands.json') as Doc;

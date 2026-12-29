@@ -176,13 +176,16 @@ as it is read, so none of these waits for the first chart that asks for the indi
   levels: 24 at their overbought and oversold settings, which the class is built with, and the
   Choppiness Index at its Choppy and Trending settings (61.8 and 38.2), which its `choppy` and
   `trending` outputs are worked against. None is at a number.
-- `fills`: optional, the shading between two lines of the indicator:
-  `{"between": ["upper", "lower"]}` names the keys of two outputs. Both are numbers and both
-  are drawn in the same pane, over the price or below it. The shading runs from the first
-  down to the second, in the colour of the first and faint, so the higher line comes first:
-  where the first is under the second nothing is shaded, and a test fails on a file whose
-  first line is ever the lower one. Today four have a fill, between their bands: `abands`,
-  `bbands`, `donchian` and `keltner`.
+- `fills`: optional, the shading between two lines of the indicator: `{"between": ["upper",
+  "lower"]}` names the keys of two outputs. Both are numbers and both are drawn in the same
+  pane, over the price or below it. The shading runs from the first down to the second, in the
+  colour of the first and faint, so the higher line comes first: where the first is under the
+  second nothing is shaded, and a test fails on a file whose first line is ever the lower one,
+  unless the fill has tones. `"tones": ["up", "down"]` is for two lines that cross: the shading
+  is then drawn both ways round, in the chart's colour for up where the first line is over the
+  second and in its colour for down where it is under, and either line may be the higher.
+  `["down", "up"]` is the other way. Today four have a fill, between their bands: `abands`,
+  `bbands`, `donchian` and `keltner`. None has tones yet.
 
 ## Keeping It Current
 

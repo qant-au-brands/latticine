@@ -1,5 +1,5 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, and where a line drawn ahead of its bar or behind it is put.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, in one colour or in two tones, and where a line drawn ahead of its bar or behind it is put.",
   "tests": [
     "packages/ui/test/chartWindow.test.tsx",
     "packages/ui/test/panes.test.ts"
@@ -110,32 +110,32 @@
     {
       "name": "a fill is drawn to the line after its first, not to its second",
       "file": "packages/ui/src/panes.ts",
-      "old": "[[first + from, first + to] as [number, number]]",
-      "new": "[[first + from, first + from + 1] as [number, number]]"
+      "old": ": [[first + from, first + to]];",
+      "new": ": [[first + from, first + from + 1]];"
     },
     {
       "name": "a fill is drawn from its second line to its first",
       "file": "packages/ui/src/panes.ts",
-      "old": "[[first + from, first + to] as [number, number]]",
-      "new": "[[first + to, first + from] as [number, number]]"
+      "old": ": [[first + from, first + to]];",
+      "new": ": [[first + to, first + from]];"
     },
     {
       "name": "a fill counts its series from the first of the pane, not the first of its item",
       "file": "packages/ui/src/panes.ts",
-      "old": "[[first + from, first + to] as [number, number]]",
-      "new": "[[1 + from, 1 + to] as [number, number]]"
+      "old": ": [[first + from, first + to]];",
+      "new": ": [[1 + from, 1 + to]];"
     },
     {
       "name": "a fill whose second line is not in the pane is still drawn",
       "file": "packages/ui/src/panes.ts",
-      "old": "return from < 0 || to < 0 ? []",
-      "new": "return from < 0 ? []"
+      "old": "if (from < 0 || to < 0) return [];",
+      "new": "if (from < 0) return [];"
     },
     {
       "name": "a fill whose first line is not in the pane is still drawn",
       "file": "packages/ui/src/panes.ts",
-      "old": "return from < 0 || to < 0 ? []",
-      "new": "return to < 0 ? []"
+      "old": "if (from < 0 || to < 0) return [];",
+      "new": "if (to < 0) return [];"
     },
     {
       "name": "the pane below of an item over the price is given no fills",
@@ -202,6 +202,24 @@
       "file": "packages/ui/src/ChartWindow.tsx",
       "old": "const shift = def ? shiftOf(def, o.key, item.params) : 0;",
       "new": "const shift = def ? shiftOf(def, o.key, {}) : 0;"
+    },
+    {
+      "name": "the two tones of a fill are the wrong way round",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[first + from, first + to, tones[0]],",
+      "new": "[first + from, first + to, tones[1]],"
+    },
+    {
+      "name": "the second shading of a fill in two tones is the same way round as the first",
+      "file": "packages/ui/src/panes.ts",
+      "old": "[first + to, first + from, tones[1]],",
+      "new": "[first + from, first + to, tones[1]],"
+    },
+    {
+      "name": "a fill in two tones is shaded one way only",
+      "file": "packages/ui/src/panes.ts",
+      "old": "          [first + to, first + from, tones[1]],\n        ]",
+      "new": "        ]"
     }
   ]
 }

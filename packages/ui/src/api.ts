@@ -85,8 +85,8 @@ export interface IndicatorInfo {
   outputs: {key: string; label: string; kind: string; style?: string; ahead?: number | string; behind?: number | string}[];
   /** The lines drawn across its pane: each at a number, or at the value of a setting, written "$key". */
   levels?: {value: number | string; label?: string}[];
-  /** The shading between two of its lines, each named by the key of its output: from the first down to the second. */
-  fills?: {between: [string, string]}[];
+  /** The shading between two of its lines, each named by the key of its output: from the first down to the second. With `tones`, both ways round, in the chart's colours for up and down. */
+  fills?: {between: [string, string]; tones?: ['up' | 'down', 'up' | 'down']}[];
 }
 
 /**

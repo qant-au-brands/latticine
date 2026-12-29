@@ -114,6 +114,25 @@ describe('the shading between two lines of an indicator', () => {
     expect(bandsOf([{between: ['lower', 'upper']}], ['upper', 'middle', 'lower'], 1)).toEqual([[3, 1]]);
   });
 
+  it('is two shadings for a fill in two tones: its first tone from the first line down to the second, its second the other way round', () => {
+    const toned = [{between: ['spanA', 'spanB'] as [string, string], tones: ['up', 'down'] as ['up', 'down']}];
+    expect(bandsOf(toned, ['base', 'spanA', 'spanB'], 3)).toEqual([
+      [4, 5, 'up'],
+      [5, 4, 'down'],
+    ]);
+    expect(bandsOf([{between: ['spanA', 'spanB'], tones: ['down', 'up']}], ['spanA', 'spanB'], 1)).toEqual([
+      [1, 2, 'down'],
+      [2, 1, 'up'],
+    ]);
+    // A fill with no tones is one shading, in the colour of its item, as it was.
+    expect(bandsOf([...fills, ...toned], ['upper', 'lower', 'spanA', 'spanB'], 1)).toEqual([
+      [1, 2],
+      [3, 4, 'up'],
+      [4, 3, 'down'],
+    ]);
+    expect(bandsOf(toned, ['spanA', 'base'], 3)).toEqual([]);
+  });
+
   it('is left out where either line is not drawn in the pane, and where there is none to draw', () => {
     expect(bandsOf(fills, ['upper', 'middle'], 3)).toEqual([]);
     expect(bandsOf(fills, ['middle', 'lower'], 3)).toEqual([]);

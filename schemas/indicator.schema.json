@@ -177,6 +177,10 @@
           "maxItems": 2,
           "uniqueItems": true,
           "items": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"}
+        },
+        "tones": {
+          "description": "For two lines that cross: the shading is drawn both ways round, in the first tone where the first line is over the second and in the second tone where it is under. The tones are the chart's colours for up and down.",
+          "enum": [["up", "down"], ["down", "up"]]
         }
       }
     }
