@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -282,8 +282,8 @@
     {
       "name": "a mark of an indicator counts as a line to shade from",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "{line: out.kind === undefined || out.kind === 'number', mark:",
-      "new": "{line: true, mark:"
+      "old": "          line: out.kind === undefined || out.kind === 'number',\n",
+      "new": "          line: true,\n"
     },
     {
       "name": "a fill between lines of two panes passes the check",
@@ -294,8 +294,8 @@
     {
       "name": "the pane of an output is not taken into the check of a fill",
       "file": "packages/ta/src/descriptor.ts",
-      "old": "apart: out.pane !== undefined, worked:",
-      "new": "apart: false, worked:"
+      "old": "          apart: out.pane !== undefined,\n",
+      "new": "          apart: false,\n"
     },
     {
       "name": "a fill between a line and itself passes the check",
@@ -644,6 +644,150 @@
       "file": "schemas/indicator.schema.json",
       "old": "\"enum\": [[\"up\", \"down\"], [\"down\", \"up\"]]",
       "new": "\"enum\": [[\"up\", \"down\"]]"
+    },
+    {
+      "name": "hidden is not a known field of an output",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "'ahead', 'behind', 'hidden', 'lookAhead']);",
+      "new": "'ahead', 'behind', 'lookAhead']);"
+    },
+    {
+      "name": "hidden takes a value that is not true",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (out.hidden !== undefined && out.hidden !== true) fault(",
+      "new": "if (out.hidden === false) fault("
+    },
+    {
+      "name": "an output kept off the chart may be drawn ahead of its bar or behind it",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "        if (out.hidden === true) fault(`${at}.${way}`, 'an output kept off the chart is not drawn ahead of its bar or behind it');\n        else if (way === 'behind'",
+      "new": "        if (way === 'behind'"
+    },
+    {
+      "name": "a fill may lie along an output kept off the chart",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "const off = [first, second].filter(k => drawn.get(k)!.hidden);",
+      "new": "const off = [first, second].filter(() => false);"
+    },
+    {
+      "name": "only the first line of a fill is asked whether it is off the chart",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "const off = [first, second].filter(k => drawn.get(k)!.hidden);",
+      "new": "const off = [first].filter(k => drawn.get(k)!.hidden);"
+    },
+    {
+      "name": "every output is taken as off the chart but the ones that say so",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "          hidden: out.hidden !== undefined,\n",
+      "new": "          hidden: out.hidden === undefined,\n"
+    },
+    {
+      "name": "the mark of an output kept off the chart is lost when the indicator is defined",
+      "file": "packages/ta/src/registry.ts",
+      "old": "    ...(o.hidden ? {hidden: true as const} : {}),\n",
+      "new": ""
+    },
+    {
+      "name": "the schema takes any value for hidden",
+      "file": "schemas/indicator.schema.json",
+      "old": "and a chart leaves it out.\", \"const\": true},",
+      "new": "and a chart leaves it out.\"},"
+    },
+    {
+      "name": "the schema lets an output kept off the chart be drawn ahead of its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"properties\": {\"ahead\": false, \"behind\": false}}",
+      "new": "\"properties\": {\"behind\": false}}"
+    },
+    {
+      "name": "the schema lets an output kept off the chart be drawn behind its bar",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"properties\": {\"ahead\": false, \"behind\": false}}",
+      "new": "\"properties\": {\"ahead\": false}}"
+    },
+    {
+      "name": "the lagging span of the Ichimoku Cloud is the high",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "lagging: candle.close,",
+      "new": "lagging: candle.high,"
+    },
+    {
+      "name": "the cloud under a bar is the spans of that bar",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "? this.#spans[0]! : null;",
+      "new": "? this.#spans.at(-1)! : null;"
+    },
+    {
+      "name": "the cloud under a bar is there one bar early",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "const under = this.#spans.length > this.#displacement ?",
+      "new": "const under = this.#spans.length >= this.#displacement ?"
+    },
+    {
+      "name": "the cloud under a bar is the spans of one bar too many ago",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "if (this.#spans.length > this.#displacement + 1) this.#spans.shift();",
+      "new": "if (this.#spans.length > this.#displacement + 2) this.#spans.shift();"
+    },
+    {
+      "name": "a bar that is replaced leaves its spans behind",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "    if (replace) this.#spans.pop();\n",
+      "new": ""
+    },
+    {
+      "name": "a close on the top edge of the cloud reads as above it",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "if (result.lagging > Math.max(result.cloudA, result.cloudB))",
+      "new": "if (result.lagging >= Math.max(result.cloudA, result.cloudB))"
+    },
+    {
+      "name": "a close on the bottom edge of the cloud reads as below it",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "return result.lagging < Math.min(result.cloudA, result.cloudB)",
+      "new": "return result.lagging <= Math.min(result.cloudA, result.cloudB)"
+    },
+    {
+      "name": "the Ichimoku reading is the close against span A alone",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "if (result.lagging > Math.max(result.cloudA, result.cloudB))",
+      "new": "if (result.lagging > Math.max(result.cloudA, result.cloudA))"
+    },
+    {
+      "name": "a bar with no cloud under it has a reading",
+      "file": "packages/ta/src/own/IchimokuLines.ts",
+      "old": "if (!result || result.cloudA === null || result.cloudB === null) return TradingSignal.UNKNOWN;",
+      "new": "if (!result) return TradingSignal.UNKNOWN;"
+    },
+    {
+      "name": "the displacement setting does not reach the Ichimoku class",
+      "file": "packages/ta/indicators/ichimoku.json",
+      "old": "\"displacement\": \"$displacement\"\n    }",
+      "new": "\"displacement\": 26\n    }"
+    },
+    {
+      "name": "span A of the Ichimoku Cloud is not drawn ahead of its bar",
+      "file": "packages/ta/indicators/ichimoku.json",
+      "old": "\"from\": \"spanA\",\n      \"ahead\": \"$displacement\"",
+      "new": "\"from\": \"spanA\""
+    },
+    {
+      "name": "the lagging span of the Ichimoku Cloud is not drawn behind its bar",
+      "file": "packages/ta/indicators/ichimoku.json",
+      "old": "\"from\": \"lagging\",\n      \"behind\": \"$displacement\"",
+      "new": "\"from\": \"lagging\""
+    },
+    {
+      "name": "the cloud under the bar is drawn on the chart",
+      "file": "packages/ta/indicators/ichimoku.json",
+      "old": "\"from\": \"cloudB\",\n      \"hidden\": true",
+      "new": "\"from\": \"cloudB\""
+    },
+    {
+      "name": "the Ichimoku Cloud is shaded in one tone",
+      "file": "packages/ta/indicators/ichimoku.json",
+      "old": "      ],\n      \"tones\": [\n        \"up\",\n        \"down\"\n      ]\n",
+      "new": "      ]\n"
     }
   ]
 }

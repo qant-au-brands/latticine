@@ -55,6 +55,7 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/are for an indicator with a pane of its own/, 'levels are drawn only in a pane of the indicator\'s own'],
   [/names no output/, 'a fill names outputs of the indicator, and so does an output worked from another'],
   [/is not a line/, 'a fill lies between lines, not marks'],
+  [/is not drawn$/, 'a fill lies between lines that are drawn'],
   [/is itself worked from another output/, 'an output is worked from one the class gives'],
   [/is not a number$|is not true or false$/, 'above and below read a number, and a fall reads a true or false output'],
   [/are not drawn in the same pane/, 'a fill lies between lines of one pane'],
@@ -189,6 +190,7 @@ describe('each rule only a validator can check', () => {
     [indicator, {...abands, levels: [{value: 1}]}],
     [indicator, {...abands, fills: [{between: ['upper', 'nope']}]}],
     [indicator, {...squeeze, fills: [{between: ['momentum', 'isSqueezed']}]}],
+    [indicator, {...abands, outputs: abands.outputs.map((o, i) => (i === 0 ? {...o, hidden: true} : o))}],
     [indicator, {...squeeze, outputs: [...squeeze.outputs.slice(0, 2), {key: 'ended', label: 'Ended', kind: 'bool', when: {falls: 'ended'}}]}],
     [indicator, {...squeeze, outputs: [...squeeze.outputs.slice(0, 2), {key: 'ended', label: 'Ended', kind: 'bool', when: {falls: 'momentum'}}]}],
     [indicator, {...linreg, fills: [{between: ['prediction', 'slope']}]}],
@@ -276,6 +278,19 @@ describe('the cases the review found', () => {
     for (const tones of [['up', 'up'], ['up'], ['up', 'down', 'up'], ['up', 'red'], 'up', true, null, []] as Json[]) {
       expect(indicator.bySchema(toned(tones)), JSON.stringify(tones)).toBe(false);
       expect(indicator.faults(toned(tones)), JSON.stringify(tones)).toHaveLength(1);
+    }
+  });
+
+  it('an output kept off the chart is refused by both unless it says true, and is not also drawn ahead of its bar or behind it', () => {
+    type Doc = {outputs: Record<string, Json>[]} & Record<string, Json>;
+    const bands = read('packages/ta/indicators/abands.json') as Doc;
+    const middle = (change: Record<string, Json>): Doc => ({...bands, outputs: bands.outputs.map((o, i) => (i === 1 ? {...o, ...change} : o))});
+    expect(indicator.bySchema(middle({hidden: true}))).toBe(true);
+    expect(indicator.faults(middle({hidden: true}))).toEqual([]);
+    const spoiled: Record<string, Json>[] = [{hidden: false}, {hidden: 'yes'}, {hidden: 1}, {hidden: null}, {hidden: true, ahead: 26}, {hidden: true, behind: '$period'}];
+    for (const change of spoiled) {
+      expect(indicator.bySchema(middle(change)), JSON.stringify(change)).toBe(false);
+      expect(indicator.faults(middle(change)), JSON.stringify(change)).toHaveLength(1);
     }
   });
 

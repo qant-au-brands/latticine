@@ -27,6 +27,12 @@
       "file": "packages/server/src/series.ts",
       "old": "    fills: d.descriptor.fills,\n",
       "new": ""
+    },
+    {
+      "name": "the list of indicators leaves out how each output is drawn",
+      "file": "packages/server/src/series.ts",
+      "old": "    outputs: d.outputs,\n",
+      "new": "    outputs: d.outputs.map(o => ({key: o.key, label: o.label, kind: o.kind, style: o.style})),\n"
     }
   ]
 }

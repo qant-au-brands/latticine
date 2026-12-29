@@ -94,6 +94,12 @@ export interface OutputDescriptor {
   /** The same, for a line drawn behind its bar. An output says one or the other. */
   behind?: number | string;
   /**
+   * True for an output that is worked and not drawn: it is in what the indicator gives, so in the
+   * frame and in expressions, and a chart leaves it out. For a column that a chart already shows
+   * another way, as the cloud under a bar is the two spans drawn ahead of theirs.
+   */
+  hidden?: true;
+  /**
    * 1 when the class gives this output one input late, so it is placed back on the bar before:
    * that bar's value then reads the next bar. Only the perfect equity curve may do this, and a
    * test fails if any other indicator does.
@@ -157,7 +163,7 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
-const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'ahead', 'behind', 'lookAhead']);
+const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'ahead', 'behind', 'hidden', 'lookAhead']);
 /** The furthest from its own bar that a file can draw a line. */
 const MAX_SHIFT = 1000;
 const SETTING = /^\$[a-zA-Z][a-zA-Z0-9]*$/;
@@ -278,7 +284,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
 
   const outKeys = new Set<string>();
   /** Each output by its key: whether it is a number or true or false, whether it has a pane apart from the indicator's, and whether it is worked from another. */
-  const drawn = new Map<string, {line: boolean; mark: boolean; apart: boolean; worked: boolean}>();
+  const drawn = new Map<string, {line: boolean; mark: boolean; apart: boolean; worked: boolean; hidden: boolean}>();
   if (!Array.isArray(o.outputs) || o.outputs.length === 0) fault('.outputs', 'must list at least one output');
   else
     o.outputs.forEach((out: Record<string, unknown>, i) => {
@@ -290,7 +296,13 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
       else if (outKeys.has(out.key)) fault(`${at}.key`, `${out.key} is used twice`);
       else {
         outKeys.add(out.key);
-        drawn.set(out.key, {line: out.kind === undefined || out.kind === 'number', mark: out.kind === 'bool', apart: out.pane !== undefined, worked: out.when !== undefined});
+        drawn.set(out.key, {
+          line: out.kind === undefined || out.kind === 'number',
+          mark: out.kind === 'bool',
+          apart: out.pane !== undefined,
+          worked: out.when !== undefined,
+          hidden: out.hidden !== undefined,
+        });
       }
       if (typeof out.label !== 'string' || !out.label) fault(`${at}.label`, 'must be a label');
       if (out.from !== undefined && typeof out.from !== 'string') fault(`${at}.from`, 'must be a field name');
@@ -302,10 +314,12 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         else if (out.pane === o.pane) fault(`${at}.pane`, out.pane === 'price' ? 'the indicator is already drawn over the price' : 'the indicator already has a pane of its own');
         else if (i === 0) fault(`${at}.pane`, 'the first output is read when no field is named, and is drawn where the indicator is');
       }
+      if (out.hidden !== undefined && out.hidden !== true) fault(`${at}.hidden`, 'must be true where it is given');
       for (const way of ['ahead', 'behind'] as const) {
         const by = out[way];
         if (by === undefined) continue;
-        if (way === 'behind' && out.ahead !== undefined) fault(`${at}.behind`, 'an output is drawn ahead of its bar or behind it, not both');
+        if (out.hidden === true) fault(`${at}.${way}`, 'an output kept off the chart is not drawn ahead of its bar or behind it');
+        else if (way === 'behind' && out.ahead !== undefined) fault(`${at}.behind`, 'an output is drawn ahead of its bar or behind it, not both');
         else if (out.kind !== undefined && out.kind !== 'number') fault(`${at}.${way}`, 'only a line is drawn ahead of its bar or behind it');
         else if (typeof by === 'string' && SETTING.test(by)) {
           if (!whole.has(by.slice(1))) fault(`${at}.${way}`, `${by} names no whole-number parameter`);
@@ -374,6 +388,9 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         const marks = [first, second].filter(k => !drawn.get(k)!.line);
         for (const k of marks) fault(`${at}.between`, `${k} is not a line`);
         if (marks.length) return;
+        const off = [first, second].filter(k => drawn.get(k)!.hidden);
+        for (const k of off) fault(`${at}.between`, `${k} is not drawn`);
+        if (off.length) return;
         if (drawn.get(first)!.apart !== drawn.get(second)!.apart) fault(`${at}.between`, `${first} and ${second} are not drawn in the same pane`);
       });
   }

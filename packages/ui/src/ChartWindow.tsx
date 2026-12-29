@@ -177,10 +177,11 @@ export function ChartWindow({doc, datasets, calendars, generation, importing, on
     for (const item of doc.indicators) {
       const r = items.get(item.uid);
       if (!r || 'error' in r) continue;
-      // A picked indicator draws its values; its reading is there to use in an expression.
-      const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading');
-      // A picked indicator has its levels at its own settings, and its lines ahead of their bars or behind them; a typed expression has its lines only.
       const def = catalogue.find(d => d.id === item.id);
+      // A picked indicator draws its values. Its reading, and an output its file keeps off the chart, are there to use in an expression.
+      const off = new Set(def?.outputs.filter(o => o.hidden).map(o => o.key));
+      const outputs = item.id === EXPR ? r.outputs : r.outputs.filter(o => o.kind !== 'reading' && !off.has(o.key));
+      // A picked indicator has its levels at its own settings, and its lines ahead of their bars or behind them; a typed expression has every line it gives, each at its own bar.
       const levels = def && r.pane === 'separate' ? levelsOf(def, item.params) : [];
       const lines: PlottedOutput[] = outputs.map(o => {
         const shift = def ? shiftOf(def, o.key, item.params) : 0;

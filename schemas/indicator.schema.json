@@ -118,6 +118,7 @@
           "$ref": "#/$defs/bars"
         },
         "behind": {"description": "The same, for a line drawn behind its bar. An output says one or the other.", "$ref": "#/$defs/bars"},
+        "hidden": {"description": "True for an output that is worked and not drawn: it is in the frame and in expressions, and a chart leaves it out.", "const": true},
         "kind": {"description": "'bool' for a true/false field; 'signal' for a position, 1 long, -1 short, 0 flat. Numbers are the default.", "enum": ["number", "bool", "signal"]},
         "lookAhead": {"description": "1 when the class gives this output one input late, so it is placed back on the bar before, where it reads the next bar. Only the perfect equity curve may do this.", "const": 1}
       },
@@ -131,7 +132,8 @@
           "description": "Only a line is drawn ahead of its bar, and it is not drawn behind it as well.",
           "properties": {"kind": {"const": "number"}, "behind": false}
         },
-        "behind": {"description": "Only a line is drawn behind its bar.", "properties": {"kind": {"const": "number"}}}
+        "behind": {"description": "Only a line is drawn behind its bar.", "properties": {"kind": {"const": "number"}}},
+        "hidden": {"description": "An output kept off the chart is not drawn ahead of its bar or behind it.", "properties": {"ahead": false, "behind": false}}
       }
     },
     "bars": {

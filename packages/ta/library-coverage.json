@@ -3,6 +3,7 @@
   "skipped": {
     "Period": "A base helper (the rolling window behind StochasticRSI), not an indicator; its highest and lowest are the highest and lowest descriptors.",
     "StochasticRSI": "Run inside our own StochasticRSILines, which gives the %K and %D lines the class works out and keeps to itself; stoch-rsi names that one.",
-    "ElderRay": "Run inside our own ElderRayLines, which gives the average the class measures its two powers from and keeps to itself; elder-ray names that one."
+    "ElderRay": "Run inside our own ElderRayLines, which gives the average the class measures its two powers from and keeps to itself; elder-ray names that one.",
+    "IchimokuCloud": "Run inside our own IchimokuLines, which gives the lagging span, the cloud under each bar and a reading against it beside the four lines of the class; ichimoku names that one."
   }
 }

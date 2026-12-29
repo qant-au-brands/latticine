@@ -338,6 +338,11 @@ describe('expressions on the sample data', () => {
       'CHOP(14, 55, 45).trending',
       'SQUEEZE().fired',
       'ELDER_RAY(13).average',
+      'ICHIMOKU(9, 26, 52, 26).cloudA',
+      'ICHIMOKU(9, 26, 52, 26).cloudB',
+      'ICHIMOKU(9, 26, 52, 26).lagging',
+      'ICHIMOKU(9, 26, 52, 10).reading',
+      'close > ICHIMOKU().cloudA and close > ICHIMOKU().cloudB',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

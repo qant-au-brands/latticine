@@ -36,6 +36,8 @@ export interface OutputDef {
   ahead?: number | string;
   /** The same for a line drawn behind its own bar. */
   behind?: number | string;
+  /** Set for an output that a chart leaves out: it is worked, and is in the frame and in expressions (see the descriptor's `hidden`). */
+  hidden?: true;
   /** 1 when each value arrives one input late and belongs on the bar before (see the descriptor's `lookAhead`). */
   lookAhead?: 1;
 }
@@ -118,6 +120,7 @@ export function defineIndicator(d: IndicatorDescriptor): IndicatorDef {
     ...(o.pane ? {pane: o.pane} : {}),
     ...(o.ahead !== undefined ? {ahead: o.ahead} : {}),
     ...(o.behind !== undefined ? {behind: o.behind} : {}),
+    ...(o.hidden ? {hidden: true as const} : {}),
     ...(o.lookAhead ? {lookAhead: o.lookAhead} : {}),
   }));
   const withReading = typeof sample.getSignal === 'function';

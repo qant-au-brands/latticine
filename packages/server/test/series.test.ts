@@ -93,5 +93,19 @@ describe('the list of indicators', () => {
     // The two lines a band is shaded between.
     expect(of('bbands').fills).toEqual([{between: ['upper', 'lower']}]);
     expect(of('sma').fills).toBeUndefined();
+    // The Ichimoku Cloud: its spans drawn ahead of their bar and its lagging span behind it, by
+    // its displacement, the cloud under the bar kept off the chart, and the cloud in two tones.
+    expect(of('ichimoku').params.map(p => p.key)).toEqual(['conversion', 'base', 'spanB', 'displacement']);
+    expect(of('ichimoku').outputs).toEqual([
+      {key: 'conversion', label: 'Conversion', kind: 'number'},
+      {key: 'base', label: 'Base', kind: 'number'},
+      {key: 'spanA', label: 'Span A', kind: 'number', ahead: '$displacement'},
+      {key: 'spanB', label: 'Span B', kind: 'number', ahead: '$displacement'},
+      {key: 'lagging', label: 'Lagging', kind: 'number', behind: '$displacement'},
+      {key: 'cloudA', label: 'Cloud A', kind: 'number', hidden: true},
+      {key: 'cloudB', label: 'Cloud B', kind: 'number', hidden: true},
+      {key: 'reading', label: 'Reading', kind: 'reading'},
+    ]);
+    expect(of('ichimoku').fills).toEqual([{between: ['spanA', 'spanB'], tones: ['up', 'down']}]);
   });
 });

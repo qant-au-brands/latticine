@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
-import {ElderRay, StochasticRSI} from 'trading-signals';
+import {ElderRay, IchimokuCloud, StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AverageRange,
@@ -15,6 +15,7 @@ import {
   Hammer,
   HeikinAshi,
   HistoricalVolatility,
+  IchimokuLines,
   InsideBar,
   Kurtosis,
   Median,
@@ -472,4 +473,137 @@ describe('Elder-Ray with its average', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new ElderRayLines(2), inputs: candles.slice(0, 4), divergentInput: {high: 200, low: 50, close: 150}}));
+});
+
+describe('the Ichimoku Cloud in full', () => {
+  // Each line is the middle of the highest high and the lowest low of its last bars: here the
+  // conversion line of 2, the base line of 3 and span B of 4, so there are lines from the fourth
+  // bar. Span A is the middle of the conversion line and the base line.
+  const K = bars([
+    [9, 10, 6, 9],
+    [11, 12, 8, 11],
+    [10, 11, 9, 10],
+    [13, 14, 10, 13],
+    [12, 13, 11, 12],
+    [15, 16, 12, 15],
+    [11.5, 12, 9, 11.5],
+    [7, 11, 6, 7],
+    [8, 9, 5, 8],
+    [11, 11, 9, 11],
+    [8.25, 9, 8, 8.25],
+  ]);
+  const short = {conversion: 2, base: 3, spanB: 4, displacement: 2};
+
+  it('gives the four lines the library gives, and the close as the lagging span', () => {
+    expectOutput('ichimoku', short, K, 'conversion', [_, _, _, 11.5, 12, 13.5, 12.5, 9, 8, 8, 9.5]);
+    expectOutput('ichimoku', short, K, 'base', [_, _, _, 11, 11.5, 13, 12.5, 11, 8.5, 8, 8]);
+    expectOutput('ichimoku', short, K, 'spanA', [_, _, _, 11.25, 11.75, 13.25, 12.5, 10, 8.25, 8, 8.75]);
+    expectOutput('ichimoku', short, K, 'spanB', [_, _, _, 10, 11, 12.5, 12.5, 11, 10.5, 8.5, 8]);
+    expectOutput('ichimoku', short, K, 'lagging', [_, _, _, 13, 12, 15, 11.5, 7, 8, 11, 8.25]);
+  });
+
+  it('gives the cloud under each bar, which is the two spans of the displacement ago', () => {
+    expectOutput('ichimoku', short, K, 'cloudA', [_, _, _, _, _, 11.25, 11.75, 13.25, 12.5, 10, 8.25]);
+    expectOutput('ichimoku', short, K, 'cloudB', [_, _, _, _, _, 10, 11, 12.5, 12.5, 11, 10.5]);
+    // At another displacement the cloud under a bar is another one, and every line is as it was.
+    const one = {...short, displacement: 1};
+    expectOutput('ichimoku', one, K, 'cloudA', [_, _, _, _, 11.25, 11.75, 13.25, 12.5, 10, 8.25, 8]);
+    expectOutput('ichimoku', one, K, 'cloudB', [_, _, _, _, 10, 11, 12.5, 12.5, 11, 10.5, 8.5]);
+    expectOutput('ichimoku', one, K, 'spanA', [_, _, _, 11.25, 11.75, 13.25, 12.5, 10, 8.25, 8, 8.75]);
+    expectOutput('ichimoku', one, K, 'spanB', [_, _, _, 10, 11, 12.5, 12.5, 11, 10.5, 8.5, 8]);
+    expectOutput('ichimoku', one, K, 'lagging', [_, _, _, 13, 12, 15, 11.5, 7, 8, 11, 8.25]);
+  });
+
+  it('reads the close against the cloud under its bar: above it, below it, or inside it', () => {
+    // 15 is over a cloud from 10 to 11.25, 11.5 is inside one from 11 to 11.75, and 7 and 8 are
+    // under theirs. 11 sits on the top edge of its cloud and 8.25 on the bottom edge of its own,
+    // and an edge is inside. A bar with no cloud under it yet has no reading.
+    expectOutput('ichimoku', short, K, 'reading', [_, _, _, _, _, 1, 0, -1, -1, 0, 0]);
+    expectOutput('ichimoku', {...short, displacement: 1}, K, 'reading', [_, _, _, _, 1, 1, -1, -1, -1, 1, 0]);
+  });
+
+  it('gives at its old settings the lines it gave before, and holds the rest to them on every bar', () => {
+    const R = bars(
+      Array.from({length: 300}, (_v, i) => {
+        const close = 100 + 8 * Math.sin(i / 11) + 3 * Math.sin(i * 1.7) + i * 0.02;
+        return [close - 0.4, close + 1 + (i % 3) * 0.3, close - 1.2 - (i % 4) * 0.2, close] as [number, number, number, number];
+      })
+    );
+    // A chart saved before the displacement was a setting holds the three it had.
+    const old = {conversion: 9, base: 26, spanB: 52};
+    const out = computeIndicator(findIndicator('ichimoku'), old, R);
+    // The indicator as its file was before: the library's class by itself.
+    const before = defineIndicator({
+      id: 'ichimoku',
+      name: 'Ichimoku Cloud',
+      group: 'trend',
+      class: 'IchimokuCloud',
+      pane: 'price',
+      params: [
+        {key: 'conversion', label: 'Conversion', type: 'integer', default: 9, min: 1, max: 1000},
+        {key: 'base', label: 'Base', type: 'integer', default: 26, min: 1, max: 1000},
+        {key: 'spanB', label: 'Span B', type: 'integer', default: 52, min: 1, max: 1000},
+      ],
+      construct: [{baseInterval: '$base', conversionInterval: '$conversion', spanBInterval: '$spanB'}],
+      outputs: [
+        {key: 'conversion', label: 'Conversion', from: 'conversion'},
+        {key: 'base', label: 'Base', from: 'base'},
+        {key: 'spanA', label: 'Span A', from: 'spanA'},
+        {key: 'spanB', label: 'Span B', from: 'spanB'},
+      ],
+    });
+    const was = computeIndicator(before, old, R);
+    for (const key of ['conversion', 'base', 'spanA', 'spanB']) expect(out[key], key).toEqual(was[key]);
+    expect(new IchimokuCloud().updates(R.t.map((_t, i) => ({high: R.h[i]!, low: R.l[i]!})), false).map(r => r?.spanA ?? null)).toEqual(out.spanA);
+
+    const first = out.spanA!.findIndex(v => v !== null);
+    expect(first).toBe(51);
+    for (let i = 0; i < R.t.length; i++) {
+      // The lagging span is the close, on the bars that have lines.
+      expect(out.lagging![i], `the lagging span at ${i}`).toBe(i < first ? null : R.c[i]);
+      // The cloud under a bar is the spans of 26 bars before it, and the reading is the close against it.
+      if (i < first + 26) {
+        for (const key of ['cloudA', 'cloudB', 'reading']) expect(out[key]![i], `${key} at ${i}`).toBeNull();
+        continue;
+      }
+      const [a, b] = [out.spanA![i - 26]!, out.spanB![i - 26]!];
+      expect([out.cloudA![i], out.cloudB![i]], `the cloud under ${i}`).toEqual([a, b]);
+      expect(out.reading![i], `the reading at ${i}`).toBe(R.c[i]! > Math.max(a, b) ? 1 : R.c[i]! < Math.min(a, b) ? -1 : 0);
+    }
+    // All three readings come up on these bars. It is not the library's reading any more,
+    // which is the conversion line against the base line.
+    expect([...new Set(out.reading!.slice(first + 26))].sort()).toEqual([-1, 0, 1]);
+    expect(out.reading).not.toEqual(was.reading);
+  });
+
+  it('is the class the Ichimoku Cloud names: its spans drawn ahead of their bar, its lagging span behind, and the cloud under the bar kept off the chart', () => {
+    const def = findIndicator('ichimoku');
+    expect(def.descriptor.class).toBe('IchimokuLines');
+    expect(def.pane).toBe('price');
+    expect(def.params.map(p => [p.key, p.default])).toEqual([
+      ['conversion', 9],
+      ['base', 26],
+      ['spanB', 52],
+      ['displacement', 26],
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.ahead, o.behind, o.hidden])).toEqual([
+      ['conversion', 'Conversion', undefined, undefined, undefined],
+      ['base', 'Base', undefined, undefined, undefined],
+      ['spanA', 'Span A', '$displacement', undefined, undefined],
+      ['spanB', 'Span B', '$displacement', undefined, undefined],
+      ['lagging', 'Lagging', undefined, '$displacement', undefined],
+      ['cloudA', 'Cloud A', undefined, undefined, true],
+      ['cloudB', 'Cloud B', undefined, undefined, true],
+      ['reading', 'Reading', undefined, undefined, undefined],
+    ]);
+    // The cloud is shaded between the spans as they are drawn, in one tone where span A leads and the other where span B does.
+    expect(def.descriptor.fills).toEqual([{between: ['spanA', 'spanB'], tones: ['up', 'down']}]);
+  });
+
+  describe('contract', () =>
+    testIndicatorContract({
+      create: () => new IchimokuLines({conversionInterval: 2, baseInterval: 3, spanBInterval: 4, displacement: 2}),
+      inputs: candles.slice(0, 6),
+      divergentInput: {high: 200, low: 50, close: 150},
+    }));
 });

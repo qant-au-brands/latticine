@@ -3,7 +3,7 @@
   "id": "ichimoku",
   "name": "Ichimoku Cloud",
   "group": "trend",
-  "class": "IchimokuCloud",
+  "class": "IchimokuLines",
   "pane": "price",
   "params": [
     {
@@ -29,13 +29,22 @@
       "default": 52,
       "min": 1,
       "max": 1000
+    },
+    {
+      "key": "displacement",
+      "label": "Displacement",
+      "type": "integer",
+      "default": 26,
+      "min": 1,
+      "max": 1000
     }
   ],
   "construct": [
     {
       "baseInterval": "$base",
       "conversionInterval": "$conversion",
-      "spanBInterval": "$spanB"
+      "spanBInterval": "$spanB",
+      "displacement": "$displacement"
     }
   ],
   "outputs": [
@@ -52,12 +61,44 @@
     {
       "key": "spanA",
       "label": "Span A",
-      "from": "spanA"
+      "from": "spanA",
+      "ahead": "$displacement"
     },
     {
       "key": "spanB",
       "label": "Span B",
-      "from": "spanB"
+      "from": "spanB",
+      "ahead": "$displacement"
+    },
+    {
+      "key": "lagging",
+      "label": "Lagging",
+      "from": "lagging",
+      "behind": "$displacement"
+    },
+    {
+      "key": "cloudA",
+      "label": "Cloud A",
+      "from": "cloudA",
+      "hidden": true
+    },
+    {
+      "key": "cloudB",
+      "label": "Cloud B",
+      "from": "cloudB",
+      "hidden": true
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "spanA",
+        "spanB"
+      ],
+      "tones": [
+        "up",
+        "down"
+      ]
     }
   ]
 }

@@ -542,6 +542,7 @@ describe('a line drawn ahead of its bar on a chart', () => {
       {key: 'base', label: 'Base', kind: 'number'},
       {key: 'span', label: 'Span', kind: 'number', ahead: '$displacement'},
       {key: 'lagging', label: 'Lagging', kind: 'number', behind: '$displacement'},
+      {key: 'under', label: 'Under', kind: 'number', hidden: true},
     ],
   };
   const three = (body: unknown) => ({
@@ -550,6 +551,7 @@ describe('a line drawn ahead of its bar on a chart', () => {
   });
   const routes = {'/api/indicators': [cloud, sma], '/api/bars': bars, '/api/series': three};
   const shifts = (uid: string) => given.last!.indicators.find(i => i.uid === uid)?.outputs.map(o => o.shift);
+  const keys = (uid: string) => given.last!.indicators.find(i => i.uid === uid)?.outputs.map(o => o.key);
 
   it('is handed to the chart with how far, at the settings of the item, and follows the field when it is applied', async () => {
     const {user} = await open(routes, {indicators: [{uid: 'c', id: 'cloud', params: {displacement: 26}}]});
@@ -565,6 +567,17 @@ describe('a line drawn ahead of its bar on a chart', () => {
   it('is at its own bar for a typed expression, which has its lines only', async () => {
     await open(routes, {indicators: [{uid: 'e', id: 'expr', params: {}, expr: 'CLOUD(26)'}]});
     await waitFor(() => expect(given.last!.indicators.map(i => i.uid)).toEqual(['e']));
-    expect(shifts('e')).toEqual([undefined, undefined, undefined]);
+    expect(shifts('e')).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('leaves an output its file keeps off the chart out of what it draws, where a typed expression draws every line it has', async () => {
+    await open(routes, {
+      indicators: [
+        {uid: 'c', id: 'cloud', params: {displacement: 26}},
+        {uid: 'e', id: 'expr', params: {}, expr: 'CLOUD(26)'},
+      ],
+    });
+    await waitFor(() => expect(keys('c')).toEqual(['base', 'span', 'lagging']));
+    expect(keys('e')).toEqual(['base', 'span', 'lagging', 'under']);
   });
 });

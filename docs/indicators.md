@@ -7,12 +7,13 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 **159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
 JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26),
-volume (15), price action (11), statistics (7) and session (4). 129 are the vendored library's
-classes and 30 are our own. Every indicator the library has is here. Three of its classes have
-no file of their own: `Period`, a rolling window helper that `highest` and `lowest` already
-cover, and `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
+volume (15), price action (11), statistics (7) and session (4). 128 are the vendored library's
+classes and 31 are our own. Every indicator the library has is here. Four of its classes have no
+file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
+`StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
-lines of the one and the average of the other.
+lines of the one and the average of the other; and `IchimokuCloud`, which runs inside our own
+`IchimokuLines` so that the cloud can be shown in full.
 
 On a chart or in an expression, the indicators of one line may run for 5 seconds between them:
 see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
@@ -46,6 +47,17 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   exponential average of the close. The library's class keeps the average to itself, so this
   one runs it, and the same average beside it, and gives all three. The average is a price, so
   it is drawn over the bars while the two powers keep their pane.
+- `IchimokuLines`: the Ichimoku Cloud in full. The library's class gives its four lines as they
+  are worked at each bar and leaves the rest to a chart, so this one runs it and adds the
+  lagging span (the close), the cloud under each bar (`cloudA` and `cloudB`, the two spans of
+  Displacement bars before) and a reading: the close above that cloud, below it, or inside it.
+  The library's own reading was the conversion line against the base line. On a chart the two
+  spans are drawn Displacement bars ahead of their bar, with the cloud shaded between them in
+  two tones, and the lagging span as far behind. In the frame and in an expression nothing is
+  moved: every value is at the bar that worked it, so none reads a later bar, and `cloudA` and
+  `cloudB` are what a bar has under it. Displacement is counted in whole bars from the bar
+  itself: at 26 a span is drawn 26 bars after its own. Where the bar itself is counted as the
+  first, the same picture is a displacement of 25.
 - `PerfectEquity`: the perfect equity curve, one unit long over every rise and short over every
   fall with no costs, and the position that takes it. The position is the one output allowed to
   look ahead, by one bar: its descriptor marks it `"lookAhead": 1`, the code that runs indicators
@@ -165,7 +177,12 @@ as it is read, so none of these waits for the first chart that asks for the indi
   there, and its legend reads what is drawn under the pointer. The distance is counted in bars
   of the chart, also where the indicator was picked to read a longer timeframe. As with levels
   and shading, this is for an indicator picked from the list: a typed expression has its lines
-  at their own bars. No file says either yet.
+  at their own bars. The Ichimoku Cloud draws its two spans ahead and its lagging span behind,
+  each by its Displacement. `"hidden": true` keeps an output off the chart: it is worked as the
+  others are, and is in the frame and in expressions, for a column the chart already shows
+  another way, as the cloud under a bar is the two spans drawn ahead of theirs. A hidden output
+  is not drawn ahead or behind, and no fill lies along it. A typed expression draws every line
+  it gives, a hidden one too.
 - `levels`: optional, the lines drawn across the indicator's pane to read its values against,
   only for an indicator with a pane of its own. Each has a `value` and may have a `label`, which
   is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at the value
@@ -185,7 +202,8 @@ as it is read, so none of these waits for the first chart that asks for the indi
   is then drawn both ways round, in the chart's colour for up where the first line is over the
   second and in its colour for down where it is under, and either line may be the higher.
   `["down", "up"]` is the other way. Today four have a fill, between their bands: `abands`,
-  `bbands`, `donchian` and `keltner`. None has tones yet.
+  `bbands`, `donchian` and `keltner`. `ichimoku` has one in two tones, between its two spans as
+  they are drawn.
 
 ## Keeping It Current
 

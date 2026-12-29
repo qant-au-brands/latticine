@@ -26,9 +26,10 @@ the seasonality grid) and the trade simulator that later analyses will run rules
 - Bars are rebuilt from shorter bars (down to one second) into anything from S5 to D1,
   counted from the start of each trading day in the exchange's own time zone, so an H4 bar or
   a daily bar means the same thing in summer and winter.
-- Candles, with technical indicators drawn over the price or in panes beneath it. Scroll
-  to zoom, drag to pan, double-click to return to the latest bars. An oscillator draws its
-  levels across its pane, and a band is shaded between its lines.
+- Candles, with technical indicators drawn over the price or in panes beneath it. Scroll to
+  zoom, drag to pan, double-click to return to the latest bars. An oscillator draws its levels
+  across its pane, and a band is shaded between its lines. The Ichimoku Cloud runs past the last
+  bar, in room the chart keeps there for a line drawn ahead of its bar.
 - 159 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
   indicator can read another's output, a price, another instrument or a longer timeframe:
   `SMA(14, HH(12))`, `ATR(24, XAUUSD)` on an AUDUSD chart, `RSI(14, H4)`.

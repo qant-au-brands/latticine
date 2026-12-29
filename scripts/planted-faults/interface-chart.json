@@ -1,5 +1,5 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, in one colour or in two tones, and where a line drawn ahead of its bar or behind it is put.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, in one colour or in two tones, an output kept off the chart, and where a line drawn ahead of its bar or behind it is put.",
   "tests": [
     "packages/ui/test/chartWindow.test.tsx",
     "packages/ui/test/panes.test.ts"
@@ -220,6 +220,18 @@
       "file": "packages/ui/src/panes.ts",
       "old": "          [first + to, first + from, tones[1]],\n        ]",
       "new": "        ]"
+    },
+    {
+      "name": "an output its file keeps off the chart is drawn",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "r.outputs.filter(o => o.kind !== 'reading' && !off.has(o.key));",
+      "new": "r.outputs.filter(o => o.kind !== 'reading');"
+    },
+    {
+      "name": "every line of a picked indicator is kept off the chart",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "def?.outputs.filter(o => o.hidden).map(o => o.key)",
+      "new": "def?.outputs.map(o => o.key)"
     }
   ]
 }

@@ -81,8 +81,11 @@ export interface IndicatorInfo {
   description?: string;
   input: string;
   params: ParamInfo[];
-  /** `ahead` and `behind` are for a line drawn that many bars ahead of the bar that holds each value, or behind it: a number, or a setting, written "$key". */
-  outputs: {key: string; label: string; kind: string; style?: string; ahead?: number | string; behind?: number | string}[];
+  /**
+   * `ahead` and `behind` are for a line drawn that many bars ahead of the bar that holds each value, or behind it: a number, or a setting,
+   * written "$key". `hidden` is for an output the chart leaves out.
+   */
+  outputs: {key: string; label: string; kind: string; style?: string; ahead?: number | string; behind?: number | string; hidden?: boolean}[];
   /** The lines drawn across its pane: each at a number, or at the value of a setting, written "$key". */
   levels?: {value: number | string; label?: string}[];
   /** The shading between two of its lines, each named by the key of its output: from the first down to the second. With `tones`, both ways round, in the chart's colours for up and down. */

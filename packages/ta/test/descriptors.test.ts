@@ -649,11 +649,6 @@ describe('an output worked from another output', () => {
   });
 });
 
-/*
- * A folder of descriptors is read when the app starts, and one damaged file stops it. So the
- * message must say which file, whatever the damage: text that is not JSON, JSON that is not a
- * descriptor, a name that every object answers to, or a class that cannot be built.
- */
 describe('an output drawn ahead of its bar, or behind it', () => {
   const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8')) as IndicatorDescriptor;
   const bands = read('abands');
@@ -698,6 +693,56 @@ describe('an output drawn ahead of its bar, or behind it', () => {
   });
 });
 
+describe('an output kept off the chart', () => {
+  const bands = JSON.parse(readFileSync(new URL('../indicators/abands.json', import.meta.url), 'utf8')) as IndicatorDescriptor;
+  const changed = (change: object, at = 1) => ({...bands, outputs: bands.outputs.map((o, i) => (i === at ? {...o, ...change} : o))}) as IndicatorDescriptor;
+
+  it('says so with hidden, and is worked as the others are', () => {
+    expect(bands.outputs.map(o => o.key)).toEqual(['upper', 'middle', 'lower']);
+    expect(checkDescriptor(changed({hidden: true}))).toEqual([]);
+    const def = defineIndicator(changed({hidden: true}));
+    expect(def.outputs.filter(o => o.kind === 'number').map(o => [o.key, o.hidden])).toEqual([
+      ['upper', undefined],
+      ['middle', true],
+      ['lower', undefined],
+    ]);
+    // It is in what the indicator gives, as before: off the chart is not out of the frame.
+    const plain = defineIndicator(bands);
+    const out = computeIndicator(def, defaultParams(def), bars);
+    expect(out).toEqual(computeIndicator(plain, defaultParams(plain), bars));
+    expect(out.middle!.filter(v => v !== null).length).toBeGreaterThan(400);
+  });
+
+  it('is refused unless it says true, where it is also drawn ahead of its bar or behind it, and where a fill lies along it', () => {
+    const faults = (change: object, at = 1) => checkDescriptor(changed(change, at));
+    for (const hidden of [false, 'yes', 1, null]) expect(faults({hidden}), String(hidden)).toEqual([expect.stringContaining('.outputs[1].hidden: must be true where it is given')]);
+    const moved = 'an output kept off the chart is not drawn ahead of its bar or behind it';
+    expect(faults({hidden: true, ahead: 26})).toEqual([expect.stringContaining(`.outputs[1].ahead: ${moved}`)]);
+    expect(faults({hidden: true, behind: '$period'})).toEqual([expect.stringContaining(`.outputs[1].behind: ${moved}`)]);
+    // The bands are shaded from the upper line down to the lower, so neither can be off the chart.
+    expect(bands.fills).toEqual([{between: ['upper', 'lower']}]);
+    expect(faults({hidden: true}, 0)).toEqual([expect.stringContaining('.fills[0].between: upper is not drawn')]);
+    expect(faults({hidden: true}, 2)).toEqual([expect.stringContaining('.fills[0].between: lower is not drawn')]);
+  });
+
+  it('is said by the Ichimoku Cloud alone, which also has the only lines drawn off their bars and the only fill in two tones', () => {
+    const marked = (mark: (o: {key: string; hidden?: true; ahead?: number | string; behind?: number | string}) => string | undefined) =>
+      indicators().flatMap(d => d.outputs.flatMap(o => (mark(o) === undefined ? [] : [`${d.id}.${o.key} ${mark(o)}`])));
+    expect(marked(o => (o.hidden ? 'hidden' : undefined))).toEqual(['ichimoku.cloudA hidden', 'ichimoku.cloudB hidden']);
+    expect(marked(o => (o.ahead !== undefined ? `ahead ${o.ahead}` : o.behind !== undefined ? `behind ${o.behind}` : undefined))).toEqual([
+      'ichimoku.spanA ahead $displacement',
+      'ichimoku.spanB ahead $displacement',
+      'ichimoku.lagging behind $displacement',
+    ]);
+    expect(indicators().filter(d => d.descriptor.fills?.some(f => f.tones)).map(d => d.id)).toEqual(['ichimoku']);
+  });
+});
+
+/*
+ * A folder of descriptors is read when the app starts, and one damaged file stops it. So the
+ * message must say which file, whatever the damage: text that is not JSON, JSON that is not a
+ * descriptor, a name that every object answers to, or a class that cannot be built.
+ */
 describe('a damaged descriptor file', () => {
   const read = (id: string) => JSON.parse(readFileSync(new URL(`../indicators/${id}.json`, import.meta.url), 'utf8'));
   const sma = {...read('sma'), id: 'damaged'};

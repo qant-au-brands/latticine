@@ -1,6 +1,7 @@
 export * from './ElderRayLines.ts';
 export * from './Extreme.ts';
 export * from './HeikinAshi.ts';
+export * from './IchimokuLines.ts';
 export * from './Patterns.ts';
 export * from './PerfectEquity.ts';
 export * from './Session.ts';
