@@ -8,6 +8,7 @@ import {
   covariance,
   distanceCorrelation,
   evaluate,
+  exponentialMoments,
   type ExprContext,
   kendall,
   lastResidual,
@@ -369,6 +370,86 @@ function hours(highs: number[], lows: number[]): Source {
   return {symbol: 'TEST', bars, timeframe: 'H1', calendar: UTC};
 }
 
+describe('the exponentially weighted covariance and correlation', () => {
+  /** The weighted moments of the bars up to bar i from their definition: a bar k bars back counts for 0.5 ** (k / halfLife). */
+  const weighted = (a: number[], b: number[], halfLife: number, i: number) => {
+    const weights = a.slice(0, i + 1).map((_, j) => 0.5 ** ((i - j) / halfLife));
+    const total = weights.reduce((s, w) => s + w, 0);
+    const mean = (x: number[]) => weights.reduce((s, w, j) => s + w * x[j]!, 0) / total;
+    const [ma, mb] = [mean(a), mean(b)];
+    const about = (x: number[], mx: number, y: number[], my: number) => weights.reduce((s, w, j) => s + w * (x[j]! - mx) * (y[j]! - my), 0);
+    return {covariance: about(a, ma, b, mb) / total, correlation: about(a, ma, b, mb) / Math.sqrt(about(a, ma, a, ma) * about(b, mb, b, mb))};
+  };
+
+  // Expected values from numpy: the weighted sums of the bars so far, written from the definition.
+  it('weighs every bar so far, each bar back for less, half as much every half-life', () => {
+    const one = exponentialMoments(A, B, 1);
+    close(Array.from(one.covariance.subarray(1)), [3.3333333333333335, 0.12244897959183675, 3.5111111111111115, 3.3694068678459943, 2.613756613756614, 3.3334986669973343, 0.09457900807381768]);
+    close(Array.from(one.correlation.subarray(1)), [1, 0.03815237968582578, 0.7056778761313424, 0.7136259770142228, 0.6297189919326897, 0.8068522949642566, 0.02316014116293007]);
+    const two = exponentialMoments(A, B, 2);
+    close(Array.from(two.covariance.subarray(1)), [3.6396103067892778, 0.47282886290660275, 3.6711960009517104, 3.323692731001341, 3.104710385034457, 3.4056428553384266, 0.995344232239986]);
+    close(Array.from(two.correlation.subarray(1)), [1, 0.12321684984633212, 0.6383248633265534, 0.6502778137684744, 0.5770993856217609, 0.6824604607702439, 0.20062608241821037]);
+    const three = exponentialMoments(A, B, 3);
+    close(Array.from(three.covariance.subarray(2)), [0.6333252788294385, 3.6620831107804666, 3.2841696891954095, 3.1584559594350856, 3.3740890111227766, 1.4143489101212947]);
+    close(Array.from(three.correlation.subarray(2)), [0.15888332860091853, 0.6206807399519226, 0.6323058417856021, 0.5638408594617548, 0.645757673699294, 0.27278268779338644]);
+  });
+
+  it('is the weighted covariance and correlation of the definition on every bar, however long the series', () => {
+    for (const halfLife of [1, 2, 3, 7]) {
+      const got = exponentialMoments(A, C, halfLife);
+      for (let i = Math.max(2, halfLife) - 1; i < A.length; i++) {
+        const want = weighted(A, C, halfLife, i);
+        expect(got.covariance[i], `covariance ${halfLife} [${i}]`).toBeCloseTo(want.covariance, 12);
+        expect(got.correlation[i], `correlation ${halfLife} [${i}]`).toBeCloseTo(want.correlation, 12);
+      }
+    }
+    // The sums are carried from bar to bar: after 3,000 bars they are still those of the definition.
+    const a = Array.from({length: 3000}, (_, i) => 100 + 5 * Math.sin(0.37 * i) + 0.01 * i);
+    const b = Array.from({length: 3000}, (_, i) => 50 + 3 * Math.cos(0.23 * i) - 0.004 * i);
+    const got = exponentialMoments(a, b, 40);
+    for (const i of [39, 500, 2999]) {
+      const want = weighted(a, b, 40, i);
+      expect(got.covariance[i], `covariance [${i}]`).toBeCloseTo(want.covariance, 9);
+      expect(got.correlation[i], `correlation [${i}]`).toBeCloseTo(want.correlation, 9);
+    }
+  });
+
+  it('gives no value before the half-life in bars, and two at least', () => {
+    for (const [halfLife, first] of [[1, 1], [2, 1], [3, 2], [5, 4], [8, 7], [9, 8]] as const) {
+      const {covariance, correlation} = exponentialMoments(A, B, halfLife);
+      expect(Array.from(covariance).map(v => !Number.isNaN(v)), `${halfLife}`).toEqual(A.map((_, i) => i >= first));
+      expect(Array.from(correlation).map(v => !Number.isNaN(v)), `${halfLife}`).toEqual(A.map((_, i) => i >= first));
+    }
+  });
+
+  it('scores a series against itself 1, and is the covariance over the root of the two variances', () => {
+    Array.from(exponentialMoments(A, A, 2).correlation.subarray(1)).forEach(r => expect(r).toBeCloseTo(1, 12));
+    Array.from(exponentialMoments(A, A.map(x => -x), 2).correlation.subarray(1)).forEach(r => expect(r).toBeCloseTo(-1, 12));
+    const [ab, aa, bb] = [exponentialMoments(A, B, 3).covariance, exponentialMoments(A, A, 3).covariance, exponentialMoments(B, B, 3).covariance];
+    const r = exponentialMoments(A, B, 3).correlation;
+    // Moved and stretched, a series correlates as it did, and its covariance stretches with it.
+    const moved = exponentialMoments(A.map(x => 10 + 2 * x), B, 3);
+    for (let i = 2; i < A.length; i++) {
+      expect(ab[i]! / Math.sqrt(aa[i]! * bb[i]!)).toBeCloseTo(r[i]!, 12);
+      expect(moved.correlation[i]).toBeCloseTo(r[i]!, 12);
+      expect(moved.covariance[i]).toBeCloseTo(2 * ab[i]!, 12);
+      expect(exponentialMoments(B, A, 3).correlation[i]).toBeCloseTo(r[i]!, 12);
+    }
+  });
+
+  it('has no correlation while a series has been flat on every bar so far, and a covariance of 0', () => {
+    const flat = [0.1, 0.1, 0.1, 0.1, 0.1];
+    const other = [1, 3, 2, 5, 4];
+    for (const [a, b] of [[flat, other], [other, flat], [flat, flat]] as const) {
+      const got = exponentialMoments(a, b, 2);
+      expect(Array.from(got.correlation).every(Number.isNaN)).toBe(true);
+      expect(Array.from(got.covariance.subarray(1)).every(v => v === 0)).toBe(true);
+    }
+    // From the bar it first moves on, there is one.
+    expect(Array.from(exponentialMoments([0.1, 0.1, 0.1, 0.4, 0.2], other, 2).correlation).map(v => !Number.isNaN(v))).toEqual([false, false, false, true, true]);
+  });
+});
+
 describe('correlation in expressions', () => {
   const source = hours(A, B);
   const ctx: ExprContext = {frame: buildFrame(source, {timeframe: 'H1'}), source};
@@ -418,6 +499,15 @@ describe('correlation in expressions', () => {
     same(values('covar(H, L * 0 + 0.1, 3)'), pad(3, [0, 0, 0, 0, 0, 0]));
   });
 
+  it('runs the exponentially weighted pair over every bar so far, on a half-life in bars', () => {
+    same(values('ewCorrel(H, L, 2)'), Array.from(exponentialMoments(A, B, 2).correlation));
+    same(values('ewCovar(H, L, 3)'), Array.from(exponentialMoments(A, B, 3).covariance));
+    same(values('EWCOVAR(L, H, 1)'), Array.from(exponentialMoments(B, A, 1).covariance));
+    expect(values('ewCorrel(H, L, 9)').every(Number.isNaN)).toBe(true);
+    expect(values('ewCorrel(H, L * 0 + 0.1, 2)').every(Number.isNaN)).toBe(true);
+    same(values('ewCovar(H, L * 0 + 0.1, 2)'), [NaN, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
   it('reaches back past a bar where an input is unknown, which gets no value of its own', () => {
     // H[1] is unknown on the first bar, so the first full window ends one bar later.
     expect(values('kendall(H[1], L, 3)').map(v => !Number.isNaN(v))).toEqual([false, false, false, true, true, true, true, true]);
@@ -434,6 +524,13 @@ describe('correlation in expressions', () => {
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
     }
+    // The exponentially weighted pair weighs the bars that are known, and the gap counts for nothing.
+    for (const [name, which] of [['ewCorrel', 'correlation'], ['ewCovar', 'covariance']] as const) {
+      const packed = exponentialMoments(known.map(i => A[i]!), known.map(i => B[i]!), 2)[which];
+      const over = new Array(8).fill(NaN);
+      known.forEach((i, k) => (over[i] = packed[k]!));
+      same(values(`${name}(H, ${gappy}, 2)`), over);
+    }
     expect(values(gappy).map(v => !Number.isNaN(v))).toEqual(A.map((_, i) => known.includes(i)));
   });
 
@@ -448,5 +545,8 @@ describe('correlation in expressions', () => {
     expect(() => evaluate('quadrant(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('xiCorrel(H, L, 1)', ctx)).toThrow('from 2');
     expect(() => evaluate('stdErr(H, L, 2)', ctx)).toThrow("stderr's period must be a whole number from 3 to 100000, written out");
+    expect(() => evaluate('ewCorrel(H, L, 0)', ctx)).toThrow("ewcorrel's half-life must be a whole number from 1 to 100000, written out");
+    expect(() => evaluate('ewCovar(H, L, 2.5)', ctx)).toThrow("ewcovar's half-life must be a whole number from 1 to 100000, written out");
+    expect(() => evaluate('ewCorrel(H, L)', ctx)).toThrow('takes 3 inputs');
   });
 });

@@ -319,3 +319,41 @@ export function xiCorrelation(a: Values, b: Values): number {
   }
   return 1 - (n * moves) / (2 * spread);
 }
+
+/**
+ * The exponentially weighted covariance and correlation of two series with no unknowns, on
+ * every bar: each bar back counts for less, the weight halving every `halfLife` bars, and every
+ * bar so far counts for something. The weighted sums are carried from bar to bar about the
+ * running weighted means, so the whole series costs one pass whatever the half-life.
+ *
+ * The covariance divides by the sum of the weights, with no correction for a small sample. No
+ * value before `halfLife` bars, and two at least: until then the oldest bars carry most of the
+ * weight. The correlation is NaN while either series has been flat on every bar so far.
+ */
+export function exponentialMoments(a: Values, b: Values, halfLife: number): {covariance: Float64Array; correlation: Float64Array} {
+  const n = a.length;
+  const covariance = new Float64Array(n).fill(NaN);
+  const correlation = new Float64Array(n).fill(NaN);
+  const keep = 0.5 ** (1 / halfLife);
+  const from = Math.max(2, halfLife) - 1;
+  let weight = 0;
+  let ma = 0;
+  let mb = 0;
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < n; i++) {
+    weight = keep * weight + 1;
+    const da = a[i]! - ma;
+    const db = b[i]! - mb;
+    ma += da / weight;
+    mb += db / weight;
+    ab = keep * ab + da * (b[i]! - mb);
+    aa = keep * aa + da * (a[i]! - ma);
+    bb = keep * bb + db * (b[i]! - mb);
+    if (i < from) continue;
+    covariance[i] = ab / weight;
+    if (aa > 0 && bb > 0) correlation[i] = clamp1(ab / Math.sqrt(aa * bb));
+  }
+  return {covariance, correlation};
+}

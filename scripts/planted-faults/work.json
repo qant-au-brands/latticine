@@ -111,6 +111,12 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "xiCorrelation, 100000, ([p], bars) => 30 * p! * Math.log2(p!) * bars),",
       "new": "xiCorrelation, 100000, ([p], bars) => 30 * p! * bars),"
+    },
+    {
+      "name": "the exponentially weighted pair is counted as a window read on every bar",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},\n",
+      "new": "    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},\n    work: perValue(3),\n"
     }
   ]
 }

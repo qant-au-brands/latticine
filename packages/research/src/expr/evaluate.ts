@@ -2,7 +2,7 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, concordance, covariance, distanceCorrelation, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, concordance, covariance, distanceCorrelation, exponentialMoments, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
 import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
@@ -723,6 +723,24 @@ const perValue =
 function correlation(usage: string, measure: (a: Float64Array, b: Float64Array) => number, max = 100000, work = perValue(3)): FunctionSpec {
   return {min: 3, max: 3, usage, whole: {2: {default: 2, min: 2, max, what: 'period'}}, work, run: ([a, b], [p], n) => ({values: matched([a!, b!], p!, n, measure)})};
 }
+
+/**
+ * A measure of two series on weights that halve every so many bars back: name(a, b, halfLife).
+ * It weighs the bars on which both have a value, in one pass whatever the half-life, so it
+ * takes none of the work allowance.
+ */
+function weighted(usage: string, which: 'covariance' | 'correlation'): FunctionSpec {
+  return {
+    min: 3,
+    max: 3,
+    usage,
+    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},
+    run: ([a, b], [halfLife], n) => {
+      const {at, packed} = pack([a!, b!], n);
+      return {values: unpack(exponentialMoments(packed[0]!, packed[1]!, halfLife!)[which], at, n)};
+    },
+  };
+}
 const math1 = (f: (x: number) => number): FunctionSpec => ({min: 1, max: 1, usage: 'f(x)', run: ([x], _, n) => ({values: each([x!], n, f)})});
 const PERIOD = {default: 1, min: 1, max: 100000, what: 'period'};
 
@@ -853,6 +871,9 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
   },
   rsquared: correlation('rsquared(a, b, period): the correlation of a and b squared, the share of the variance of a that a straight line on b explains', (a, b) => pearson(a, b) ** 2),
   covar: correlation('covar(a, b, period): the sample covariance of a and b over the period', covariance),
+  // Every bar so far, each bar back for less; see exponentialMoments.
+  ewcorrel: weighted('ewCorrel(a, b, halfLife): the correlation of a and b over every bar so far, on weights that halve every halfLife bars back', 'correlation'),
+  ewcovar: weighted('ewCovar(a, b, halfLife): the covariance of a and b over every bar so far, on weights that halve every halfLife bars back', 'covariance'),
   concord: correlation('concord(a, b, period): the concordance correlation coefficient of a and b over the period, how close they lie to the line on which the two are equal', concordance),
   // The least squares line of a on b, a = alpha + beta * b, over the same windows; see stats/leastSquares.ts.
   beta: correlation('beta(a, b, period): the slope of the least squares line of a on b over the period, their covariance over the variance of b', lineSlope),

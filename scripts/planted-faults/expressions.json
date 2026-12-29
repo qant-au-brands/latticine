@@ -374,6 +374,66 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "straight or not', xiCorrelation,",
       "new": "straight or not', (a, b) => xiCorrelation(b!, a),"
+    },
+    {
+      "name": "exponential weights: a bar back counts for half, whatever the half-life",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  const keep = 0.5 ** (1 / halfLife);",
+      "new": "  const keep = 0.5;"
+    },
+    {
+      "name": "exponential weights: a value on the first bar",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  const from = Math.max(2, halfLife) - 1;",
+      "new": "  const from = halfLife - 1;"
+    },
+    {
+      "name": "exponential weights: values a bar before the half-life",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  const from = Math.max(2, halfLife) - 1;",
+      "new": "  const from = Math.max(2, halfLife) - 2;"
+    },
+    {
+      "name": "exponential weights: the covariance is not divided by the sum of the weights",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    covariance[i] = ab / weight;",
+      "new": "    covariance[i] = ab;"
+    },
+    {
+      "name": "exponential weights: the newest bar is weighed with the old ones",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    weight = keep * weight + 1;",
+      "new": "    weight = keep * (weight + 1);"
+    },
+    {
+      "name": "exponential weights: the sum for a is taken about the mean before the bar",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    aa = keep * aa + da * (a[i]! - ma);",
+      "new": "    aa = keep * aa + da * da;"
+    },
+    {
+      "name": "exponential weights: the old cross sum is carried at full weight",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    ab = keep * ab + da * (b[i]! - mb);",
+      "new": "    ab = ab + da * (b[i]! - mb);"
+    },
+    {
+      "name": "ewCorrel gives the covariance",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "halve every halfLife bars back', 'correlation'),",
+      "new": "halve every halfLife bars back', 'covariance'),"
+    },
+    {
+      "name": "the exponentially weighted pair takes a half-life of 0",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},",
+      "new": "    whole: {2: {default: 2, min: 0, max: 100000, what: 'half-life'}},"
+    },
+    {
+      "name": "the exponentially weighted pair gives values on the bars of a gap",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "      return {values: unpack(exponentialMoments(packed[0]!, packed[1]!, halfLife!)[which], at, n)};",
+      "new": "      return {values: exponentialMoments(a!.values, b!.values, halfLife!)[which]};"
     }
   ]
 }

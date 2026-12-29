@@ -88,8 +88,10 @@ describe('the work an expression may ask for', () => {
     expect(refusal(full).message).toContain('use shorter periods, a longer timeframe or fewer dates');
   });
 
-  it('takes nothing for sum and count, and says what an expression took', () => {
+  it('takes nothing for sum, count and the exponentially weighted pair, and says what an expression took', () => {
     expect(evaluate('sum(H, 2000) + count(H > 50, 2500) + SMA(20)', ctx).work).toBe(0);
+    expect(evaluate('ewCorrel(H, L, 2000) + ewCovar(H, L, 2500)', ctx).work).toBe(0);
+    expect(expressionWork('ewCorrel(H, L, 100000)', 3_000_000)).toBe(0);
     expect(evaluate('correl(H, L, 50)', ctx).work).toBe(expressionWork('correl(H, L, 50)', 3000));
     expect(evaluate('correl(H, L, 50) + kendall(H, L, 20)', ctx).work).toBe(expressionWork('correl(H, L, 50)', 3000) + expressionWork('kendall(H, L, 20)', 3000));
   });

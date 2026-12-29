@@ -123,6 +123,8 @@ series is flat, and so is the concordance, which is unknown only when both are f
 | `trendCorrel(x, period)` | Pearson's correlation of `x` with a straight rising line: 1 for a steady rise, -1 for a steady fall (the correlation trend indicator) | -1 to 1 |
 | `rsquared(a, b, period)` | Pearson's correlation squared: the share of the variance of `a` that a straight line on `b` explains | 0 to 1 |
 | `covar(a, b, period)` | the sample covariance, which divides by `period - 1` | any |
+| `ewCorrel(a, b, halfLife)` | the correlation on weights that fade: each bar back counts for less, half as much every `halfLife` bars, and every bar so far counts for something | -1 to 1 |
+| `ewCovar(a, b, halfLife)` | the covariance on the same weights, which divides by their sum | any |
 
 Prices that both trend will correlate whether or not they are linked, so compare their changes:
 `correl(pctChange(close), pctChange(XAUUSD.close), 50)`. A lag is the bar indexer on one side:
@@ -136,6 +138,14 @@ that. Equal values of `a` keep the order of their bars, so that a chart draws th
 twice; where `a` has many equal values, as a series that moves in steps has, a `b` that moves
 steadily from bar to bar scores higher for it. It suits prices and their changes better than
 stepped series.
+
+`ewCorrel` and `ewCovar` take a half-life where the others take a period, a whole number of
+bars written out. They have no window: a bar never drops out, it only fades, so an odd bar does
+not move the line once on its way in and again on its way out, as it moves a window's. The
+weights are as old on average as those of a window of about three times the half-life. Neither
+has a value before `halfLife` bars on which both series have one, and two at least, while the
+first bars still carry most of the weight; a bar where one is unknown is passed over and counts
+for nothing. The correlation is unknown while either series has yet to move.
 
 **The perfect equity curve** (`PERFECT_EQUITY()`, in the indicator list) is a yardstick to
 correlate against. Its `equity` is one unit held long over every bar that closes higher and
@@ -205,8 +215,8 @@ longest periods there are about 18,600 for `correl`, `concord`, `rsquared`, `cov
 `autoCorrel` and the five under Least Squares, 8,000 for `partialCorrel` and `trendCorrel`,
 4,650 for `kendall`, 730 for `quadrant`, and 236 for `xiCorrel` and `spearman`, the last three
 sorting every window. Fewer bars leave room for longer periods: a longer timeframe, or fewer
-dates. `sum` and `count` carry their total from bar to bar and take none of it, whatever the
-period.
+dates. `sum`, `count`, `ewCorrel` and `ewCovar` carry their sums from bar to bar and take none
+of it, whatever the period or half-life.
 
 **The indicators are timed.** They have no count of steps, so the indicators of one expression
 may run for 5 seconds between them, and the one running then is stopped with a message. Nearly
