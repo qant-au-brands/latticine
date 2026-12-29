@@ -117,6 +117,12 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},\n",
       "new": "    whole: {2: {default: 2, min: 1, max: 100000, what: 'half-life'}},\n    work: perValue(3),\n"
+    },
+    {
+      "name": "the partial autocorrelation is counted as if its lag were 1",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    work: ([p, lag], bars) => 3 * p! * lag! * bars,",
+      "new": "    work: ([p], bars) => 3 * p! * bars,"
     }
   ]
 }

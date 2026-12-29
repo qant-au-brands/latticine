@@ -97,8 +97,8 @@ describe('the work an expression may ask for', () => {
   });
 
   it('grows with the bars and with the period: by its square for distCorrel, and a little faster than the period for those that sort each window', () => {
-    const work = (name: string, period: number, bars = 3000) => expressionWork(`${name}(${name === 'partialCorrel' ? 'H, L, C' : /^(auto|trend)/.test(name) ? 'H' : 'H, L'}, ${period})`, bars);
-    for (const name of ['correl', 'concord', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'orthoBeta', 'partialCorrel', 'autoCorrel', 'trendCorrel', 'kendall', 'spearman', 'quadrant', 'xiCorrel', 'distCorrel']) {
+    const work = (name: string, period: number, bars = 3000) => expressionWork(`${name}(${name === 'partialCorrel' ? 'H, L, C' : /^(auto|trend|partialAuto)/.test(name) ? 'H' : 'H, L'}, ${period})`, bars);
+    for (const name of ['correl', 'concord', 'rsquared', 'covar', 'beta', 'alpha', 'resid', 'stdErr', 'orthoBeta', 'partialCorrel', 'autoCorrel', 'partialAutoCorrel', 'trendCorrel', 'kendall', 'spearman', 'quadrant', 'xiCorrel', 'distCorrel']) {
       expect(work(name, 100), name).toBeGreaterThan(0);
       expect(work(name, 100, 6000) / work(name, 100), name).toBe(2);
       const doubled = work(name, 200) / work(name, 100);
@@ -112,6 +112,11 @@ describe('the work an expression may ask for', () => {
     expect(work('quadrant', 100)).toBeGreaterThan(work('correl', 100));
     expect(work('kendall', 100)).toBeGreaterThan(work('partialCorrel', 100));
     expect(work('partialCorrel', 100)).toBeGreaterThan(work('correl', 100));
+    // The partial autocorrelation reads its window once for every lag up to its own.
+    const lagged = (lag: number) => expressionWork(`partialAutoCorrel(H, 100, ${lag})`, 3000);
+    expect(lagged(1)).toBe(work('partialAutoCorrel', 100));
+    expect(lagged(4) / lagged(2)).toBe(2);
+    expect(lagged(20) / lagged(1)).toBe(20);
   });
 
   it('leaves a fault in the numbers to be reported as itself', () => {

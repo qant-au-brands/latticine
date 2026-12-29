@@ -120,6 +120,7 @@ series is flat, and so is the concordance, which is unknown only when both are f
 | `distCorrel(a, b, period)` | distance correlation: 0 only when the two are independent, so it sees a link that is not a straight line, such as one series moving with the size of the other's moves, which Pearson's can score as 0. Its cost grows with the square of the period, which can be at most 1000. | 0 to 1 |
 | `partialCorrel(a, b, c, period)` | the correlation of `a` and `b` with `c` held fixed: what is left of their link once each one's straight-line link to `c` is taken out | -1 to 1 |
 | `autoCorrel(x, period)`, `autoCorrel(x, period, lag)` | `x` against itself `lag` bars back (1 by default), about the window's one mean, as time-series texts define it. The lag must be shorter than the period. | -1 to 1 |
+| `partialAutoCorrel(x, period)`, `partialAutoCorrel(x, period, lag)` | the partial autocorrelation: `x` against itself `lag` bars back (1 by default) once what the shorter lags explain is taken out, so that a series which only follows its last value shows at lag 1 and nowhere else. It is worked from the same autocorrelations as `autoCorrel`, and at lag 1 it is `autoCorrel`. The lag must be shorter than the period. | -1 to 1 |
 | `trendCorrel(x, period)` | Pearson's correlation of `x` with a straight rising line: 1 for a steady rise, -1 for a steady fall (the correlation trend indicator) | -1 to 1 |
 | `rsquared(a, b, period)` | Pearson's correlation squared: the share of the variance of `a` that a straight line on `b` explains | 0 to 1 |
 | `covar(a, b, period)` | the sample covariance, which divides by `period - 1` | any |
@@ -214,9 +215,10 @@ bars (about 90,000) `distCorrel(close, volume, 1000)` is refused and a period of
 longest periods there are about 18,600 for `correl`, `concord`, `rsquared`, `covar`,
 `autoCorrel` and the five under Least Squares, 8,000 for `partialCorrel` and `trendCorrel`,
 4,650 for `kendall`, 730 for `quadrant`, and 236 for `xiCorrel` and `spearman`, the last three
-sorting every window. Fewer bars leave room for longer periods: a longer timeframe, or fewer
-dates. `sum`, `count`, `ewCorrel` and `ewCovar` carry their sums from bar to bar and take none
-of it, whatever the period or half-life.
+sorting every window. `partialAutoCorrel` reads its window once for every lag up to its own: its
+longest period is about 18,600 at lag 1 and 3,700 at a lag of 5. Fewer bars leave room for
+longer periods: a longer timeframe, or fewer dates. `sum`, `count`, `ewCorrel` and `ewCovar`
+carry their sums from bar to bar and take none of it, whatever the period or half-life.
 
 **The indicators are timed.** They have no count of steps, so the indicators of one expression
 may run for 5 seconds between them, and the one running then is stopped with a message. Nearly

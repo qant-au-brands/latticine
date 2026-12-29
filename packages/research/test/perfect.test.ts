@@ -126,6 +126,7 @@ describe('a value that looks ahead is marked, wherever it goes', () => {
       'xiCorrel(PERFECT_EQUITY().position, close, 4)',
       'ewCorrel(close, PERFECT_EQUITY().position, 3)',
       'ewCovar(PERFECT_EQUITY().position, close, 3)',
+      'partialAutoCorrel(PERFECT_EQUITY().position, 6, 2)',
       'max(close, PERFECT_EQUITY().position)',
       'abs(sum(PERFECT_EQUITY().position, 3)) + 1',
       'SMA(2, PERFECT_EQUITY().position)',

@@ -15,6 +15,7 @@ import {
   lineIntercept,
   lineSlope,
   orthogonalSlope,
+  partialAutocorrelation,
   partialCorrelation,
   pearson,
   quadrantCorrelation,
@@ -248,6 +249,43 @@ describe('correlation measures', () => {
     expect(xiCorrelation([1, 2, 3, 4], [0, 0, 1, 1])).toBe(0.5);
     // A flat a is all ties, with no order of its own: the bars would be read in their own order, and a steady b would score.
     expect(xiCorrelation([2, 2, 2, 2, 2], [1, 2, 3, 4, 5])).toBeNaN();
+  });
+
+  // Expected values from numpy: the last coefficient of the Yule-Walker equations on the sample autocorrelations, solved outright.
+  it('take the partial autocorrelation: what a lag adds once the shorter lags are taken out', () => {
+    close([1, 2, 3, 4].map(lag => partialAutocorrelation(A, lag)), [-0.7447478991596639, -0.4765065419958724, 0.2857268422773036, -0.04708918948122397]);
+    close([1, 2, 3].map(lag => partialAutocorrelation(C, lag)), [0.47091194968553457, -0.02836204110125372, -0.22344461723999517]);
+    close(rolling(6, w => partialAutocorrelation(w, 2), A), [-0.4869851624747738, -0.6562518958927381, -0.46089080835841734]);
+    close(rolling(6, w => partialAutocorrelation(w, 3), A), [-0.12442127976688097, -0.2732721496646674, 0.089001491728646]);
+    // At lag 1 nothing shorter is there to take out, and at lag 2 it is the textbook form on the first two autocorrelations.
+    for (const x of [A, B, C]) {
+      expect(partialAutocorrelation(x, 1)).toBeCloseTo(autocorrelation(x, 1), 12);
+      const [r1, r2] = [autocorrelation(x, 1), autocorrelation(x, 2)];
+      expect(partialAutocorrelation(x, 2)).toBeCloseTo((r2 - r1 * r1) / (1 - r1 * r1), 12);
+    }
+  });
+
+  it('show a series that only follows its last value at lag 1 and nowhere else', () => {
+    const rng = Rng.fromSeed(11);
+    const x = [0];
+    for (let i = 1; i < 4000; i++) x.push(0.8 * x[i - 1]! + rng.normal());
+    expect(Math.abs(partialAutocorrelation(x, 1) - 0.8)).toBeLessThan(0.04);
+    for (const lag of [2, 3, 4]) {
+      expect(Math.abs(partialAutocorrelation(x, lag)), `lag ${lag}`).toBeLessThan(0.06);
+      // The plain autocorrelation still shows there, near 0.8 to the power of the lag.
+      expect(autocorrelation(x, lag), `lag ${lag}`).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('have no partial autocorrelation for a flat window, or at a lag the window is too short for', () => {
+    // Three values of 0.1 have a mean a rounding error off them, which leaves a variance to divide by.
+    expect(partialAutocorrelation([0.1, 0.1, 0.1], 1)).toBeNaN();
+    expect(partialAutocorrelation([0.1, 0.1, 0.1], 2)).toBeNaN();
+    expect(partialAutocorrelation([5, 5, 5, 5], 2)).toBeNaN();
+    expect(partialAutocorrelation([1, 3, 2], 3)).toBeNaN();
+    expect(partialAutocorrelation([1, 3, 2], 2)).not.toBeNaN();
+    // Never outside -1 to 1, at any lag the window has.
+    for (let lag = 1; lag < A.length; lag++) expect(Math.abs(partialAutocorrelation(A, lag)), `lag ${lag}`).toBeLessThanOrEqual(1);
   });
 });
 
@@ -508,6 +546,13 @@ describe('correlation in expressions', () => {
     same(values('ewCovar(H, L * 0 + 0.1, 2)'), [NaN, 0, 0, 0, 0, 0, 0, 0]);
   });
 
+  it('runs the partial autocorrelation over a rolling window, at lag 1 unless one is given', () => {
+    same(values('partialAutoCorrel(H, 6)'), pad(6, rolling(6, w => autocorrelation(w, 1), A)));
+    same(values('partialAutoCorrel(H, 6, 2)'), pad(6, rolling(6, w => partialAutocorrelation(w, 2), A)));
+    same(values('PARTIALAUTOCORREL(H, 6, 3)'), pad(6, rolling(6, w => partialAutocorrelation(w, 3), A)));
+    expect(values('partialAutoCorrel(L * 0 + 0.1, 3, 2)').every(Number.isNaN)).toBe(true);
+  });
+
   it('reaches back past a bar where an input is unknown, which gets no value of its own', () => {
     // H[1] is unknown on the first bar, so the first full window ends one bar later.
     expect(values('kendall(H[1], L, 3)').map(v => !Number.isNaN(v))).toEqual([false, false, false, true, true, true, true, true]);
@@ -524,6 +569,9 @@ describe('correlation in expressions', () => {
       windows.forEach(w => (over[w.at(-1)!] = measure(w.map(i => A[i]!), w.map(i => B[i]!))));
       same(values(`${name}(H, ${gappy}, 3)`), over);
     }
+    const partial = new Array(8).fill(NaN);
+    windows.forEach(w => (partial[w.at(-1)!] = partialAutocorrelation(w.map(i => B[i]!), 2)));
+    same(values(`partialAutoCorrel(${gappy}, 3, 2)`), partial);
     // The exponentially weighted pair weighs the bars that are known, and the gap counts for nothing.
     for (const [name, which] of [['ewCorrel', 'correlation'], ['ewCovar', 'covariance']] as const) {
       const packed = exponentialMoments(known.map(i => A[i]!), known.map(i => B[i]!), 2)[which];
@@ -536,6 +584,10 @@ describe('correlation in expressions', () => {
 
   it('checks the whole numbers it is given', () => {
     expect(() => evaluate('autoCorrel(H, 4, 4)', ctx)).toThrow('the lag must be shorter than the period');
+    expect(() => evaluate('partialAutoCorrel(H, 4, 4)', ctx)).toThrow('the lag must be shorter than the period');
+    expect(() => evaluate('partialAutoCorrel(H, 1)', ctx)).toThrow('from 2');
+    expect(() => evaluate('partialAutoCorrel(H, 6, 0)', ctx)).toThrow("partialautocorrel's lag must be a whole number from 1 to 100000, written out");
+    expect(() => evaluate('partialAutoCorrel(H, L, 6)', ctx)).toThrow('must be a whole number');
     expect(() => evaluate('distCorrel(H, L, 1001)', ctx)).toThrow('from 2 to 1000');
     expect(() => evaluate('partialCorrel(H, L, 5)', ctx)).toThrow('takes 4 inputs');
     expect(() => evaluate('spearman(H, L, 1)', ctx)).toThrow('from 2');

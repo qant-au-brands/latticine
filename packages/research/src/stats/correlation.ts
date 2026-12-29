@@ -357,3 +357,42 @@ export function exponentialMoments(a: Values, b: Values, halfLife: number): {cov
   }
   return {covariance, correlation};
 }
+
+/**
+ * The partial autocorrelation at a lag: the correlation of the series with itself that many
+ * bars back once what the shorter lags explain is taken out, so that a series which only follows
+ * its last value shows at lag 1 and nowhere else. Worked out from the sample autocorrelations
+ * of {@link autocorrelation} by the Durbin-Levinson steps, each lag from the ones before it. At
+ * lag 1 it is the autocorrelation. NaN for a flat window, and for a lag the window is too short for.
+ */
+export function partialAutocorrelation(values: Values, lag: number): number {
+  const n = values.length;
+  if (flat(values) || lag >= n) return NaN;
+  const m = meanOf(values);
+  let den = 0;
+  for (let i = 0; i < n; i++) den += (values[i]! - m) ** 2;
+  const r = new Float64Array(lag + 1);
+  for (let k = 1; k <= lag; k++) {
+    let num = 0;
+    for (let i = k; i < n; i++) num += (values[i]! - m) * (values[i - k]! - m);
+    r[k] = num / den;
+  }
+  let phi = new Float64Array(lag + 1);
+  let next = new Float64Array(lag + 1);
+  let last = r[1]!;
+  phi[1] = last;
+  for (let k = 2; k <= lag; k++) {
+    let num = r[k]!;
+    let left = 1;
+    for (let j = 1; j < k; j++) {
+      num -= phi[j]! * r[k - j]!;
+      left -= phi[j]! * r[j]!;
+    }
+    if (!(left > 0)) return NaN;
+    last = num / left;
+    for (let j = 1; j < k; j++) next[j] = phi[j]! - last * phi[k - j]!;
+    next[k] = last;
+    [phi, next] = [next, phi];
+  }
+  return clamp1(last);
+}

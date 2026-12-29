@@ -2,7 +2,7 @@ import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SEC
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
-import {autocorrelation, concordance, covariance, distanceCorrelation, exponentialMoments, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
+import {autocorrelation, concordance, covariance, distanceCorrelation, exponentialMoments, partialAutocorrelation, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
 import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
 import {type Arg, ExprError, type Node, parse} from './parse.ts';
@@ -859,6 +859,16 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
     check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),
     work: perValue(3),
     run: ([x], [p, lag], n) => ({values: matched([x!], p!, n, w => autocorrelation(w, lag!))}),
+  },
+  partialautocorrel: {
+    min: 2,
+    max: 3,
+    usage: 'partialAutoCorrel(x, period) or partialAutoCorrel(x, period, lag): x against itself lag bars back (1 by default) over the period, with what the shorter lags explain taken out',
+    whole: {1: {...PERIOD, min: 2}, 2: {default: 1, min: 1, max: 100000, what: 'lag'}},
+    check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),
+    // It reads the window once for each lag up to its own.
+    work: ([p, lag], bars) => 3 * p! * lag! * bars,
+    run: ([x], [p, lag], n) => ({values: matched([x!], p!, n, w => partialAutocorrelation(w, lag!))}),
   },
   trendcorrel: {
     min: 2,

@@ -231,13 +231,13 @@ simulator must still fill on real prices.
 
 - Quantiles (the median and percentile rank are built).
 - The spread's z-score as one indicator; cointegration test statistics. (Pearson, concordance,
-  Spearman, Kendall, quadrant, xi, distance, partial, auto and trend correlation, R²,
-  covariance, exponentially weighted correlation and covariance, and the least squares line of
-  one series on another with its slope, intercept, residual and standard error, are built, as
-  expression functions.)
+  Spearman, Kendall, quadrant, xi, distance, partial, auto and trend correlation, partial
+  autocorrelation, R², covariance, exponentially weighted correlation and covariance, and the
+  least squares line of one series on another with its slope, intercept, residual and standard
+  error, are built, as expression functions.)
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
-- Hurst exponent, fractal dimension, variance ratio, partial autocorrelation, sample entropy.
+- Hurst exponent, fractal dimension, variance ratio, sample entropy.
 - Linear regression R² and standard error, and regression channels. The forecast, slope and
   intercept are there.
 - Kalman filter level and slope.

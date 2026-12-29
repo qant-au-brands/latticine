@@ -310,6 +310,7 @@ describe('expressions on the sample data', () => {
       'quadrant(pctChange(close), pctChange(XAUUSD.close), 45)',
       'xiCorrel(pctChange(XAUUSD.close), pctChange(close), 40)',
       'ewCorrel(pctChange(close), pctChange(XAUUSD.close), 30) + ewCovar(close, XAUUSD.close, 10)',
+      'partialAutoCorrel(pctChange(XAUUSD.close), 50, 3)',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

@@ -434,6 +434,54 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "      return {values: unpack(exponentialMoments(packed[0]!, packed[1]!, halfLife!)[which], at, n)};",
       "new": "      return {values: exponentialMoments(a!.values, b!.values, halfLife!)[which]};"
+    },
+    {
+      "name": "partial autocorrelation: the lag's own autocorrelation, with the shorter lags left in",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    last = num / left;",
+      "new": "    last = r[k]!;"
+    },
+    {
+      "name": "partial autocorrelation: nothing of the shorter lags is taken from the divisor",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "      left -= phi[j]! * r[j]!;",
+      "new": "      left -= 0;"
+    },
+    {
+      "name": "partial autocorrelation: the shorter lags are taken out against the wrong autocorrelations",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "      num -= phi[j]! * r[k - j]!;",
+      "new": "      num -= phi[j]! * r[j]!;"
+    },
+    {
+      "name": "partial autocorrelation: the weights of the shorter lags are not brought up to date",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "    for (let j = 1; j < k; j++) next[j] = phi[j]! - last * phi[k - j]!;",
+      "new": "    for (let j = 1; j < k; j++) next[j] = phi[j]!;"
+    },
+    {
+      "name": "partial autocorrelation: a lag as long as the window is given a value",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  if (flat(values) || lag >= n) return NaN;\n  const m = meanOf(values);\n  let den = 0;\n  for (let i = 0; i < n; i++)",
+      "new": "  if (flat(values) || lag > n) return NaN;\n  const m = meanOf(values);\n  let den = 0;\n  for (let i = 0; i < n; i++)"
+    },
+    {
+      "name": "partial autocorrelation: a flat window is not seen where its mean is not exact",
+      "file": "packages/research/src/stats/correlation.ts",
+      "old": "  if (flat(values) || lag >= n) return NaN;\n  const m = meanOf(values);\n  let den = 0;\n  for (let i = 0; i < n; i++)",
+      "new": "  if (lag >= n) return NaN;\n  const m = meanOf(values);\n  let den = 0;\n  for (let i = 0; i < n; i++)"
+    },
+    {
+      "name": "partialAutoCorrel gives the plain autocorrelation at its lag",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "w => partialAutocorrelation(w, lag!))",
+      "new": "w => autocorrelation(w, lag!))"
+    },
+    {
+      "name": "partialAutoCorrel takes a lag as long as its period",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "    check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),\n    // It reads the window once",
+      "new": "    check: ([p, lag]) => (lag! <= p! ? undefined : 'the lag must be shorter than the period'),\n    // It reads the window once"
     }
   ]
 }
