@@ -3,7 +3,7 @@ import {type RefObject, useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import type {DatasetInfo, IndicatorInfo} from '../src/api.ts';
 import type {ChartDoc} from '../src/model.ts';
-import {act, later, refuse, render, screen, serve, userEvent, waitFor, within} from './page.ts';
+import {act, fireEvent, later, refuse, render, screen, serve, userEvent, waitFor, within} from './page.ts';
 
 // A chart makes four requests and kept one failure for all of them, shown in place of the
 // chart and cleared only by new bars. A failed shading request hid a chart that had loaded,
@@ -579,5 +579,37 @@ describe('a line drawn ahead of its bar on a chart', () => {
     });
     await waitFor(() => expect(keys('c')).toEqual(['base', 'span', 'lagging']));
     expect(keys('e')).toEqual(['base', 'span', 'lagging', 'under']);
+  });
+});
+
+// A setting that is a date and time had no field of its own, and an expression reads one only in quotes.
+describe('a date and time among the settings of an indicator', () => {
+  const since: IndicatorInfo = {...sma, id: 'since', name: 'Since', params: [{key: 'from', label: 'From', type: 'time', default: '2026-01-01 00:00'}, ...sma.params]};
+  const routes = {'/api/indicators': [since], '/api/bars': bars, '/api/series': lines};
+  const asked = (calls: {path: string; body: unknown}[]) => calls.filter(c => c.path === '/api/series').map(c => (c.body as {items: {expr: string}[]}).items[0]!.expr);
+  const shown = () => screen.getByRole('group', {name: 'Expression'}).querySelector('code')!.textContent;
+  const field = () => screen.getByLabelText('From') as HTMLInputElement;
+
+  it('is written in quotes in what the chart asks for, at its default where the chart was saved without it', async () => {
+    const {calls} = await open(routes, {indicators: [{uid: 's', id: 'since', params: {period: 20}}]});
+    await waitFor(() => expect(asked(calls).at(-1)).toBe("SINCE('2026-01-01 00:00', 20)"));
+  });
+
+  it('has a field for a date and a time, which the expression follows and Apply sends', async () => {
+    const {user, calls} = await open(routes, {indicators: [{uid: 's', id: 'since', params: {from: '2026-10-01 09:30', period: 20}}]});
+    await waitFor(() => expect(asked(calls).at(-1)).toBe("SINCE('2026-10-01 09:30', 20)"));
+    await user.click(await screen.findByRole('button', {name: 'SMA(20)'}));
+    expect(field().type).toBe('datetime-local');
+    expect(field().value).toBe('2026-10-01T09:30');
+    // What the page writes into the field has the letter between its halves, as a field of this
+    // kind is written. This reads what was written, since the page here also takes a space.
+    expect(field().getAttribute('value')).toBe('2026-10-01T09:30');
+    fireEvent.change(field(), {target: {value: '2026-11-02T14:05'}});
+    expect(field().value).toBe('2026-11-02T14:05');
+    expect(shown()).toBe("SINCE('2026-11-02 14:05', 20)");
+    // Typed and not applied: the chart has asked for what it was opened with.
+    expect(asked(calls).at(-1)).toBe("SINCE('2026-10-01 09:30', 20)");
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    await waitFor(() => expect(asked(calls).at(-1)).toBe("SINCE('2026-11-02 14:05', 20)"));
   });
 });

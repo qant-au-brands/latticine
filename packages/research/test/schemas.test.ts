@@ -48,6 +48,7 @@ const VALIDATOR_ONLY: [RegExp, string][] = [
   [/must be between min and max/, "a parameter's default lies in its range"],
   [/an integer parameter needs whole numbers/, "an integer parameter's default, min and max are whole"],
   [/must be one of the options/, "a choice parameter's default is one of its options"],
+  [/is not a date and time that exists$/, "a time parameter's default is a day and a time that exist"],
   [/is used twice/, 'keys are not repeated'],
   [/names no parameter/, 'a "$key" in construct names a parameter'],
   [/names no numeric parameter/, 'a rule names numeric parameters, and so does a level at a setting'],
@@ -183,6 +184,7 @@ describe('each rule only a validator can check', () => {
     [indicator, firstParam(rsi, {default: 5000})],
     [indicator, firstParam(rsi, {default: 14.5})],
     [indicator, {...abands, params: abands.params.map((p, i) => (i === choice ? {...p, default: 'not an option'} : p))}],
+    [indicator, {...rsi, params: [...rsi.params, {key: 'from', label: 'From', type: 'time', default: '2026-02-30 09:30'}]}],
     [indicator, {...macd, params: [...macd.params, macd.params[0]!]}],
     [indicator, {...rsi, construct: ['$nope']}],
     [indicator, {...ao, rules: [{less: ['short', 'smoothing']}]}],
@@ -291,6 +293,31 @@ describe('the cases the review found', () => {
     for (const change of spoiled) {
       expect(indicator.bySchema(middle(change)), JSON.stringify(change)).toBe(false);
       expect(indicator.faults(middle(change)), JSON.stringify(change)).toHaveLength(1);
+    }
+  });
+
+  it('a parameter that is a date and time is refused by both unless its default is one, written to the minute, and it has no other field', () => {
+    type Doc = {params: Record<string, Json>[]} & Record<string, Json>;
+    const rsi = read('packages/ta/indicators/rsi.json') as Doc;
+    const from: Record<string, Json> = {key: 'from', label: 'From', type: 'time', default: '2026-10-01 09:30'};
+    const withTime = (change: Record<string, Json> = {}): Doc => ({...rsi, params: [...rsi.params, {...from, ...change}]});
+    expect(indicator.bySchema(withTime())).toBe(true);
+    expect(indicator.faults(withTime())).toEqual([]);
+    const spoiled: Record<string, Json>[] = [
+      {default: '2026-10-01'},
+      {default: '2026-10-01T09:30'},
+      {default: '2026-10-01 09:30:00'},
+      {default: '0026-10-01 09:30'},
+      {default: 20261001},
+      {default: null},
+      {min: 0},
+      {max: 1},
+      {step: 1},
+      {options: ['2026-10-01 09:30']},
+    ];
+    for (const change of spoiled) {
+      expect(indicator.bySchema(withTime(change)), JSON.stringify(change)).toBe(false);
+      expect(indicator.faults(withTime(change)), JSON.stringify(change)).toHaveLength(1);
     }
   });
 

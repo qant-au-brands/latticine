@@ -1,4 +1,4 @@
-import {type Calendar, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES, atLeast} from '@latticine/core';
+import {type Calendar, instantOnClock, resample, type SessionBars, type Timeframe, TIMEFRAME_SECONDS, TIMEFRAMES, atLeast} from '@latticine/core';
 import {type BarInput, brokenRule, findIndicator, hasIndicator, type IndicatorDef, type OutputKind, type ParamValue} from '@latticine/ta';
 import {asOf, type Frame, gather, type Source} from '../frame/frame.ts';
 import {barCloses} from '../frame/time.ts';
@@ -489,7 +489,9 @@ class Evaluator {
       const arg: Arg = !given.name || known ? given : {value: compared(given)};
       const key = arg.name;
       // Leaving the parameters at their defaults and naming only the input is fine: MACD(XAUUSD).
-      const notANumber = !key && arg.value.type !== 'number' && !(arg.value.type === 'unary' && arg.value.op === '-') && def.params[position]?.type !== 'choice';
+      // A date and time is written in quotes, as the full name of a column is: where a setting that is one is due, quoted text is the setting.
+      const quotedTime = def.params[position]?.type === 'time' && arg.value.type === 'column';
+      const notANumber = !key && arg.value.type !== 'number' && !(arg.value.type === 'unary' && arg.value.op === '-') && def.params[position]?.type !== 'choice' && !quotedTime;
       if (key === 'input' || (!key && position >= def.params.length) || (notANumber && !input)) {
         if (input) throw new ExprError(`${def.name} takes one input`, arg.value.at);
         input = arg;
@@ -515,13 +517,13 @@ class Evaluator {
     let onAxis = true;
     const inputValue = input ? this.eval(input.value) : undefined;
     const inputLabel = !input ? [] : inputValue!.type === 'series' && !['number', 'column', 'name', 'field', 'shift'].includes(input.value.type) ? [inputValue!.outputs[0]!.label] : [this.#describe(input.value)];
-    const label = `${def.id.toUpperCase().replace(/-/g, '_')}(${[...def.params.map(p => String(params[p.key])), ...inputLabel].join(', ')})`;
+    const label = `${def.id.toUpperCase().replace(/-/g, '_')}(${[...def.params.map(p => (p.type === 'time' ? `'${params[p.key]}'` : String(params[p.key]))), ...inputLabel].join(', ')})`;
     if (inputValue === undefined || inputValue.type === 'bars') {
       const scope = inputValue?.type === 'bars' ? inputValue.scope : null;
       if (!scope) this.readsOwnPrices = true;
       const bars = scope?.bars ?? this.#ctx.frame.bars;
       const own = new Map(def.outputs.map(o => [o.key, new Float64Array(bars.t.length).fill(NaN)]));
-      const step = def.create(params);
+      const step = def.create(params, this.#ctx.source.calendar.timezone);
       this.#timed(node, bars.t.length, i => store(own, i, i - 1, step(barAt(bars, i))));
       for (const o of def.outputs) values.set(o.key, scope?.index ? gather(own.get(o.key)!, scope.index) : own.get(o.key)!);
       onAxis = !scope || this.#isAxisInstrument(scope);
@@ -571,6 +573,17 @@ class Evaluator {
       const match = name && param.options.find(o => o.toLowerCase() === name.toLowerCase());
       if (!match) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be one of ${param.options.join(', ')}`, node.at);
       return match;
+    }
+    if (param.type === 'time') {
+      const about = `${def.name}'s ${param.label.toLowerCase()}`;
+      if (node.type !== 'column') throw new ExprError(`${about} must be a date and time in quotes, such as '${param.default}'`, node.at);
+      try {
+        // It is kept as it is written. It is read here to refuse what the clock of the chart's exchange never shows.
+        instantOnClock(node.name, this.#ctx.source.calendar.timezone);
+      } catch (e) {
+        throw new ExprError(`${about}: ${(e as Error).message}`, node.at);
+      }
+      return node.name;
     }
     const value = node.type === 'number' ? node.value : node.type === 'unary' && node.op === '-' && node.of.type === 'number' ? -node.of.value : NaN;
     if (Number.isNaN(value)) throw new ExprError(`${def.name}'s ${param.label.toLowerCase()} must be a number written out, such as ${param.default}`, node.at);
@@ -900,7 +913,7 @@ export const FUNCTIONS: Record<string, FunctionSpec> = {
 };
 
 function barAt(b: SessionBars, i: number): BarInput {
-  return {open: b.o[i]!, high: b.h[i]!, low: b.l[i]!, close: b.c[i]!, volume: b.v[i]!, day: b.d[i]!};
+  return {open: b.o[i]!, high: b.h[i]!, low: b.l[i]!, close: b.c[i]!, volume: b.v[i]!, day: b.d[i]!, time: b.t[i]!};
 }
 
 function shift(values: Float64Array, bars: number): Float64Array {

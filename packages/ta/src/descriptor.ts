@@ -1,4 +1,5 @@
 import {readdirSync, readFileSync} from 'node:fs';
+import {instantOnClock} from '@latticine/core';
 import * as library from 'trading-signals';
 import * as own from './own/index.ts';
 
@@ -35,8 +36,14 @@ export type IndicatorGroup = (typeof INDICATOR_GROUPS)[number];
 
 export type ParamDescriptor =
   | {key: string; label: string; type: 'integer' | 'number'; default: number; min: number; max: number; step?: number}
-  | {key: string; label: string; type: 'choice'; default: string; options: string[]};
+  | {key: string; label: string; type: 'choice'; default: string; options: string[]}
+  | {key: string; label: string; type: 'time'; default: string};
 
+/**
+ * What a setting is given as. A date and time is its text, written to the minute as
+ * `2026-01-31 09:30` and read on the clock of the chart's exchange, or the instant it stands for
+ * in UTC seconds. The class is handed the instant (see {@link instantiate}).
+ */
 export type ParamValue = number | string;
 
 /**
@@ -163,6 +170,7 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KEY = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const NUMBER_FIELDS = new Set(['key', 'label', 'type', 'default', 'min', 'max', 'step']);
 const CHOICE_FIELDS = new Set(['key', 'label', 'type', 'default', 'options']);
+const TIME_FIELDS = new Set(['key', 'label', 'type', 'default']);
 const OUTPUT_FIELDS = new Set(['key', 'label', 'from', 'when', 'style', 'kind', 'pane', 'ahead', 'behind', 'hidden', 'lookAhead']);
 /** The furthest from its own bar that a file can draw a line. */
 const MAX_SHIFT = 1000;
@@ -197,7 +205,7 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
     o.params.forEach((p: Record<string, unknown>, i) => {
       const at = `.params[${i}]`;
       if (typeof p !== 'object' || p === null || Array.isArray(p)) return fault(at, 'must be an object');
-      const fields = p.type === 'choice' ? CHOICE_FIELDS : NUMBER_FIELDS;
+      const fields = p.type === 'choice' ? CHOICE_FIELDS : p.type === 'time' ? TIME_FIELDS : NUMBER_FIELDS;
       for (const k of Object.keys(p)) if (!fields.has(k)) fault(`${at}.${k}`, 'is not a known field');
       if (typeof p.key !== 'string' || !KEY.test(p.key)) fault(`${at}.key`, 'must be a word of letters and digits');
       else if (keys.has(p.key)) fault(`${at}.key`, `${p.key} is used twice`);
@@ -215,7 +223,17 @@ export function checkDescriptor(d: unknown, where = 'indicator'): string[] {
         if (!Array.isArray(p.options) || p.options.length === 0 || !p.options.every(x => typeof x === 'string')) fault(`${at}.options`, 'must be a list of names');
         else if (!p.options.includes(p.default as string)) fault(`${at}.default`, 'must be one of the options');
         if (typeof p.key === 'string' && Array.isArray(p.options)) choices.set(p.key, p.options as string[]);
-      } else fault(`${at}.type`, "must be 'integer', 'number' or 'choice'");
+      } else if (p.type === 'time') {
+        if (typeof p.default !== 'string') fault(`${at}.default`, 'must be a date and time written as 2026-01-31 09:30');
+        else {
+          try {
+            // Read on the clock of UTC, which shows every time: a clock that goes forward passes over an hour of its own.
+            instantOnClock(p.default, 'UTC');
+          } catch (e) {
+            fault(`${at}.default`, (e as Error).message);
+          }
+        }
+      } else fault(`${at}.type`, "must be 'integer', 'number', 'choice' or 'time'");
     });
 
   if (o.rules !== undefined) {
@@ -438,11 +456,21 @@ export interface IndicatorInstance {
   getSignal?(): {state: string; hasChanged: boolean};
 }
 
-/** A new instance of the descriptor's class, built from the parameters (defaults filled in). */
-export function instantiate(d: IndicatorDescriptor, params: Record<string, ParamValue> = {}): IndicatorInstance {
+/**
+ * A new instance of the descriptor's class, built from the parameters (defaults filled in).
+ *
+ * A date and time among them is handed to the class as an instant in UTC seconds, which is what
+ * the time of a bar is. Its text is read on the clock of `zone`, the time zone of the chart's
+ * exchange, and on the clock of UTC where none is given. A number is taken to be the instant.
+ */
+export function instantiate(d: IndicatorDescriptor, params: Record<string, ParamValue> = {}, zone = 'UTC'): IndicatorInstance {
   const full = {...Object.fromEntries(d.params.map(p => [p.key, p.default])), ...params};
   const broken = brokenRule(d, full);
   if (broken) throw new Error(broken);
+  for (const p of d.params) {
+    const given = full[p.key];
+    if (p.type === 'time' && typeof given === 'string') full[p.key] = instantOnClock(given, zone);
+  }
   const cls = classNamed(d.class);
   if (!cls) throw new Error(`${d.class} is not an indicator class`);
   return new cls(...(d.construct.map(v => build(v, full)) as never[])) as IndicatorInstance;

@@ -1,9 +1,10 @@
 {
-  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, the least squares line, and the mark on a value that reads the next bar.",
+  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, the least squares line, a date and time among the settings of an indicator, and the mark on a value that reads the next bar.",
   "tests": [
     "packages/research/test/expr.test.ts",
     "packages/research/test/correlation.test.ts",
-    "packages/research/test/perfect.test.ts"
+    "packages/research/test/perfect.test.ts",
+    "packages/research/test/timeSetting.test.ts"
   ],
   "faults": [
     {
@@ -482,6 +483,60 @@
       "file": "packages/research/src/expr/evaluate.ts",
       "old": "    check: ([p, lag]) => (lag! < p! ? undefined : 'the lag must be shorter than the period'),\n    // It reads the window once",
       "new": "    check: ([p, lag]) => (lag! <= p! ? undefined : 'the lag must be shorter than the period'),\n    // It reads the window once"
+    },
+    {
+      "name": "quoted text where a date and time is due is taken for the input",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "def.params[position]?.type !== 'choice' && !quotedTime;",
+      "new": "def.params[position]?.type !== 'choice';"
+    },
+    {
+      "name": "a date and time is shown without its quotes",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "(p.type === 'time' ? `'${params[p.key]}'` : String(params[p.key]))",
+      "new": "(p.type === 'time' ? String(params[p.key]) : String(params[p.key]))"
+    },
+    {
+      "name": "an indicator is run without the clock of the chart's exchange",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "const step = def.create(params, this.#ctx.source.calendar.timezone);",
+      "new": "const step = def.create(params);"
+    },
+    {
+      "name": "a date and time in an expression is not read before it is used",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "        instantOnClock(node.name, this.#ctx.source.calendar.timezone);\n",
+      "new": ""
+    },
+    {
+      "name": "a date and time in an expression is read on the clock of UTC",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "        instantOnClock(node.name, this.#ctx.source.calendar.timezone);\n",
+      "new": "        instantOnClock(node.name, 'UTC');\n"
+    },
+    {
+      "name": "a number is read where a date and time is due",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "if (node.type !== 'column') throw new ExprError(`${about} must be a date and time in quotes",
+      "new": "if (node.type === 'call') throw new ExprError(`${about} must be a date and time in quotes"
+    },
+    {
+      "name": "the bars of an expression are given without their time",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "day: b.d[i]!, time: b.t[i]!};",
+      "new": "day: b.d[i]!, time: 0};"
+    },
+    {
+      "name": "the columns of a frame are run without the clock of its exchange",
+      "file": "packages/research/src/frame/frame.ts",
+      "old": "const outputs = computeIndicator(def, params, bars, zone);",
+      "new": "const outputs = computeIndicator(def, params, bars);"
+    },
+    {
+      "name": "an indicator on another instrument reads a date and time on that instrument's clock",
+      "file": "packages/research/src/frame/frame.ts",
+      "old": "...indicatorColumns(rb, ref.indicators ?? [], source.calendar.timezone)]) {",
+      "new": "...indicatorColumns(rb, ref.indicators ?? [], rs.calendar.timezone)]) {"
     }
   ]
 }

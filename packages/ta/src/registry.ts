@@ -10,7 +10,7 @@ import {
 } from './descriptor.ts';
 import {type Reading, readingValue} from './reading.ts';
 
-/** One bar as an indicator sees it. `day` is the trading day from the chart's calendar. */
+/** One bar as an indicator sees it. `day` is the trading day from the chart's calendar, and `time` the instant the bar opened, in UTC seconds. */
 export interface BarInput {
   open: number;
   high: number;
@@ -18,6 +18,7 @@ export interface BarInput {
   close: number;
   volume: number;
   day: number;
+  time: number;
 }
 
 export type ParamDef = ParamDescriptor;
@@ -57,8 +58,8 @@ export interface IndicatorDef {
   /** The bar fields it reads, from the class: 'price' (one series, the close by default), 'volume', or a candle shape such as 'high-low-close'. */
   input: string;
   descriptor: IndicatorDescriptor;
-  /** Runs on the bars. */
-  create(params: Record<string, ParamValue>): Stepper;
+  /** Runs on the bars. `zone` is the time zone of the chart's exchange, on whose clock a date and time among the settings is read: UTC where none is given. */
+  create(params: Record<string, ParamValue>, zone?: string): Stepper;
   /** Runs on any single series. Only for indicators whose input is 'price' or 'volume'. */
   createSeries(params: Record<string, ParamValue>): SeriesStepper;
 }
@@ -136,8 +137,8 @@ export function defineIndicator(d: IndicatorDescriptor): IndicatorDef {
     outputs,
     input,
     descriptor: d,
-    create: params => {
-      const indicator = instantiate(d, params);
+    create: (params, zone) => {
+      const indicator = instantiate(d, params, zone);
       const read = reader(d, withReading, params);
       const pick = input === 'price' ? (b: BarInput) => b.close : input === 'volume' ? (b: BarInput) => b.volume : (b: BarInput) => b;
       return bar => read(indicator, indicator.add(pick(bar)));

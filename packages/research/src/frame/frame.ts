@@ -106,12 +106,13 @@ function toFloat(values: ArrayLike<number | null>): Float64Array {
   return out;
 }
 
-function indicatorColumns(bars: SessionBars, refs: IndicatorRef[]): {name: string; values: Float64Array; source: string; lookAhead?: 1}[] {
+/** `zone` is the time zone of the frame's exchange: a date and time among the settings of an indicator is read on its clock, whichever bars the indicator runs on. */
+function indicatorColumns(bars: SessionBars, refs: IndicatorRef[], zone: string): {name: string; values: Float64Array; source: string; lookAhead?: 1}[] {
   const out: {name: string; values: Float64Array; source: string; lookAhead?: 1}[] = [];
   for (const ref of refs) {
     const def = findIndicator(ref.id);
     const params = {...defaultParams(def), ...ref.params};
-    const outputs = computeIndicator(def, params, bars);
+    const outputs = computeIndicator(def, params, bars, zone);
     for (const o of def.outputs) {
       out.push({name: indicatorName(ref, o.key), values: toFloat(outputs[o.key]!), source: `${def.name} (${def.params.map(p => `${p.label} ${params[p.key]}`).join(', ')})`, ...(o.lookAhead ? {lookAhead: o.lookAhead} : {})});
     }
@@ -177,7 +178,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
   };
 
   for (const c of priceColumns(bars)) add({...c, kind: 'price', source: `${source.symbol} ${spec.timeframe}`});
-  for (const c of indicatorColumns(bars, spec.indicators ?? [])) add({...c, kind: 'indicator'});
+  for (const c of indicatorColumns(bars, spec.indicators ?? [], source.calendar.timezone)) add({...c, kind: 'indicator'});
 
   const wanted = spec.session ?? (Object.keys(SESSION_FEATURES) as SessionFeature[]);
   if (wanted.length > 0) {
@@ -198,7 +199,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     const {index, report} = asOf(close, frameSpan, barCloses(hb, source.calendar, higher.timeframe), Infinity, higher.timeframe);
     joins.push(report);
     const from = `${source.symbol} ${higher.timeframe}, as of its last closed bar`;
-    for (const c of [...priceColumns(hb), ...indicatorColumns(hb, higher.indicators ?? [])]) {
+    for (const c of [...priceColumns(hb), ...indicatorColumns(hb, higher.indicators ?? [], source.calendar.timezone)]) {
       add({name: `${higher.timeframe}.${c.name}`, kind: 'higher', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});
     }
   }
@@ -212,7 +213,7 @@ export function buildFrame(source: Source, spec: FrameSpec): Frame {
     const {index, report} = asOf(close, frameSpan, barCloses(rb, rs.calendar, tf), maxAge, rs.symbol);
     joins.push(report);
     const from = `${rs.symbol} ${tf} on its own calendar (${rs.calendar.id}), as of its last closed bar`;
-    for (const c of [...priceColumns(rb), ...indicatorColumns(rb, ref.indicators ?? [])]) {
+    for (const c of [...priceColumns(rb), ...indicatorColumns(rb, ref.indicators ?? [], source.calendar.timezone)]) {
       add({name: `${rs.symbol}.${c.name}`, kind: 'reference', source: from, values: gather(c.values, index), ...(c.lookAhead ? {lookAhead: c.lookAhead} : {})});
     }
   }

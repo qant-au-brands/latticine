@@ -41,7 +41,8 @@ const PRICE_INPUTS = ['close', 'open', 'high', 'low', 'volume', 'hl2', 'hlc3', '
 /** The expression an item stands for: `RSI(14)`, `SMA(20, H4)`, or the typed expression. */
 function itemExpr(item: IndicatorInstance, info: IndicatorInfo | undefined): string {
   if (item.id === EXPR) return item.expr ?? '';
-  const args = (info?.params ?? []).map(p => String(item.params[p.key] ?? p.default));
+  // A date and time is written in quotes, which is how an expression reads one.
+  const args = (info?.params ?? []).map(p => (p.type === 'time' ? `'${item.params[p.key] ?? p.default}'` : String(item.params[p.key] ?? p.default)));
   if (item.input?.trim()) args.push(item.input.trim());
   return `${item.id.toUpperCase().replace(/-/g, '_')}(${args.join(', ')})`;
 }
@@ -486,6 +487,13 @@ function ItemEditor({item, def, listId, error, onApply, onClose}: EditorProps) {
                   value={String(draft.params[p.key] ?? p.default)}
                   onChange={v => setDraft({...draft, params: {...draft.params, [p.key]: v}})}
                   options={p.options!.map(o => ({value: o, label: o}))}
+                />
+              ) : p.type === 'time' ? (
+                // The field holds `2026-01-31T09:30` and the setting the same with a space, as it is written in an expression.
+                <input
+                  type="datetime-local"
+                  value={String(draft.params[p.key] ?? p.default).replace(' ', 'T')}
+                  onChange={e => setDraft({...draft, params: {...draft.params, [p.key]: e.target.value.replace('T', ' ')}})}
                 />
               ) : (
                 <NumberField

@@ -5,12 +5,14 @@ import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
 import {titleCase} from '@latticine/core';
 import {
+  type BarInput,
   brokenRule,
   checkDescriptor,
   computeIndicator,
   defaultParams,
   defineIndicator,
   type IndicatorDescriptor,
+  type IndicatorDef,
   indicators,
   instantiate,
   loadDescriptors,
@@ -77,18 +79,22 @@ describe('indicator descriptors', () => {
   it('has no setting that changes nothing', () => {
     // Each setting is moved to a few other values in its range: its ends, its middle and around
     // its default. One of them must change an output or the reading, or the setting is offered
-    // for nothing. A value a rule refuses changes nothing.
+    // for nothing. A value a rule refuses changes nothing. A date and time is moved to two moments
+    // inside the bars, which begin with 1970 and run for 25 days.
+    const INSIDE = ['1970-01-05 00:00', '1970-01-15 12:00'];
     const dead: string[] = [];
     for (const def of indicators()) {
       const defaults = defaultParams(def);
       const base = JSON.stringify(computeIndicator(def, defaults, bars));
       for (const p of def.params) {
-        const others =
+        const others: ParamValue[] =
           p.type === 'choice'
             ? p.options.filter(o => o !== p.default)
-            : [p.min, p.max, (p.min + p.max) / 2, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
-                .map(v => (p.type === 'integer' ? Math.round(v) : v))
-                .filter((v, i, all) => v !== p.default && v >= p.min && v <= p.max && all.indexOf(v) === i);
+            : p.type === 'time'
+              ? INSIDE.filter(t => t !== p.default)
+              : [p.min, p.max, (p.min + p.max) / 2, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
+                  .map(v => (p.type === 'integer' ? Math.round(v) : v))
+                  .filter((v, i, all) => v !== p.default && v >= p.min && v <= p.max && all.indexOf(v) === i);
         const moved = others.some(v => {
           try {
             return JSON.stringify(computeIndicator(def, {...defaults, [p.key]: v}, bars)) !== base;
@@ -110,7 +116,8 @@ describe('indicator descriptors', () => {
     let runs = 0;
     for (const def of indicators()) {
       for (const p of def.params) {
-        if (p.type === 'choice') continue;
+        // A choice and a date and time have no ends.
+        if (p.type === 'choice' || p.type === 'time') continue;
         for (const [end, value] of [
           ['lowest', p.min],
           ['highest', p.max],
@@ -526,7 +533,7 @@ describe('an output worked from another output', () => {
     expect(second.ended).toEqual([null, null, 0]);
     // Two runs side by side do not share what they remember either.
     const [a, b] = [ending.create({}), ending.create({})];
-    const bar = ([high, low]: [number, number]) => ({open: 5, high, low, close: 5, volume: 1000, day: 20260105});
+    const bar = ([high, low]: [number, number]) => ({open: 5, high, low, close: 5, volume: 1000, day: 20260105, time: 0});
     expect([[10, 0], [9, 1]].map(r => a(bar(r as [number, number])))).toEqual([null, {value: 1, ended: NaN}]);
     expect([[10, 0], [12, -2]].map(r => b(bar(r as [number, number])))).toEqual([null, {value: 0, ended: NaN}]);
     expect(a(bar([12, -2]))).toEqual({value: 0, ended: 1});
@@ -735,6 +742,82 @@ describe('an output kept off the chart', () => {
       'ichimoku.lagging behind $displacement',
     ]);
     expect(indicators().filter(d => d.descriptor.fills?.some(f => f.tones)).map(d => d.id)).toEqual(['ichimoku']);
+  });
+});
+
+// A setting was a number or one of a list of names, so an indicator could not be told a moment
+// to begin from, and a class was given each bar without its time. A date and time is a third
+// kind of setting, and every bar brings the instant it opened.
+describe('a setting that is a date and time', () => {
+  const sma = JSON.parse(readFileSync(new URL('../indicators/sma.json', import.meta.url), 'utf8')) as IndicatorDescriptor;
+  const from = {key: 'from', label: 'From', type: 'time', default: '2026-10-01 09:30'};
+  const made = (param: object = from, construct: unknown[] = sma.construct) => ({...sma, id: 'since', params: [...sma.params, param], construct}) as IndicatorDescriptor;
+  const utc = (year: number, month: number, day: number, hour: number, minute: number) => Date.UTC(year, month - 1, day, hour, minute) / 1000;
+
+  it('is accepted with its default, and is among the settings as the others are', () => {
+    expect(checkDescriptor(made())).toEqual([]);
+    const def = defineIndicator(made());
+    expect(def.params.map(p => [p.key, p.type])).toEqual([
+      ['period', 'integer'],
+      ['from', 'time'],
+    ]);
+    expect(defaultParams(def)).toEqual({period: 20, from: '2026-10-01 09:30'});
+    // This class does not read it, so the indicator gives what it gave without it.
+    const plain = defineIndicator(sma);
+    expect(computeIndicator(def, defaultParams(def), bars)).toEqual(computeIndicator(plain, defaultParams(plain), bars));
+  });
+
+  it('is handed to the class as the instant the clock of the exchange shows it, in seconds', () => {
+    // A moving average keeps the one number it is built with, which shows what a class is handed.
+    const built = (params: Record<string, ParamValue> = {}, zone?: string) => (instantiate(made(from, ['$from']), params, zone) as unknown as {interval: number}).interval;
+    expect(built()).toBe(utc(2026, 10, 1, 9, 30));
+    expect(built({}, 'UTC')).toBe(utc(2026, 10, 1, 9, 30));
+    expect(built({}, 'America/New_York')).toBe(utc(2026, 10, 1, 13, 30));
+    expect(built({from: '2026-12-01 09:30'}, 'America/New_York')).toBe(utc(2026, 12, 1, 14, 30));
+    expect(built({from: '2026-12-01 09:30'}, 'Asia/Tokyo')).toBe(utc(2026, 12, 1, 0, 30));
+    // An instant given as a number is handed on as it is.
+    expect(built({from: 1_800_000_000}, 'America/New_York')).toBe(1_800_000_000);
+  });
+
+  it('is read on the clock the indicator is run with, by each way of running it', () => {
+    // New York's clocks go forward over 02:30 on 8 March 2026: that time is refused on its clock and taken on any other.
+    const skipped = {from: '2026-03-08 02:30'};
+    const refusal = '2026-03-08 02:30 is not on the clock of America/New_York, which goes forward over it';
+    const def = defineIndicator(made());
+    expect(() => instantiate(made(), skipped, 'America/New_York')).toThrow(refusal);
+    expect(() => def.create(skipped, 'America/New_York')).toThrow(refusal);
+    expect(() => computeIndicator(def, skipped, bars, 'America/New_York')).toThrow(refusal);
+    for (const zone of [undefined, 'UTC', 'Asia/Tokyo']) {
+      expect(() => def.create(skipped, zone), String(zone)).not.toThrow();
+      expect(computeIndicator(def, skipped, bars, zone), String(zone)).toEqual(computeIndicator(def, {}, bars));
+    }
+  });
+
+  it('is refused with a default that is no date and time, and with a field of another kind of setting', () => {
+    const faults = (param: object) => checkDescriptor(made(param));
+    const written = '.params[1].default: must be a date and time written as 2026-01-31 09:30';
+    expect(faults({...from, default: '2026-02-30 09:30'})).toEqual([expect.stringContaining('.params[1].default: 2026-02-30 09:30 is not a date and time that exists')]);
+    expect(faults({...from, default: '2026-10-01'})).toEqual([expect.stringContaining(".params[1].default: '2026-10-01' is not a date and time written as 2026-01-31 09:30")]);
+    for (const given of [20261001, null, true]) expect(faults({...from, default: given}), String(given)).toEqual([expect.stringContaining(written)]);
+    expect(faults({key: 'from', label: 'From', type: 'time'})).toEqual([expect.stringContaining(written)]);
+    for (const field of ['min', 'max', 'step', 'options']) expect(faults({...from, [field]: 1}), field).toEqual([expect.stringContaining(`.params[1].${field}: is not a known field`)]);
+    expect(faults({...from, type: 'date'})).toEqual([expect.stringContaining(".params[1].type: must be 'integer', 'number', 'choice' or 'time'")]);
+  });
+
+  it('is not a number: a rule cannot name it, and a line is not drawn ahead of its bar by it', () => {
+    expect(checkDescriptor({...made(), rules: [{less: ['period', 'from']}]} as IndicatorDescriptor)).toEqual([expect.stringContaining('from names no numeric parameter')]);
+    expect(checkDescriptor({...made(), outputs: [{...sma.outputs[0]!, ahead: '$from'}]} as IndicatorDescriptor)).toEqual([expect.stringContaining('names no whole-number parameter')]);
+  });
+});
+
+describe('the bars a class is given', () => {
+  it('each have the instant the bar opened, in UTC seconds, with the rest of the bar', () => {
+    const sma = indicators().find(d => d.id === 'sma')!;
+    const seen: BarInput[] = [];
+    const def: IndicatorDef = {...sma, create: () => bar => (seen.push(bar), null)};
+    computeIndicator(def, {}, bars);
+    expect(seen.map(b => b.time)).toEqual(bars.t);
+    expect(seen[7]).toEqual({open: bars.o[7], high: bars.h[7], low: bars.l[7], close: bars.c[7], volume: bars.v[7], day: bars.d[7], time: 7 * 3600});
   });
 });
 

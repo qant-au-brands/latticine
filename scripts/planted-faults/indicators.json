@@ -1,12 +1,13 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
     "packages/ta/test/descriptors.test.ts",
     "packages/research/test/expr.test.ts",
     "packages/ui/test/panes.test.ts",
-    "packages/research/test/schemas.test.ts"
+    "packages/research/test/schemas.test.ts",
+    "packages/core/test/time.test.ts"
   ],
   "faults": [
     {
@@ -788,6 +789,120 @@
       "file": "packages/ta/indicators/ichimoku.json",
       "old": "      ],\n      \"tones\": [\n        \"up\",\n        \"down\"\n      ]\n",
       "new": "      ]\n"
+    },
+    {
+      "name": "a date and time may have a year that begins with 0",
+      "file": "packages/core/src/time.ts",
+      "old": "const CLOCK_TEXT = /^([1-9]\\d{3})-",
+      "new": "const CLOCK_TEXT = /^(\\d{4})-"
+    },
+    {
+      "name": "a date that does not exist is carried into the next month",
+      "file": "packages/core/src/time.ts",
+      "old": ".slice(0, 16) !== text.replace(' ', 'T'))",
+      "new": ".slice(0, 4) !== text.slice(0, 4))"
+    },
+    {
+      "name": "where the clocks go back a time is the second of the two",
+      "file": "packages/core/src/time.ts",
+      "old": "return Math.min(...instants) / 1000;",
+      "new": "return Math.max(...instants) / 1000;"
+    },
+    {
+      "name": "a time the clocks go forward over is taken",
+      "file": "packages/core/src/time.ts",
+      "old": "if (instants.length === 0) throw",
+      "new": "if (instants.length < 0) throw"
+    },
+    {
+      "name": "the instant a clock shows a time is in milliseconds",
+      "file": "packages/core/src/time.ts",
+      "old": "return Math.min(...instants) / 1000;",
+      "new": "return Math.min(...instants);"
+    },
+    {
+      "name": "the clock is read on one side of the time only",
+      "file": "packages/core/src/time.ts",
+      "old": "tzOffsetMs(wall + DAY_MS, timezone)]);",
+      "new": "tzOffsetMs(wall - DAY_MS, timezone)]);"
+    },
+    {
+      "name": "an instant is taken without asking the clock what it shows then",
+      "file": "packages/core/src/time.ts",
+      "old": ".filter(at => tzOffsetMs(at, timezone) === wall - at);",
+      "new": ".filter(() => true);"
+    },
+    {
+      "name": "a time parameter may have the fields of a number",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "p.type === 'time' ? TIME_FIELDS : NUMBER_FIELDS;",
+      "new": "p.type === 'time' ? NUMBER_FIELDS : NUMBER_FIELDS;"
+    },
+    {
+      "name": "a time parameter's default is not read as a date and time",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "            instantOnClock(p.default, 'UTC');\n",
+      "new": ""
+    },
+    {
+      "name": "a time parameter's default that is not text is read all the same",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (typeof p.default !== 'string') fault(`${at}.default`, 'must be a date and time written as 2026-01-31 09:30');",
+      "new": "if (typeof p.default === 'symbol') fault(`${at}.default`, 'must be a date and time written as 2026-01-31 09:30');"
+    },
+    {
+      "name": "time is not a kind of parameter",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "      } else if (p.type === 'time') {\n",
+      "new": "      } else if (p.type === 'date') {\n"
+    },
+    {
+      "name": "a date and time is handed to the class as its text",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "if (p.type === 'time' && typeof given === 'string')",
+      "new": "if (p.type === 'time' && typeof given === 'number')"
+    },
+    {
+      "name": "a date and time is read on the clock of UTC whatever the exchange",
+      "file": "packages/ta/src/descriptor.ts",
+      "old": "full[p.key] = instantOnClock(given, zone);",
+      "new": "full[p.key] = instantOnClock(given, 'UTC');"
+    },
+    {
+      "name": "an indicator is built without the clock of the exchange",
+      "file": "packages/ta/src/registry.ts",
+      "old": "const indicator = instantiate(d, params, zone);",
+      "new": "const indicator = instantiate(d, params);"
+    },
+    {
+      "name": "the bars are run without the clock of the exchange",
+      "file": "packages/ta/src/compute.ts",
+      "old": "const step = def.create(params, zone);",
+      "new": "const step = def.create(params);"
+    },
+    {
+      "name": "a class is not given the time of the bar",
+      "file": "packages/ta/src/compute.ts",
+      "old": "day: bars.d[i]!, time: bars.t[i]!});",
+      "new": "day: bars.d[i]!, time: 0});"
+    },
+    {
+      "name": "the schema takes a time parameter's default in any shape",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"default\": {\"type\": \"string\", \"pattern\": \"^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$\"}",
+      "new": "\"default\": {\"type\": \"string\"}"
+    },
+    {
+      "name": "the schema takes any other field in a time parameter",
+      "file": "schemas/indicator.schema.json",
+      "old": "          \"additionalProperties\": false,\n          \"required\": [\"key\", \"label\", \"type\", \"default\"],\n",
+      "new": "          \"additionalProperties\": true,\n          \"required\": [\"key\", \"label\", \"type\", \"default\"],\n"
+    },
+    {
+      "name": "the schema has no time parameter",
+      "file": "schemas/indicator.schema.json",
+      "old": "\"type\": {\"const\": \"time\"},",
+      "new": "\"type\": {\"const\": \"date\"},"
     }
   ]
 }

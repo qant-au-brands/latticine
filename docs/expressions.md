@@ -29,7 +29,9 @@ with a Copy button, to take the indicator as set up into an analysis or another 
 
 - **Parameters** come first, in order, and may be left off from the end: `MACD(12, 26, 9)`,
   `MACD(12)`, `MACD()`. They can be named in any order: `MACD(slow = 30)`. A parameter is a
-  constant; a choice parameter takes the choice's name, `ABANDS(smoothing = EMA)`.
+  constant; a choice parameter takes the choice's name, `ABANDS(smoothing = EMA)`. A parameter
+  that is a date and time is written in quotes, to the minute, as `'2026-10-01 09:30'`, and is
+  read on the clock of the chart's exchange.
 - **The input** comes after the parameters, or is named `input =`. With no parameters given, the
   input can come first: `ATR(XAUUSD)`.
   - An indicator that reads one series (most of the moving averages and oscillators) takes any

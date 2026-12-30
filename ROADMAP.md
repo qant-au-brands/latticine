@@ -88,7 +88,7 @@ The indicators that are thin today are finished, and the most useful missing one
 | Step | What it delivers |
 |---|---|
 | 1.1 | In place: a copyable expression in each indicator's settings box, updated as the fields change |
-| 1.2 | Descriptor additions: a time parameter, the bar's time as an input, horizontal reference levels, and shading between two outputs. In place: the reference levels, drawn across an oscillator's pane, and the shading, drawn between the lines of a band |
+| 1.2 | In place: descriptor additions. A time parameter, which is a date and time on the clock of the chart's exchange, with a field of its own in the settings box; the bar's time as an input; horizontal reference levels, drawn across an oscillator's pane; and shading between two outputs, drawn between the lines of a band |
 | 1.3 | In place: Ichimoku Cloud in full, with its displacement as a setting, the lagging span, the cloud shaded in two tones, the spans drawn ahead of the last bar, columns for the cloud under each bar that never look ahead, and a reading of the close against that cloud. A line of any indicator can be drawn ahead of its bar or behind it, in room the chart keeps after its last bar, and the shading between two lines that cross can be in two tones |
 | 1.4 | In place: Choppiness Index levels, as settings, with trending and choppy outputs; Squeeze Momentum with an output for the bar the squeeze releases; Elder-Ray with its average shown, drawn over the price |
 | 1.5 | Anchored VWAP: anchored to a date and time, to the start of each session, week or month, or to the highest high or lowest low of N bars, with deviation bands |

@@ -8,11 +8,12 @@ import type {IndicatorDef} from './registry.ts';
  */
 export type IndicatorOutputs = Record<string, (number | null)[]>;
 
-export function computeIndicator(def: IndicatorDef, params: Record<string, ParamValue>, bars: SessionBars): IndicatorOutputs {
-  const step = def.create(params);
+/** `zone` is the time zone of the exchange the bars are of, for a date and time among the settings (see the indicator's `create`). */
+export function computeIndicator(def: IndicatorDef, params: Record<string, ParamValue>, bars: SessionBars, zone?: string): IndicatorOutputs {
+  const step = def.create(params, zone);
   const outputs: IndicatorOutputs = Object.fromEntries(def.outputs.map(o => [o.key, new Array(bars.t.length).fill(null)]));
   for (let i = 0; i < bars.t.length; i++) {
-    const result = step({open: bars.o[i]!, high: bars.h[i]!, low: bars.l[i]!, close: bars.c[i]!, volume: bars.v[i]!, day: bars.d[i]!});
+    const result = step({open: bars.o[i]!, high: bars.h[i]!, low: bars.l[i]!, close: bars.c[i]!, volume: bars.v[i]!, day: bars.d[i]!, time: bars.t[i]!});
     if (result === null) continue;
     for (const output of def.outputs) {
       const value = result[output.key];

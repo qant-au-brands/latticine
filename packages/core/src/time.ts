@@ -76,3 +76,30 @@ export function toYmd(dateMs: number): number {
 export function ymdToMs(ymd: number): number {
   return Date.UTC(Math.floor(ymd / 10_000), (Math.floor(ymd / 100) % 100) - 1, ymd % 100);
 }
+
+/** A year of four figures that does not begin with 0, which Date.UTC reads as given. */
+const CLOCK_TEXT = /^([1-9]\d{3})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+
+/**
+ * The instant, in UTC seconds, at which the clock of a time zone shows a date and time written to
+ * the minute, as `2026-01-31 09:30`. Bars are held by the instant they open and a person gives a
+ * time by the clock of the exchange: this is the step from one to the other.
+ *
+ * Where the clocks go back a time comes twice, and this is the first of the two. Where they go
+ * forward a time is passed over and never shown. That time, a date that does not exist and text
+ * in another shape are each refused, in a sentence that can be shown as it is.
+ */
+export function instantOnClock(text: string, timezone: string): number {
+  const match = CLOCK_TEXT.exec(text);
+  if (!match) throw new RangeError(`'${text}' is not a date and time written as 2026-01-31 09:30`);
+  const [year, month, day, hour, minute] = match.slice(1).map(Number) as [number, number, number, number, number];
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  // Date.UTC carries what does not fit into the next unit: 30 February into March, 24:00 into the next day.
+  if (new Date(wall).toISOString().slice(0, 16) !== text.replace(' ', 'T')) throw new RangeError(`${text} is not a date and time that exists`);
+  // The clock is ahead of UTC by one of the offsets in force a day either side. An instant is right
+  // when the clock, at that instant, is ahead by the offset the instant was worked with.
+  const offsets = new Set([tzOffsetMs(wall - DAY_MS, timezone), tzOffsetMs(wall + DAY_MS, timezone)]);
+  const instants = [...offsets].map(offset => wall - offset).filter(at => tzOffsetMs(at, timezone) === wall - at);
+  if (instants.length === 0) throw new RangeError(`${text} is not on the clock of ${timezone}, which goes forward over it`);
+  return Math.min(...instants) / 1000;
+}

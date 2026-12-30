@@ -337,6 +337,11 @@ button.primary {
   width: 80px;
 }
 
+/* A date and a time are longer than a number: the field is as wide as the browser draws it. */
+.chip-editor input[type='datetime-local'] {
+  width: auto;
+}
+
 .chip-editor {
   flex-wrap: wrap;
   max-width: min(720px, calc(100vw - 32px));

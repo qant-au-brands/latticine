@@ -65,7 +65,7 @@ export interface BarsResponse {
 export interface ParamInfo {
   key: string;
   label: string;
-  type: 'integer' | 'number' | 'choice';
+  type: 'integer' | 'number' | 'choice' | 'time';
   default: number | string;
   min?: number;
   max?: number;

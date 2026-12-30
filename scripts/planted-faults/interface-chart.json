@@ -1,5 +1,5 @@
 {
-  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, in one colour or in two tones, an output kept off the chart, and where a line drawn ahead of its bar or behind it is put.",
+  "about": "What a chart shows beside its bars: the expression in the settings box of an indicator and what is copied from it, the levels of an indicator in its pane, the shading between two of its lines, in one colour or in two tones, an output kept off the chart, the field of a setting that is a date and time, and where a line drawn ahead of its bar or behind it is put.",
   "tests": [
     "packages/ui/test/chartWindow.test.tsx",
     "packages/ui/test/panes.test.ts"
@@ -232,6 +232,30 @@
       "file": "packages/ui/src/ChartWindow.tsx",
       "old": "def?.outputs.filter(o => o.hidden).map(o => o.key)",
       "new": "def?.outputs.map(o => o.key)"
+    },
+    {
+      "name": "a date and time is asked for without its quotes",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "(p.type === 'time' ? `'${item.params[p.key] ?? p.default}'` : String(",
+      "new": "(p.type === 'date' ? `'${item.params[p.key] ?? p.default}'` : String("
+    },
+    {
+      "name": "a date and time has the field of a number",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "              ) : p.type === 'time' ? (\n",
+      "new": "              ) : p.type === 'date' ? (\n"
+    },
+    {
+      "name": "the field of a date and time keeps the letter between its halves",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "[p.key]: e.target.value.replace('T', ' ')}})}",
+      "new": "[p.key]: e.target.value}})}"
+    },
+    {
+      "name": "the field of a date and time is given the setting as it is written",
+      "file": "packages/ui/src/ChartWindow.tsx",
+      "old": "value={String(draft.params[p.key] ?? p.default).replace(' ', 'T')}",
+      "new": "value={String(draft.params[p.key] ?? p.default)}"
     }
   ]
 }

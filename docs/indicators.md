@@ -137,9 +137,14 @@ as it is read, so none of these waits for the first chart that asks for the indi
 - `class`: an indicator class exported by the library or by `packages/ta/src/own/`.
 - `pane`: `price` to draw over the bars, `separate` for a pane below.
 - `description`: optional, a sentence saying what the indicator measures.
-- `params`: `integer`, `number` (with `min`, `max`, `step`) or `choice` (with `options`).
-  The range is what the class can run: a test builds every indicator with each setting at its
-  lowest and at its highest, and fails if one throws or if a lowest value never gives a value.
+- `params`: `integer`, `number` (with `min`, `max`, `step`), `choice` (with `options`) or
+  `time`. The range is what the class can run: a test builds every indicator with each setting
+  at its lowest and at its highest, and fails if one throws or if a lowest value never gives a
+  value. A `time` parameter is a date and time to the minute, written `2026-01-31 09:30` and
+  read on the clock of the chart's exchange; its `default` is one, and it has no other field.
+  The class is handed the instant it stands for, in UTC seconds, which is what the time of a bar
+  is. Where the clocks go back and a time comes twice, it is the first of the two. A time the
+  clocks go forward over is refused, as a date that does not exist is. No file has one yet.
 - `rules`: optional, the orders two numeric parameters must keep, which their ranges cannot
   say. `{"less": ["short", "long"]}` is a short period below a long one;
   `{"atMost": ["oversold", "overbought"]}` is an oversold level no higher than an overbought
@@ -231,6 +236,11 @@ that every declared output has values on a 600-bar series, that true or false ou
    state exactly.
 3. Add its descriptor file.
 4. Add it to the look-ahead check in `packages/research/test/lookahead.test.ts`.
+
+A class that reads whole bars is given each bar with its open, high, low, close and volume, the
+trading day it belongs to (`day`, as yyyymmdd, from the chart's calendar) and the instant it
+opened (`time`, in UTC seconds). `SessionVWAP` reads the day, to start again with each one. A
+class with a `time` parameter is handed an instant of the same kind, to set beside each bar's.
 
 Many indicators need no class at all: an expression is enough. `HH(20) - LL(20)` is a range,
 `(close - LL(14)) / (HH(14) - LL(14))` a raw stochastic.
