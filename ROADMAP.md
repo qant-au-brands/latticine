@@ -95,7 +95,7 @@ The indicators that are thin today are finished, and the most useful missing one
 | 1.6 | In place: the volatility-normalised MACD, which is MACD measured in average true ranges, with its overbought and oversold levels as settings and an output for each; deviation bands at two widths about the session VWAP, each switched on by its width; and the ATR percentile, which is where the ATR stands among its own last values, from 0 to 100, with high and low levels as settings and an output for each |
 | 1.7 | Session volume profile: the point of control and the value area |
 | 1.8 | Linear regression channel, a rolling Hurst exponent, and a Kalman filter's level and slope |
-| 1.9 | Previous week and month prices with weekly and monthly pivots; the opening range by minutes, with the distance of a breakout from it. In place: the open, high, low and close of the previous trading week and month, and pivot points from either by a setting |
+| 1.9 | In place: the open, high, low and close of the previous trading week and month, and pivot points from either by a setting; and the opening range by minutes, with the distance of the close outside it in a pane of its own |
 
 ### 2. Signal Families
 

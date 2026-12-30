@@ -5,7 +5,7 @@
   "group": "session",
   "class": "OpeningRange",
   "pane": "price",
-  "description": "The high and low of the first bars of each trading day, from the bar they complete on. None for the first day of the bars, which may have begun before they did.",
+  "description": "The high and low of the opening range of each trading day, and how far the close is outside them: above the high, below the low as a negative, and 0 inside. The range is the first Bars bars of the day, from the bar they complete on. With Minutes above 0 it is the bars that open within that many minutes of the day's first, known from the first bar that opens after them. None for the first day of the bars, which may have begun before they did.",
   "params": [
     {
       "key": "bars",
@@ -14,10 +14,19 @@
       "default": 2,
       "min": 1,
       "max": 1000
+    },
+    {
+      "key": "minutes",
+      "label": "Minutes",
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 1440
     }
   ],
   "construct": [
-    "$bars"
+    "$bars",
+    "$minutes"
   ],
   "outputs": [
     {
@@ -29,6 +38,12 @@
       "key": "low",
       "label": "Low",
       "from": "low"
+    },
+    {
+      "key": "distance",
+      "label": "Breakout Distance",
+      "from": "distance",
+      "pane": "separate"
     }
   ]
 }

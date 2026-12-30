@@ -332,6 +332,52 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('PIVOTS(classic, year)', ctx)).toThrow("Pivot Points's period must be one of day, week, month");
   });
 
+  it('reads the opening range by minutes, and how far the close has broken out of it', () => {
+    const {t, h, l, c, d} = ctx.frame.bars;
+    /** Counted here: each day's range is its bars that open within the minutes of its first, known from the first bar that opens after them. */
+    const byHand = (minutes: number) => {
+      const out = {high: [] as (number | null)[], low: [] as (number | null)[], distance: [] as (number | null)[]};
+      let start = 0;
+      let days = 0;
+      for (let i = 0; i < t.length; i++) {
+        if (i === 0 || d[i] !== d[i - 1]) {
+          start = i;
+          days++;
+        }
+        const end = t[start]! + minutes * 60;
+        // The first day of the file is not used.
+        const known = days > 1 && t[i]! >= end;
+        let high = -Infinity;
+        let low = Infinity;
+        for (let k = start; k <= i && t[k]! < end; k++) {
+          high = Math.max(high, h[k]!);
+          low = Math.min(low, l[k]!);
+        }
+        out.high.push(known ? high : null);
+        out.low.push(known ? low : null);
+        out.distance.push(known ? (c[i]! > high ? c[i]! - high : c[i]! < low ? c[i]! - low : 0) : null);
+      }
+      return out;
+    };
+    for (const minutes of [90, 240]) {
+      const hand = byHand(minutes);
+      for (const key of ['high', 'low', 'distance'] as const) expect(values(`OPENING_RANGE(2, ${minutes}).${key}`, ctx), `${minutes} ${key}`).toEqual(hand[key]);
+      expect(hand.distance.filter(v => v !== null && v > 0).length, `${minutes} above`).toBeGreaterThan(500);
+      expect(hand.distance.filter(v => v !== null && v < 0).length, `${minutes} below`).toBeGreaterThan(500);
+      expect(hand.distance.filter(v => v === 0).length, `${minutes} inside`).toBeGreaterThan(500);
+    }
+    // By bars, as it comes, the range is what it was, and the distance is worked from it and the close.
+    expect(evaluate('OPENING_RANGE()', ctx).outputs.map(o => o.label)).toEqual(['high', 'low', 'distance'].map(key => `OPENING_RANGE(2, 0).${key}`));
+    expect(values('OPENING_RANGE(3)', ctx)).toEqual(values('OPENING_RANGE(3, 0).high', ctx));
+    const [high, low] = [values('OPENING_RANGE(3).high', ctx), values('OPENING_RANGE(3).low', ctx)];
+    expect(values('OPENING_RANGE(3).distance', ctx)).toEqual(high.map((top, i) => (top === null ? null : c[i]! > top ? c[i]! - top : c[i]! < low[i]! ? c[i]! - low[i]! : 0)));
+    expect(values('OPENING_RANGE(minutes = 90).distance', ctx)).toEqual(byHand(90).distance);
+    // The range is over the price and the distance in a pane of its own.
+    expect(evaluate('OPENING_RANGE(2, 90)', ctx).pane).toBe('price');
+    expect(evaluate('OPENING_RANGE(2, 90).distance', ctx).pane).toBe('separate');
+    expect(() => evaluate('OPENING_RANGE(2, 1441)', ctx)).toThrow("Opening Range's minutes must be from 0 to 1440");
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -488,6 +534,8 @@ describe('expressions on the sample data', () => {
       'SESSION_VWAP(1, 2) + SESSION_VWAP(1, 2).upper1 + SESSION_VWAP(1, 2).lower2',
       'PREVIOUS_WEEK().high - PREVIOUS_WEEK().low + PREVIOUS_MONTH().open - PREVIOUS_MONTH().close',
       'PIVOTS(classic, week).r1 - PIVOTS(camarilla, month).s2 + PIVOTS(woodie, week).cprTop',
+      'OPENING_RANGE(2, 90).high - OPENING_RANGE(2, 90).low + OPENING_RANGE(2, 90).distance',
+      'OPENING_RANGE(3).distance',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

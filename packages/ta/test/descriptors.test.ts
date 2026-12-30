@@ -221,7 +221,7 @@ describe('indicator descriptors', () => {
       }
     }
     expect(off).toEqual([]);
-    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['elder-ray.average price', 'linreg.slope separate']);
+    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['elder-ray.average price', 'linreg.slope separate', 'opening-range.distance separate']);
   });
 
   it('names every indicator, setting and output in Title Case', () => {

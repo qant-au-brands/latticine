@@ -315,6 +315,80 @@ describe('session indicators', () => {
   ];
   const run = (id: string, params: Record<string, number | string>, data: SessionBars, key: string) => computeIndicator(findIndicator(id), params, data)[key]!;
 
+  // Five-minute bars. The first day is one bar, and is not used. The second has a bar every five
+  // minutes. The third has none at ten minutes past its first: its third bar opens at fifteen.
+  type Timed = [minute: number, high: number, low: number, close: number];
+  const DAY_S = 86_400;
+  const timed = (days: Timed[][]): SessionBars => {
+    const rows = days.flatMap((day, n) => day.map(([minute, high, low, close]) => ({t: n * DAY_S + minute * 60, h: high, l: low, c: close, d: 20260227 + n})));
+    return {t: rows.map(r => r.t), o: rows.map(r => r.c), h: rows.map(r => r.h), l: rows.map(r => r.l), c: rows.map(r => r.c), v: rows.map(() => 1), d: rows.map(r => r.d)};
+  };
+  const FIVES = timed([
+    [[0, 10, 8, 9]],
+    [
+      [0, 12, 9, 11],
+      [5, 14, 10, 13],
+      [10, 15, 12, 14.5],
+      [15, 13, 8, 8.5],
+      [20, 12, 9, 10],
+    ],
+    [
+      [0, 21, 19, 20],
+      [5, 22, 20, 21],
+      [15, 25, 21, 24],
+      [20, 24, 18, 18.5],
+    ],
+  ]);
+
+  it('give the opening range by minutes: the bars that open within them, known from the first bar that opens after them', () => {
+    // Ten minutes take the bars at 0 and 5. The range is known at the bar that opens at 10, or
+    // at 15 on the day with no bar at 10: nothing says how long a bar is, so a bar must open
+    // at or after the end before the range is known to be whole.
+    expectOutput('opening-range', {minutes: 10}, FIVES, 'high', [_, _, _, 14, 14, 14, _, _, 22, 22]);
+    expectOutput('opening-range', {minutes: 10}, FIVES, 'low', [_, _, _, 9, 9, 9, _, _, 19, 19]);
+    // That is one bar later than the same two bars counted as bars.
+    expectOutput('opening-range', {bars: 2}, FIVES, 'high', [_, _, 14, 14, 14, 14, _, 22, 22, 22]);
+    // Five minutes take the first bar alone, and eleven take the bars at 0, 5 and 10.
+    expectOutput('opening-range', {minutes: 5}, FIVES, 'high', [_, _, 12, 12, 12, 12, _, 21, 21, 21]);
+    expectOutput('opening-range', {minutes: 11}, FIVES, 'high', [_, _, _, _, 15, 15, _, _, 22, 22]);
+    expectOutput('opening-range', {minutes: 11}, FIVES, 'low', [_, _, _, _, 9, 9, _, _, 19, 19]);
+    // Minutes that no bar of the day opens after give no range.
+    expectOutput('opening-range', {minutes: 21}, FIVES, 'high', [_, _, _, _, _, _, _, _, _, _]);
+    expectOutput('opening-range', {minutes: 20}, FIVES, 'high', [_, _, _, _, _, 15, _, _, _, 25]);
+    // With minutes the number of bars is not read.
+    for (const key of ['high', 'low', 'distance']) {
+      expect(run('opening-range', {bars: 1, minutes: 10}, FIVES, key), key).toEqual(run('opening-range', {bars: 4, minutes: 10}, FIVES, key));
+    }
+    // At 0, as it comes, it is the range by bars that it was.
+    expect(defaultParams(findIndicator('opening-range'))).toEqual({bars: 2, minutes: 0});
+    for (const key of ['high', 'low']) expect(run('opening-range', {bars: 2, minutes: 0}, FIVES, key), key).toEqual(run('opening-range', {bars: 2}, FIVES, key));
+    expect(() => new OpeningRange(2, -1)).toThrow('the minutes must be a whole number of at least 0, not -1');
+    expect(() => new OpeningRange(2, 2.5)).toThrow('the minutes must be a whole number of at least 0, not 2.5');
+    expect([new OpeningRange(4).getRequiredInputs(), new OpeningRange(4, 30).getRequiredInputs()]).toEqual([5, 3]);
+  });
+
+  it('give the distance of the close from the opening range: above it, below it as a negative, and 0 inside it', () => {
+    // By minutes: 14.5 over a high of 14, 8.5 under a low of 9, then 10 inside; 24 over 22, then 18.5 under 19.
+    expectOutput('opening-range', {minutes: 10}, FIVES, 'distance', [_, _, _, 0.5, -0.5, 0, _, _, 2, -0.5]);
+    // By bars the range is known on its last bar, whose close is inside it.
+    expectOutput('opening-range', {bars: 2}, FIVES, 'distance', [_, _, 0, 0.5, -0.5, 0, _, 0, 2, -0.5]);
+    expectOutput('opening-range', {bars: 2}, DAYS, 'distance', [_, _, 0, _, 0, _]);
+    // The first bar alone: 12 and 9, then 15 and 12, then 13 and 10. A close on an edge is inside.
+    expectOutput('opening-range', {bars: 1}, DAYS, 'distance', [_, 0, 1, 0, 0, 0]);
+    // It is in the price of the chart, in a pane of its own, with the range over the price.
+    const def = findIndicator('opening-range');
+    expect(def.pane).toBe('price');
+    expect(def.params.map(p => [p.key, p.label, p.default, p.type === 'integer' ? [p.min, p.max] : null])).toEqual([
+      ['bars', 'Bars', 2, [1, 1000]],
+      ['minutes', 'Minutes', 0, [0, 1440]],
+    ]);
+    expect(def.descriptor.outputs).toEqual([
+      {key: 'high', label: 'High', from: 'high'},
+      {key: 'low', label: 'Low', from: 'low'},
+      {key: 'distance', label: 'Breakout Distance', from: 'distance', pane: 'separate'},
+    ]);
+  });
+
   it('give nothing for the first day they are given, which may have begun before the data did', () => {
     const whole = bars([[100, 101, 99, 100, 20260227], ...NINE]);
     const cut = bars(NINE.slice(3));
@@ -353,6 +427,8 @@ describe('session indicators', () => {
       ['previous-day', {}, 2],
       ['pivots', {method: 'woodie'}, 2],
       ['opening-range', {bars: 3}, 1],
+      // The bars here are an hour apart, so two hours take two of them, known at the third.
+      ['opening-range', {minutes: 120}, 1],
       ['session-vwap', {}, 1],
       ['anchored-vwap', {}, 1],
     ];
@@ -440,7 +516,7 @@ describe('session indicators', () => {
     expect(compared[0]! + compared[2]!).toBeGreaterThan(10000);
   });
 
-  const day = (i: number) => ({open: DAYS.o[i]!, high: DAYS.h[i]!, low: DAYS.l[i]!, close: DAYS.c[i]!, day: DAYS.d[i]!});
+  const day = (i: number) => ({open: DAYS.o[i]!, high: DAYS.h[i]!, low: DAYS.l[i]!, close: DAYS.c[i]!, day: DAYS.d[i]!, time: DAYS.t[i]!});
   describe('previous day', () => testIndicatorContract({create: () => new PreviousDay(), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
   describe('pivots', () => testIndicatorContract({create: () => new Pivots('camarilla'), inputs: [day(0), day(1), day(2), day(3), day(4)], divergentInput: {...day(4), day: 20260305}}));
   const span = (data: SessionBars, i: number) => ({open: data.o[i]!, high: data.h[i]!, low: data.l[i]!, close: data.c[i]!, day: data.d[i]!});
@@ -449,6 +525,9 @@ describe('session indicators', () => {
   describe('pivots by the month', () =>
     testIndicatorContract({create: () => new Pivots('woodie', 'month'), inputs: [0, 1, 2, 3, 4, 5].map(i => span(MONTHS, i)), divergentInput: {...span(MONTHS, 5), day: 20260401}}));
   describe('opening range', () => testIndicatorContract({create: () => new OpeningRange(2), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
+  const five = (i: number) => ({open: FIVES.o[i]!, high: FIVES.h[i]!, low: FIVES.l[i]!, close: FIVES.c[i]!, day: FIVES.d[i]!, time: FIVES.t[i]!});
+  describe('opening range by minutes', () =>
+    testIndicatorContract({create: () => new OpeningRange(2, 10), inputs: [0, 1, 2, 3].map(five), divergentInput: {...five(3), time: FIVES.t[2]! + 60}}));
 });
 
 /*

@@ -49,7 +49,12 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   previous day, and of the previous trading week and month, a week beginning on a Monday; pivot
   points (classic, Fibonacci, Camarilla or Woodie) with the central pivot range, from the day
   before as they come and from the week or month before by their Period, as in `PIVOTS(classic,
-  week)`; and the opening range, the high and low of the first bars of the day.
+  week)`; and the opening range, the high and low of the first bars of the day, with the
+  distance of the close outside it (`OPENING_RANGE().distance`: above the high, below the low as
+  a negative, 0 inside) in a pane of its own. With Minutes above 0 the range is the bars that
+  open within that many minutes of the day's first, as in `OPENING_RANGE(2, 30)`. A class is not
+  told how long a bar is, so that range is known from the first bar that opens at or after the
+  end of the minutes, one bar later than the same bars counted as bars.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -208,27 +213,27 @@ as it is read, so none of these waits for the first chart that asks for the indi
   is one read from the class, and it has no value where that one has none; a fall has none on
   the first bar its output has a value either, since what came before is not known. `"pane":
   "separate"` is for a line of an indicator over the price that is not itself a price, such as
-  the slope in `linreg.json`: the chart draws it in a pane of its own below, and the price scale
-  is left to the prices. `"pane": "price"` is the other way, for a line of an indicator with a
-  pane of its own that is a price, such as the average in `elder-ray.json`: the chart draws it
-  over the bars, and the rest stays in the pane. Neither is ever the first output, which is the
-  one read when an expression names no field. A test runs every indicator and fails on a line
-  over the price that leaves the price scale. `"ahead": 26` is for a line drawn that many bars
-  ahead of the bar that holds each value, and `"behind"` for one drawn behind it: a whole number
-  of bars from 1 to 1000, or `"$key"` for the value of a whole-number parameter, so that the
-  line follows the setting. An output says one or the other, and only a line can. Only where the
-  line is drawn changes: each value stays at its own bar in what the indicator gives, so nothing
-  reads a later bar and an expression reads each value where it was worked. The chart keeps as
-  many empty places after its last bar as its furthest line ahead, with no bar and no time
-  there, and its legend reads what is drawn under the pointer. The distance is counted in bars
-  of the chart, also where the indicator was picked to read a longer timeframe. As with levels
-  and shading, this is for an indicator picked from the list: a typed expression has its lines
-  at their own bars. The Ichimoku Cloud draws its two spans ahead and its lagging span behind,
-  each by its Displacement. `"hidden": true` keeps an output off the chart: it is worked as the
-  others are, and is in the frame and in expressions, for a column the chart already shows
-  another way, as the cloud under a bar is the two spans drawn ahead of theirs. A hidden output
-  is not drawn ahead or behind, and no fill lies along it. A typed expression draws every line
-  it gives, a hidden one too.
+  the slope in `linreg.json` or the breakout distance in `opening-range.json`: the chart draws
+  it in a pane of its own below, and the price scale is left to the prices. `"pane": "price"` is
+  the other way, for a line of an indicator with a pane of its own that is a price, such as the
+  average in `elder-ray.json`: the chart draws it over the bars, and the rest stays in the pane.
+  Neither is ever the first output, which is the one read when an expression names no field. A
+  test runs every indicator and fails on a line over the price that leaves the price scale.
+  `"ahead": 26` is for a line drawn that many bars ahead of the bar that holds each value, and
+  `"behind"` for one drawn behind it: a whole number of bars from 1 to 1000, or `"$key"` for the
+  value of a whole-number parameter, so that the line follows the setting. An output says one or
+  the other, and only a line can. Only where the line is drawn changes: each value stays at its
+  own bar in what the indicator gives, so nothing reads a later bar and an expression reads each
+  value where it was worked. The chart keeps as many empty places after its last bar as its
+  furthest line ahead, with no bar and no time there, and its legend reads what is drawn under
+  the pointer. The distance is counted in bars of the chart, also where the indicator was picked
+  to read a longer timeframe. As with levels and shading, this is for an indicator picked from
+  the list: a typed expression has its lines at their own bars. The Ichimoku Cloud draws its two
+  spans ahead and its lagging span behind, each by its Displacement. `"hidden": true` keeps an
+  output off the chart: it is worked as the others are, and is in the frame and in expressions,
+  for a column the chart already shows another way, as the cloud under a bar is the two spans
+  drawn ahead of theirs. A hidden output is not drawn ahead or behind, and no fill lies along
+  it. A typed expression draws every line it gives, a hidden one too.
 - `levels`: optional, the lines drawn across the indicator's pane to read its values against,
   only for an indicator with a pane of its own. Each has a `value` and may have a `label`, which
   is written beside the line: `{"value": "$overbought", "label": "Overbought"}` is at the value
@@ -321,7 +326,6 @@ simulator must still fill on real prices.
 
 **Session and calendar** (Latticine's calendars make these straightforward):
 
-- Initial balance by minutes rather than bars, and the breakout distance from the opening range.
 - Today's range as a share of the average daily range.
 - Time of day and day of week profiles as lines on a chart: average return, range and volume
   by slot. The Seasonality window gives them as a grid.

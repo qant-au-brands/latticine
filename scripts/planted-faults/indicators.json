@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -25,8 +25,8 @@
     {
       "name": "the first day given has an opening range",
       "file": "packages/ta/src/own/Session.ts",
-      "old": "const next = s.begun > 1 && s.count < this.bars ? {",
-      "new": "const next = s.count < this.bars ? {"
+      "old": "const next = s.begun > 1 && within ? {",
+      "new": "const next = within ? {"
     },
     {
       "name": "the first day given has a session VWAP",
@@ -1437,6 +1437,84 @@
       "file": "packages/ta/indicators/previous-month.json",
       "old": "\"key\": \"open\",\n      \"label\": \"Open\",\n      \"from\": \"open\"",
       "new": "\"key\": \"open\",\n      \"label\": \"Open\",\n      \"from\": \"close\""
+    },
+    {
+      "name": "by minutes the opening range is known from its first bar",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "next.count > 0 && !within : next.count",
+      "new": "next.count > 0 : next.count"
+    },
+    {
+      "name": "the minutes of the opening range are counted as seconds",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "until: time + this.minutes * 60,",
+      "new": "until: time + this.minutes,"
+    },
+    {
+      "name": "a bar that opens as the minutes end is in the opening range",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "? time < s.until :",
+      "new": "? time <= s.until :"
+    },
+    {
+      "name": "the opening range counts its bars whatever its minutes",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "const within = this.minutes > 0 ? time < s.until : s.count < this.bars;",
+      "new": "const within = s.count < this.bars;"
+    },
+    {
+      "name": "the breakout distance above the range is from its low",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "close > top ? close - top :",
+      "new": "close > top ? close - bottom :"
+    },
+    {
+      "name": "the breakout distance below the range is positive",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "close < bottom ? close - bottom : 0}",
+      "new": "close < bottom ? bottom - close : 0}"
+    },
+    {
+      "name": "a close inside the opening range is not at 0",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "close < bottom ? close - bottom : 0}",
+      "new": "close < bottom ? close - bottom : close - top}"
+    },
+    {
+      "name": "the opening range by minutes says it needs its bars",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "return this.minutes > 0 ? 3 : this.bars + 1;",
+      "new": "return this.bars + 1;"
+    },
+    {
+      "name": "minutes that are not a whole number are taken",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "    wholeNumber(minutes, 0, 'the minutes');\n",
+      "new": ""
+    },
+    {
+      "name": "the opening range comes by minutes",
+      "file": "packages/ta/indicators/opening-range.json",
+      "old": "\"label\": \"Minutes\",\n      \"type\": \"integer\",\n      \"default\": 0,",
+      "new": "\"label\": \"Minutes\",\n      \"type\": \"integer\",\n      \"default\": 30,"
+    },
+    {
+      "name": "the opening range is not handed its minutes",
+      "file": "packages/ta/indicators/opening-range.json",
+      "old": "\"$bars\",\n    \"$minutes\"",
+      "new": "\"$bars\",\n    0"
+    },
+    {
+      "name": "the breakout distance is drawn over the price",
+      "file": "packages/ta/indicators/opening-range.json",
+      "old": "\"from\": \"distance\",\n      \"pane\": \"separate\"",
+      "new": "\"from\": \"distance\""
+    },
+    {
+      "name": "the breakout distance reads the high of the range",
+      "file": "packages/ta/indicators/opening-range.json",
+      "old": "\"label\": \"Breakout Distance\",\n      \"from\": \"distance\"",
+      "new": "\"label\": \"Breakout Distance\",\n      \"from\": \"high\""
     }
   ]
 }

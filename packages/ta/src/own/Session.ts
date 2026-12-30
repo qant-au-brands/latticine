@@ -137,11 +137,21 @@ export class Pivots extends ByDay<PivotLevels> {
   }
 }
 
+/** The range's high and low, and how far the close is outside them: above the high, below the low as a negative, 0 inside. */
+export interface OpeningRangeResult {
+  high: number;
+  low: number;
+  distance: number;
+}
+
 interface Range {
   day: number;
   /** How many trading days have begun in what was given, the first of them counted. */
   begun: number;
+  /** How many bars of the day are in its range so far. */
   count: number;
+  /** By minutes, the instant the day's range ends, in UTC seconds. */
+  until: number;
   high: number;
   low: number;
   /** Whether a day's range has been complete yet; until then there is no result. */
@@ -149,34 +159,47 @@ interface Range {
 }
 
 /**
- * The high and low of the first `bars` bars of each trading day. Empty until those bars have
- * closed; from then on the same for the rest of the day. The first day given has none: its first
- * bars here are not known to be the first bars of the day.
+ * The high and low of the opening range of each trading day, and how far the close is outside
+ * them. Empty until the range is known; from then on the same high and low for the rest of the
+ * day. The first day given has none: its first bars here are not known to be the first bars of
+ * the day.
+ *
+ * With `minutes` at 0 the range is the first `bars` bars of the day, known on the last of them.
+ * Above 0 it is the bars that open within that many minutes of the day's first bar, and `bars`
+ * is not read. Nothing says how long a bar is, so the range is then known from the first bar that
+ * opens at or after the end of the minutes, and a day with no such bar has none.
  */
-export class OpeningRange extends MultiSeries<{high: number; low: number}, DayCandle, Range> {
+export class OpeningRange extends MultiSeries<OpeningRangeResult, DayCandle & {time: number}, Range> {
   override readonly inputShape = IndicatorInputShape.OPEN_HIGH_LOW_CLOSE;
 
-  constructor(readonly bars: number) {
+  constructor(
+    readonly bars: number,
+    readonly minutes: number = 0
+  ) {
     super();
     wholeNumber(bars, 1, 'the number of bars');
-    this.state = {day: NaN, begun: 0, count: 0, high: -Infinity, low: Infinity, seen: false};
+    wholeNumber(minutes, 0, 'the minutes');
+    this.state = {day: NaN, begun: 0, count: 0, until: NaN, high: -Infinity, low: Infinity, seen: false};
   }
 
-  /** A bar of the first day, which is not used, then the bars of the range. */
+  /** A bar of the first day, which is not used, then the bars of the range: by minutes, one of them and one that opens after them. */
   override getRequiredInputs() {
-    return this.bars + 1;
+    return this.minutes > 0 ? 3 : this.bars + 1;
   }
 
-  override update({high, low, day}: DayCandle, replace: boolean) {
+  override update({high, low, close, day, time}: DayCandle & {time: number}, replace: boolean) {
     this.trackState(replace);
-    const s = day === this.state.day ? this.state : {...this.state, day, begun: this.state.begun + 1, count: 0, high: -Infinity, low: Infinity};
-    const next = s.begun > 1 && s.count < this.bars ? {...s, count: s.count + 1, high: Math.max(s.high, high), low: Math.min(s.low, low)} : {...s};
-    const ready = next.count >= this.bars;
+    const s = day === this.state.day ? this.state : {...this.state, day, begun: this.state.begun + 1, count: 0, until: time + this.minutes * 60, high: -Infinity, low: Infinity};
+    const within = this.minutes > 0 ? time < s.until : s.count < this.bars;
+    const next = s.begun > 1 && within ? {...s, count: s.count + 1, high: Math.max(s.high, high), low: Math.min(s.low, low)} : {...s};
+    const ready = this.minutes > 0 ? next.count > 0 && !within : next.count >= this.bars;
     this.state = {...next, seen: next.seen || ready};
     if (!this.state.seen) {
       if (replace) this.result = this.previousResult;
       return null;
     }
-    return this.setResult(ready ? {high: this.state.high, low: this.state.low} : {high: NaN, low: NaN}, replace);
+    if (!ready) return this.setResult({high: NaN, low: NaN, distance: NaN}, replace);
+    const {high: top, low: bottom} = this.state;
+    return this.setResult({high: top, low: bottom, distance: close > top ? close - top : close < bottom ? close - bottom : 0}, replace);
   }
 }
