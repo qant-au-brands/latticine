@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
-import {ATR, ElderRay, EMA, IchimokuCloud, MACD, StochasticRSI} from 'trading-signals';
+import {ATR, ElderRay, EMA, IchimokuCloud, LinearRegression, MACD, StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AnchoredVWAP,
@@ -31,6 +31,7 @@ import {
   PerfectEquity,
   Pivots,
   PreviousDay,
+  RegressionChannel,
   SessionProfile,
   SessionVWAP,
   ShootingStar,
@@ -1792,4 +1793,149 @@ describe('session volume profile', () => {
   describe('of the day so far', () => testIndicatorContract({create: () => new SessionProfile(4, 70), inputs: [0, 1, 2, 3].map(candle), divergentInput: {...candle(3), high: 99, low: 90}}));
   // The last bar begins the third day; the bar put in its place first is one more of the second.
   describe('of the day before', () => testIndicatorContract({create: () => new SessionProfile(4, 70, 'previous'), inputs: [0, 1, 2, 3, 4, 5, 6].map(candle), divergentInput: {...candle(6), day: B}}));
+});
+
+describe('linear regression channel', () => {
+  // Six closes on the line 10 + 2x, moved off it by 1, -1, -1, 1, 0 and 0. Moves like these leave
+  // the least squares line where it was: they add up to nought, and so do they each times its
+  // place (0 - 1 - 2 + 3). Their squares add up to 4, and 4 over 6 - 2 is 1, so the standard error
+  // of the line is 1, and the line ends at 20. The next six are on 30 - 3x, moved by 0, 0, 2, -2,
+  // -2 and 2: squares of 16, a standard error of 2, and a line that ends at 15.
+  const TWO = closes([11, 11, 13, 17, 18, 20, 30, 27, 26, 19, 16, 17]);
+  const lines = (params: Record<string, number>, data: SessionBars = TWO) => {
+    const out = computeIndicator(findIndicator('linreg-channel'), params, data);
+    return data.t.map((_t, i) => (out.middle![i] === null ? null : [out.middle![i]!, out.upper![i]!, out.lower![i]!]));
+  };
+
+  /** Closes on a walk, far enough from nought that a sum of them loses digits. */
+  function walk(length: number): number[] {
+    let seed = 11;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let price = 0.65;
+    return Array.from({length}, () => (price += (rand() - 0.5) * 0.004));
+  }
+
+  /** The end of the least squares line through the values and its standard error, about the two means. */
+  function fitted(values: number[]): [end: number, error: number] {
+    const n = values.length;
+    const my = values.reduce((a, b) => a + b, 0) / n;
+    const mx = (n - 1) / 2;
+    let [xy, xx] = [0, 0];
+    values.forEach((y, x) => {
+      xy += (x - mx) * (y - my);
+      xx += (x - mx) ** 2;
+    });
+    const slope = xy / xx;
+    const squares = values.reduce((sum, y, x) => sum + (y - my - slope * (x - mx)) ** 2, 0);
+    return [my + slope * (n - 1 - mx), Math.sqrt(squares / (n - 2))];
+  }
+
+  it('gives the end of the line and a channel of standard errors about it, worked by hand', () => {
+    const got = lines({period: 6, width: 2});
+    expect(got.slice(0, 5)).toEqual([_, _, _, _, _]);
+    expect(got[5]).toEqual([20, 22, 18]);
+    expect(got[11]).toEqual([15, 19, 11]);
+    // The width is a number of standard errors.
+    expect(lines({period: 6, width: 0.5})[5]).toEqual([20, 20.5, 19.5]);
+    expect(lines({period: 6, width: 3})[11]).toEqual([15, 21, 9]);
+    // Three is the shortest period: the squares are over 3 - 2. The last three closes, 19, 16 and
+    // 17, are on 18.333 - x, off it by 2/3, -4/3 and 2/3: squares of 8/3.
+    const short = lines({period: 3, width: 1})[11]!;
+    expect(short[0]).toBeCloseTo(16 + 1 / 3, 12);
+    expect(short[1]! - short[0]!).toBeCloseTo(Math.sqrt(8 / 3), 12);
+    expect(short[0]! - short[2]!).toBeCloseTo(Math.sqrt(8 / 3), 12);
+  });
+
+  it('is the line itself where the closes are on one, and the close where they do not move', () => {
+    expect(lines({period: 4, width: 2}, closes([3, 5, 7, 9, 11, 13]))).toEqual([_, _, _, [9, 9, 9], [11, 11, 11], [13, 13, 13]]);
+    for (const row of lines({period: 5, width: 2}, closes(Array.from({length: 9}, () => 0.65))).slice(4)) row!.forEach(v => expect(v).toBeCloseTo(0.65, 12));
+  });
+
+  it('holds its middle to the intercept and slope of the regression of the library on every bar', () => {
+    const data = walk(400);
+    for (const period of [3, 14, 100]) {
+      const channel = new RegressionChannel(period, 2);
+      const line = new LinearRegression(period);
+      let values = 0;
+      data.forEach((close, i) => {
+        const got = channel.add(close);
+        const fit = line.add(close);
+        if (fit === null) {
+          expect(got, `period ${period}, bar ${i}`).toBeNull();
+          return;
+        }
+        expect(got!.middle, `period ${period}, bar ${i}`).toBe(fit.intercept + fit.slope * (period - 1));
+        // The forecast of the library is the same line one bar further on.
+        expect(got!.middle + fit.slope, `period ${period}, bar ${i}`).toBeCloseTo(fit.prediction, 12);
+        values++;
+      });
+      expect(values).toBe(401 - period);
+    }
+  });
+
+  it('holds to a line fitted over again about the means, with its squares over the period less two', () => {
+    const data = walk(400);
+    for (const [period, width] of [
+      [3, 1],
+      [20, 2],
+      [100, 2.5],
+    ] as const) {
+      const got = lines({period, width}, closes(data));
+      for (let i = 0; i < data.length; i++) {
+        const what = `period ${period}, bar ${i}`;
+        if (i < period - 1) {
+          expect(got[i], what).toBeNull();
+          continue;
+        }
+        const [end, error] = fitted(data.slice(i - period + 1, i + 1));
+        expect(got[i]![0], what).toBeCloseTo(end, 10);
+        expect(got[i]![1]! - got[i]![0]!, what).toBeCloseTo(width * error, 10);
+        expect(got[i]![0]! - got[i]![2]!, what).toBeCloseTo(width * error, 10);
+        expect(error, what).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('is as it was where every bar is replaced twice', () => {
+    const data = walk(120);
+    const plain = new RegressionChannel(20, 2);
+    const replaced = new RegressionChannel(20, 2);
+    let values = 0;
+    data.forEach((close, i) => {
+      const expected = plain.add(close);
+      replaced.add(close + 5);
+      replaced.replace(close - 0.01);
+      expect(replaced.replace(close), `bar ${i}`).toEqual(expected);
+      if (expected) values++;
+    });
+    expect(values).toBe(101);
+  });
+
+  it('refuses a period below 3 and a width that is not above nought', () => {
+    expect(() => new RegressionChannel(2, 2)).toThrow('the period must be a whole number of at least 3, not 2');
+    expect(() => new RegressionChannel(20.5, 2)).toThrow('the period must be a whole number of at least 3, not 20.5');
+    expect(() => new RegressionChannel(20, 0)).toThrow('the width must be above 0, not 0');
+    expect(() => new RegressionChannel(20, -1)).toThrow('the width must be above 0, not -1');
+    expect(() => new RegressionChannel(20, NaN)).toThrow('the width must be above 0, not NaN');
+    expect([new RegressionChannel(3, 0.1).width, new RegressionChannel(3, 0.1).getRequiredInputs(), new RegressionChannel(100, 2).getRequiredInputs()]).toEqual([0.1, 3, 100]);
+  });
+
+  it('is drawn over the price as three lines, shaded between the outer two', () => {
+    const def = findIndicator('linreg-channel');
+    expect(def.descriptor.class).toBe('RegressionChannel');
+    expect([def.name, def.group, def.pane, def.input]).toEqual(['Linear Regression Channel', 'trend', 'price', 'price']);
+    expect(def.params.map(p => [p.key, p.label, p.type, p.default, p.type === 'choice' || p.type === 'time' ? null : [p.min, p.max]])).toEqual([
+      ['period', 'Period', 'integer', 100, [3, 1000]],
+      ['width', 'Width', 'number', 2, [0.1, 10]],
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind, o.pane])).toEqual([
+      ['middle', 'Middle', 'number', undefined],
+      ['upper', 'Upper', 'number', undefined],
+      ['lower', 'Lower', 'number', undefined],
+    ]);
+    expect(def.descriptor.fills).toEqual([{between: ['upper', 'lower']}]);
+    expect(def.descriptor.levels).toBeUndefined();
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new RegressionChannel(6, 2), inputs: TWO.c.slice(0, 8), divergentInput: 40}));
 });

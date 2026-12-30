@@ -227,7 +227,7 @@ describe('indicator descriptors', () => {
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(indicators()).toHaveLength(165);
+    expect(indicators()).toHaveLength(166);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {
@@ -333,7 +333,7 @@ describe('indicator descriptors', () => {
   it('shades between the bands of every band indicator, from the higher line down to the lower', () => {
     // A fill in two tones is shaded both ways round, so either of its lines may be the higher.
     const set = indicators().filter(d => d.descriptor.fills?.some(f => !f.tones));
-    expect(set.map(d => d.id)).toEqual(['abands', 'anchored-vwap', 'bbands', 'donchian', 'keltner', 'session-vwap', 'volume-profile']);
+    expect(set.map(d => d.id)).toEqual(['abands', 'anchored-vwap', 'bbands', 'donchian', 'keltner', 'linreg-channel', 'session-vwap', 'volume-profile']);
     for (const d of set) {
       // The two VWAPs have two pairs of bands, and the first is the one shaded between. The
       // volume profile is shaded between the two ends of its value area.

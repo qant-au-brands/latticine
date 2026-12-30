@@ -1,7 +1,23 @@
 import {describe, expect, it} from 'vitest';
 import {type Bars, Calendar, type Timeframe} from '@latticine/core';
 import {indicators} from '@latticine/ta';
-import {buildFrame, CHAIN_LIMIT, evaluate, type ExprContext, ExprError, FUNCTIONS, instrumentsIn, NEST_LIMIT, parse, Rng, rollingSum, SIGNAL, type Source, sourceAt} from '../src/index.ts';
+import {
+  buildFrame,
+  CHAIN_LIMIT,
+  evaluate,
+  type ExprContext,
+  ExprError,
+  FUNCTIONS,
+  instrumentsIn,
+  NEST_LIMIT,
+  parse,
+  Rng,
+  rollingSum,
+  SIGNAL,
+  type Source,
+  sourceAt,
+  standardError,
+} from '../src/index.ts';
 import {sample, utc} from './fixtures.ts';
 
 const UTC = new Calendar({id: 'utc', name: 'UTC', timezone: 'UTC', dayStart: '00:00', weekdays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']});
@@ -467,6 +483,38 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('VOLUME_PROFILE(24, 70, tomorrow)', ctx)).toThrow("Session Volume Profile's session must be one of today, previous");
   });
 
+  it('reads the regression channel as the end of the least squares line, with its standard errors about it', () => {
+    const {c, h} = ctx.frame.bars;
+    const [middle, upper, lower] = ['middle', 'upper', 'lower'].map(key => values(`LINREG_CHANNEL().${key}`, ctx));
+    expect(evaluate('LINREG_CHANNEL()', ctx).outputs.map(o => o.label)).toEqual(['middle', 'upper', 'lower'].map(key => `LINREG_CHANNEL(100, 2).${key}`));
+    expect(evaluate('LINREG_CHANNEL()', ctx).pane).toBe('price');
+    expect(values('LINREG_CHANNEL()', ctx)).toEqual(middle);
+    // The middle is the line of LINREG at the newest bar, which is 99 bars on from its intercept.
+    expect(values('LINREG(100).intercept + LINREG(100).slope * 99', ctx)).toEqual(middle);
+    // The width is that many standard errors of the closes on the number of the bar, as stdErr counts them.
+    const places = Array.from({length: 100}, (_place, i) => i);
+    const high = values('LINREG_CHANNEL(20, 1, high).upper', ctx);
+    const line = values('LINREG(20, high).intercept + LINREG(20, high).slope * 19', ctx);
+    for (let i = 0; i < c.length; i++) {
+      if (i < 99) {
+        expect([middle![i], upper![i], lower![i]], `bar ${i}`).toEqual([null, null, null]);
+        continue;
+      }
+      const error = standardError(c.slice(i - 99, i + 1), places);
+      expect(upper![i]! - middle![i]!, `bar ${i}`).toBeCloseTo(2 * error, 10);
+      expect(middle![i]! - lower![i]!, `bar ${i}`).toBeCloseTo(2 * error, 10);
+      expect(error, `bar ${i}`).toBeGreaterThan(0);
+      // It reads any series: the highs here, over 20 bars, at one standard error.
+      const tops = h.slice(i - 19, i + 1);
+      expect(high[i]! - line[i]!, `bar ${i}`).toBeCloseTo(standardError(tops, places.slice(0, 20)), 10);
+    }
+    // A setting is given by place or by name.
+    expect(values('LINREG_CHANNEL(width = 1, period = 20, input = high).upper', ctx)).toEqual(high);
+    expect(() => evaluate('LINREG_CHANNEL(2)', ctx)).toThrow("Linear Regression Channel's period must be from 3 to 1000");
+    expect(() => evaluate('LINREG_CHANNEL(100, 0)', ctx)).toThrow("Linear Regression Channel's width must be from 0.1 to 10");
+    expect(() => evaluate('LINREG_CHANNEL().reading', ctx)).toThrow('this has middle, upper, lower');
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -627,6 +675,8 @@ describe('expressions on the sample data', () => {
       'OPENING_RANGE(3).distance',
       'VOLUME_PROFILE() + VOLUME_PROFILE().vah + VOLUME_PROFILE().val',
       'VOLUME_PROFILE(12, 50, previous).vah - VOLUME_PROFILE(12, 50, previous).val',
+      'LINREG_CHANNEL() + LINREG_CHANNEL().upper + LINREG_CHANNEL().lower',
+      'LINREG_CHANNEL(20, 1.5, high).upper - LINREG_CHANNEL(20, 1.5, low).lower',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

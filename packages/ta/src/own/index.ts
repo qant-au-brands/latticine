@@ -7,6 +7,7 @@ export * from './IchimokuLines.ts';
 export * from './NormalisedMACD.ts';
 export * from './Patterns.ts';
 export * from './PerfectEquity.ts';
+export * from './RegressionChannel.ts';
 export * from './Session.ts';
 export * from './SessionProfile.ts';
 export * from './SessionVWAP.ts';

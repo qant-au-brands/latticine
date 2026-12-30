@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, the linear regression channel, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1743,6 +1743,132 @@
       "file": "packages/ta/indicators/volume-profile.json",
       "old": "\"default\": 70,",
       "new": "\"default\": 68,"
+    },
+    {
+      "name": "the middle of the regression channel is the forecast of the library",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "line.intercept + line.slope * (values.length - 1);",
+      "new": "line.intercept + line.slope * values.length;"
+    },
+    {
+      "name": "the squares of the regression channel are over the period",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "Math.sqrt(squares / (values.length - 2));",
+      "new": "Math.sqrt(squares / values.length);"
+    },
+    {
+      "name": "the squares of the regression channel are over the period less one",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "Math.sqrt(squares / (values.length - 2));",
+      "new": "Math.sqrt(squares / (values.length - 1));"
+    },
+    {
+      "name": "the standard error of the regression channel is not rooted",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "this.width * Math.sqrt(squares / (values.length - 2));",
+      "new": "(this.width * squares) / (values.length - 2);"
+    },
+    {
+      "name": "the regression channel is as wide whatever its width",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "const reach = this.width * Math.sqrt(",
+      "new": "const reach = Math.sqrt("
+    },
+    {
+      "name": "the regression channel measures from the intercept and not from the line",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "(values[i]! - line.intercept - line.slope * i) ** 2;",
+      "new": "(values[i]! - line.intercept) ** 2;"
+    },
+    {
+      "name": "the lower line of the regression channel is above its middle",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "lower: middle - reach}",
+      "new": "lower: middle + reach}"
+    },
+    {
+      "name": "the upper line of the regression channel is its middle",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "upper: middle + reach,",
+      "new": "upper: middle,"
+    },
+    {
+      "name": "the regression channel takes a period of 2",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "    wholeNumber(period, 3);\n",
+      "new": "    wholeNumber(period, 2);\n"
+    },
+    {
+      "name": "the regression channel takes any width",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "    if (!(width > 0)) throw new Error(`the width must be above 0, not ${width}`);\n",
+      "new": ""
+    },
+    {
+      "name": "the regression channel takes a width of nought",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "if (!(width > 0))",
+      "new": "if (!(width >= 0))"
+    },
+    {
+      "name": "the regression channel says it needs one bar fewer than its period",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "return this.#line.getRequiredInputs();",
+      "new": "return this.#line.getRequiredInputs() - 1;"
+    },
+    {
+      "name": "a replaced bar is added to the line of the regression channel",
+      "file": "packages/ta/src/own/RegressionChannel.ts",
+      "old": "this.#line.update(price, replace);",
+      "new": "this.#line.update(price, false);"
+    },
+    {
+      "name": "the regression channel is built with its width for its period",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"$period\",\n    \"$width\"",
+      "new": "\"$width\",\n    \"$period\""
+    },
+    {
+      "name": "the upper line of the regression channel reads the lower",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"label\": \"Upper\",\n      \"from\": \"upper\"",
+      "new": "\"label\": \"Upper\",\n      \"from\": \"lower\""
+    },
+    {
+      "name": "the middle line of the regression channel reads the upper",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"label\": \"Middle\",\n      \"from\": \"middle\"",
+      "new": "\"label\": \"Middle\",\n      \"from\": \"upper\""
+    },
+    {
+      "name": "the regression channel is shaded from its lower line up",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"between\": [\n        \"upper\",\n        \"lower\"",
+      "new": "\"between\": [\n        \"lower\",\n        \"upper\""
+    },
+    {
+      "name": "the regression channel comes at a period of 14",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"default\": 100,",
+      "new": "\"default\": 14,"
+    },
+    {
+      "name": "the regression channel comes at one standard error",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"default\": 2,",
+      "new": "\"default\": 1,"
+    },
+    {
+      "name": "the period of the regression channel may be 2",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"min\": 3,",
+      "new": "\"min\": 2,"
+    },
+    {
+      "name": "the regression channel has a pane of its own",
+      "file": "packages/ta/indicators/linreg-channel.json",
+      "old": "\"pane\": \"price\"",
+      "new": "\"pane\": \"separate\""
     }
   ]
 }

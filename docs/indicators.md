@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**165 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
-JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (27),
+**166 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+JSON file in `packages/ta/indicators/`, grouped as trend (46), momentum (52), volatility (27),
 volume (15), price action (11), statistics (7) and session (8). 128 are the vendored library's
-classes and 37 are our own. Every indicator the library has is here. Four of its classes have no
+classes and 38 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -72,6 +72,18 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   high or low: that is nothing on bars of a minute, about a second for a day of one-second bars,
   and several where such a day makes a new high or low on most of its bars. In an expression:
   `VOLUME_PROFILE()`, `VOLUME_PROFILE().vah`, `VOLUME_PROFILE(48, 68, previous).poc`.
+- `RegressionChannel`: the least squares line through the last Period bars (100), read at the
+  newest of them, with a channel of Width standard errors of that line (2) above and below it,
+  shaded between. The standard error is the root of the sum of the squared distances of the bars
+  from the line, over the period less two, as `stdErr` counts it. It is not the standard
+  deviation of the closes, which is the wider of the two wherever the price trends. Each bar
+  shows the end of the line fitted to the bars up to it, so the three are curves and not a ruler
+  laid back over the last bars: a straight channel drawn back from the newest bar would show, at
+  the bars before it, a line that was not known then. It runs the library's `LinearRegression`
+  as it is, so its middle is `LINREG(100).intercept + LINREG(100).slope * 99`, the line one bar
+  before the library's forecast, and a test holds it to that on every bar. It has no reading. In
+  an expression: `LINREG_CHANNEL()`, `LINREG_CHANNEL(50, 1.5).upper`, `LINREG_CHANNEL(20, 2,
+  high).lower`.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -270,10 +282,10 @@ as it is read, so none of these waits for the first chart that asks for the indi
   unless the fill has tones. `"tones": ["up", "down"]` is for two lines that cross: the shading
   is then drawn both ways round, in the chart's colour for up where the first line is over the
   second and in its colour for down where it is under, and either line may be the higher.
-  `["down", "up"]` is the other way. Today seven have a fill: `abands`, `bbands`, `donchian` and
-  `keltner` between their bands, `anchored-vwap` and `session-vwap` between the first of their
-  two pairs, and `volume-profile` between the two ends of its value area. `ichimoku` has one in
-  two tones, between its two spans as they are drawn.
+  `["down", "up"]` is the other way. Today eight have a fill: `abands`, `bbands`, `donchian`,
+  `keltner` and `linreg-channel` between their bands, `anchored-vwap` and `session-vwap` between
+  the first of their two pairs, and `volume-profile` between the two ends of its value area.
+  `ichimoku` has one in two tones, between its two spans as they are drawn.
 
 ## Keeping It Current
 
@@ -365,8 +377,8 @@ simulator must still fill on real prices.
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
 - Hurst exponent, fractal dimension, variance ratio, sample entropy.
-- Linear regression R² and standard error, and regression channels. The forecast, slope and
-  intercept are there.
+- Linear regression R² and standard error as outputs of their own. The forecast, slope and
+  intercept are there, and so is the channel of standard errors about the line.
 - Kalman filter level and slope.
 
 **Cycles and filters:**
@@ -426,7 +438,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 61 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 62 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

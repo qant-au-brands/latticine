@@ -182,11 +182,13 @@ same windows as the correlations, gaps and all.
 | `orthoBeta(a, b, period)` | the slope of the orthogonal line, also called total least squares: the one that leaves the smallest sum of squared distances at right angles to itself, so that neither series is the one explained |
 
 With `b` flat there is no line, and the first four are unknown. With `a` flat the line is level:
-`beta`, `resid` and `stdErr` are 0 and `alpha` is the value `a` holds. On every bar
-`alpha + beta * b + resid` is `a` again, and `resid(a, b, 100) / stdErr(a, b, 100)` is the
-last bar's distance from the line in standard errors. The line is not the same turned round:
-`beta(a, b, period)` times `beta(b, a, period)` is the correlation squared, and 1 only where
-the points lie on one line.
+`beta`, `resid` and `stdErr` are 0 and `alpha` is the value `a` holds. On every bar `alpha +
+beta * b + resid` is `a` again, and `resid(a, b, 100) / stdErr(a, b, 100)` is the last bar's
+distance from the line in standard errors. The line is not the same turned round: `beta(a, b,
+period)` times `beta(b, a, period)` is the correlation squared, and 1 only where the points lie
+on one line. The line of a series on the number of its bar, which is the line through time, is
+the indicator `LINREG`, and `LINREG_CHANNEL(100, 2)` is that line with a channel of 2 of its
+standard errors about it.
 
 The orthogonal line is the same turned round: `orthoBeta(b, a, period)` is one over
 `orthoBeta(a, b, period)`, and it lies between the two least squares slopes, steeper than that
