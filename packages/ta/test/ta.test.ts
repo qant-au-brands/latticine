@@ -25,7 +25,8 @@ describe('indicators', () => {
     const closes = Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01);
     const series = bars(closes, closes.map((_, i) => 20260302 + Math.floor(i / 24)));
     for (const def of indicators()) {
-      const out = computeIndicator(def, defaultParams(def), series);
+      // The bands of the session VWAP come at a width of 0, which is no band, so they are switched on.
+      const out = computeIndicator(def, {...defaultParams(def), ...(def.id === 'session-vwap' ? {band1: 1, band2: 2} : {})}, series);
       for (const output of def.outputs) {
         expect(out[output.key], `${def.id}.${output.key}`).toHaveLength(300);
         // Some only give a value on the bar a pivot or count is confirmed, so any bar will do.

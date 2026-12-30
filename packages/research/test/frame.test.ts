@@ -93,6 +93,10 @@ describe('session features', () => {
   it('names indicator columns by their parameters', () => {
     const frame = buildFrame(aud, {timeframe: 'H4', indicators: [{id: 'rsi'}, {id: 'bbands', params: {period: 10}}], session: []});
     expect([...frame.columns.keys()]).toEqual(['open', 'high', 'low', 'close', 'volume', 'rsi_14_70_30', 'rsi_14_70_30.reading', 'bbands_10_2.upper', 'bbands_10_2.middle', 'bbands_10_2.lower', 'bbands_10_2.reading']);
+    // The session VWAP is named with the widths of its two pairs of bands, which come at 0.
+    const vwap = buildFrame(aud, {timeframe: 'H4', indicators: [{id: 'session-vwap'}, {id: 'session-vwap', params: {band2: 2.5}}], session: []});
+    const outputs = ['', '.upper1', '.lower1', '.upper2', '.lower2'];
+    expect([...vwap.columns.keys()].slice(5)).toEqual([...outputs.map(key => `session-vwap_0_0${key}`), ...outputs.map(key => `session-vwap_0_2.5${key}`)]);
   });
 
   it('refuses a timeframe shorter than the file holds', () => {

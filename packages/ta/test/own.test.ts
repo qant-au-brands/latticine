@@ -31,6 +31,7 @@ import {
   PerfectEquity,
   Pivots,
   PreviousDay,
+  SessionVWAP,
   ShootingStar,
   Skewness,
   StochasticRSILines,
@@ -686,10 +687,66 @@ describe('anchored VWAP', () => {
     near(vwap({}, SIX, 'lower2'), [_, _, 30, 0, 80 / 3 - 2 * dev, 20]);
   });
 
+  /** The line of the session VWAP's own class, which no indicator file names: what the session VWAP gave before it had bands. */
+  const sessionLine = (data: SessionBars) => {
+    const own = new SessionVWAP();
+    return data.t.map((_t, i) => own.add({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!, volume: data.v[i]!, day: data.d[i]!}));
+  };
+
   it('is the session VWAP where its anchor is the session', () => {
     const data = walked();
-    expect(vwap({anchor: 'session'}, data)).toEqual(computeIndicator(findIndicator('session-vwap'), {}, data).value);
+    expect(vwap({anchor: 'session'}, data)).toEqual(sessionLine(data));
     expect(vwap({anchor: 'session'}, data).filter(v => v !== null).length).toBeGreaterThan(30);
+  });
+
+  describe('the session VWAP', () => {
+    const BANDS = ['upper1', 'lower1', 'upper2', 'lower2'];
+    const session = (params: Record<string, number | string>, data: SessionBars, key = 'value') => computeIndicator(findIndicator('session-vwap'), params, data)[key]!;
+
+    it('gives the line it gave before it had bands, whatever they are set to', () => {
+      const data = walked();
+      expect(session({}, data)).toEqual(sessionLine(data));
+      expect(session({band1: 1.5, band2: 3}, data)).toEqual(sessionLine(data));
+      expect(session({}, data).filter(v => v !== null).length).toBeGreaterThan(30);
+    });
+
+    it('comes with no bands: each pair is switched on by its width', () => {
+      expect(defaultParams(findIndicator('session-vwap'))).toEqual({band1: 0, band2: 0});
+      const data = walked();
+      for (const key of BANDS) expect(session({}, data, key).every(v => v === null), key).toBe(true);
+      // One pair alone.
+      for (const key of ['upper1', 'lower1']) expect(session({band2: 2}, data, key).every(v => v === null), key).toBe(true);
+      for (const key of ['upper2', 'lower2']) expect(session({band2: 2}, data, key), key).toEqual(vwap({}, data, key));
+    });
+
+    it('has the bands of the anchored VWAP as that comes, at the same widths', () => {
+      const data = walked();
+      for (const key of ['value', ...BANDS]) expect(session({band1: 1, band2: 2}, data, key), key).toEqual(vwap({}, data, key));
+      // The six bars above: on the second day the average is 30, then 20 with each price 10
+      // from it, then 80 / 3 with a deviation of a third of the root of 1400.
+      const dev = Math.sqrt(1400) / 3;
+      near(session({band1: 1, band2: 2}, SIX, 'upper1'), [_, _, 30, 30, 80 / 3 + dev, 20]);
+      near(session({band1: 0.5, band2: 3}, SIX, 'lower1'), [_, _, 30, 15, 80 / 3 - dev / 2, 20]);
+      near(session({band1: 0.5, band2: 3}, SIX, 'lower2'), [_, _, 30, -10, 80 / 3 - 3 * dev, 20]);
+    });
+
+    it('is drawn over the price, shaded between its first pair of bands', () => {
+      const def = findIndicator('session-vwap');
+      expect(def.descriptor.class).toBe('AnchoredVWAP');
+      expect([def.name, def.group, def.pane]).toEqual(['Session VWAP', 'session', 'price']);
+      expect(def.params.map(p => [p.key, p.label, p.default, p.type === 'number' ? [p.min, p.max, p.step] : null])).toEqual([
+        ['band1', 'Band 1', 0, [0, 10, 0.1]],
+        ['band2', 'Band 2', 0, [0, 10, 0.1]],
+      ]);
+      expect(def.outputs.map(o => [o.key, o.label])).toEqual([
+        ['value', 'Session VWAP'],
+        ['upper1', 'Upper 1'],
+        ['lower1', 'Lower 1'],
+        ['upper2', 'Upper 2'],
+        ['lower2', 'Lower 2'],
+      ]);
+      expect(def.descriptor.fills).toEqual([{between: ['upper1', 'lower1']}]);
+    });
   });
 
   it('puts its bands at the widths asked for, and draws none at a width of 0', () => {

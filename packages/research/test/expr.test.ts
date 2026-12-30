@@ -340,6 +340,13 @@ describe('expressions on the sample data', () => {
     expect(values('ANCHORED_VWAP(session)', ctx)).toEqual(values('SESSION_VWAP()', ctx));
     expect(values('ANCHORED_VWAP()', ctx)).toEqual(values('SESSION_VWAP()', ctx));
     expect(evaluate('ANCHORED_VWAP()', ctx).outputs[0]!.label).toBe("ANCHORED_VWAP(session, '2026-01-01 00:00', 20, 1, 2)");
+    // The session VWAP has the same bands, which come at a width of 0: none.
+    expect(evaluate('SESSION_VWAP()', ctx).outputs.map(o => o.label)).toEqual(['', '.upper1', '.lower1', '.upper2', '.lower2'].map(key => `SESSION_VWAP(0, 0)${key}`));
+    expect(evaluate('SESSION_VWAP()', ctx).pane).toBe('price');
+    expect(values('SESSION_VWAP().upper1', ctx).every(v => v === null)).toBe(true);
+    for (const key of ['upper1', 'lower1', 'upper2', 'lower2']) expect(values(`SESSION_VWAP(1, 2).${key}`, ctx), key).toEqual(values(`ANCHORED_VWAP().${key}`, ctx));
+    expect(values('SESSION_VWAP(band2 = 2).lower2', ctx)).toEqual(values('ANCHORED_VWAP().lower2', ctx));
+    expect(values('SESSION_VWAP(1, 2).upper2', ctx).filter(v => v !== null).length).toBeGreaterThan(6000);
 
     // The week of the exchange: the trading day of Monday 9 March opens on the Sunday evening
     // in New York, the first Sunday of summer time, which is 21:00 UTC.
@@ -440,6 +447,7 @@ describe('expressions on the sample data', () => {
       'MACD_NORM().macd + MACD_NORM().signal + MACD_NORM().histogram + MACD_NORM().reading',
       'MACD_NORM(12, 26, 9, 26, 50, -50).overbought + MACD_NORM(12, 26, 9, 26, 50, -50).oversold',
       'ATR_PERCENTILE(14, 50) + ATR_PERCENTILE(14, 50, 60, 40).high + ATR_PERCENTILE(14, 50, 60, 40).low',
+      'SESSION_VWAP(1, 2) + SESSION_VWAP(1, 2).upper1 + SESSION_VWAP(1, 2).lower2',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

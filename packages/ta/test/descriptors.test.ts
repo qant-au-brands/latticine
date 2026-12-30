@@ -43,6 +43,11 @@ function walk() {
 }
 
 const bars = walk();
+/**
+ * The settings an indicator comes with, at which each of its outputs has a value. The session VWAP
+ * is the one that needs more: its bands come at a width of 0, which is no band, so they are switched on.
+ */
+const withEveryOutput = (def: IndicatorDef): Record<string, ParamValue> => ({...defaultParams(def), ...(def.id === 'session-vwap' ? {band1: 1, band2: 2} : {})});
 const coverage = JSON.parse(readFileSync(new URL('../library-coverage.json', import.meta.url), 'utf8')) as {skipped: Record<string, string>};
 
 describe('indicator descriptors', () => {
@@ -52,7 +57,7 @@ describe('indicator descriptors', () => {
 
   for (const def of indicators()) {
     it(`${def.id} gives every output it declares, and declares every field its class gives`, () => {
-      const out = computeIndicator(def, defaultParams(def), bars);
+      const out = computeIndicator(def, withEveryOutput(def), bars);
       for (const o of def.outputs) {
         const values = out[o.key]!.filter(v => v !== null);
         expect(values.length, `${def.id}.${o.key} never has a value`).toBeGreaterThan(0);
@@ -322,12 +327,12 @@ describe('indicator descriptors', () => {
   it('shades between the bands of every band indicator, from the higher line down to the lower', () => {
     // A fill in two tones is shaded both ways round, so either of its lines may be the higher.
     const set = indicators().filter(d => d.descriptor.fills?.some(f => !f.tones));
-    expect(set.map(d => d.id)).toEqual(['abands', 'anchored-vwap', 'bbands', 'donchian', 'keltner']);
+    expect(set.map(d => d.id)).toEqual(['abands', 'anchored-vwap', 'bbands', 'donchian', 'keltner', 'session-vwap']);
     for (const d of set) {
-      // The anchored VWAP has two pairs of bands, and the first is the one shaded between.
-      expect(d.descriptor.fills, d.id).toEqual([{between: d.id === 'anchored-vwap' ? ['upper1', 'lower1'] : ['upper', 'lower']}]);
+      // The two VWAPs have two pairs of bands, and the first is the one shaded between.
+      expect(d.descriptor.fills, d.id).toEqual([{between: d.id.endsWith('-vwap') ? ['upper1', 'lower1'] : ['upper', 'lower']}]);
       // Nothing is shaded where the first line is under the second, so the first must be the higher one.
-      const out = computeIndicator(d, defaultParams(d), bars);
+      const out = computeIndicator(d, withEveryOutput(d), bars);
       for (const {between: [first, second]} of d.descriptor.fills!) {
         const both = out[first]!.map((v, i) => [v, out[second]![i]] as const).filter((pair): pair is readonly [number, number] => pair[0] !== null && pair[1] !== null);
         expect(both.length, `${d.id}: bars with both lines`).toBeGreaterThan(500);

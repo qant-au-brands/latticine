@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1335,6 +1335,42 @@
       "file": "packages/ta/indicators/atr-percentile.json",
       "old": "\"label\": \"Lookback\",\n      \"type\": \"integer\",\n      \"default\": 100,\n      \"min\": 1,\n      \"max\": 1000",
       "new": "\"label\": \"Lookback\",\n      \"type\": \"integer\",\n      \"default\": 100,\n      \"min\": 1,\n      \"max\": 10000"
+    },
+    {
+      "name": "the session VWAP comes with its first pair of bands on",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"key\": \"band1\",\n      \"label\": \"Band 1\",\n      \"type\": \"number\",\n      \"default\": 0,",
+      "new": "\"key\": \"band1\",\n      \"label\": \"Band 1\",\n      \"type\": \"number\",\n      \"default\": 1,"
+    },
+    {
+      "name": "the session VWAP begins again with each week",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"session\",\n    0,",
+      "new": "\"week\",\n    0,"
+    },
+    {
+      "name": "the session VWAP is built with its two widths the wrong way round",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"$band1\",\n    \"$band2\"",
+      "new": "\"$band2\",\n    \"$band1\""
+    },
+    {
+      "name": "the first upper band of the session VWAP reads its lower one",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"key\": \"upper1\",\n      \"label\": \"Upper 1\",\n      \"from\": \"upper1\"",
+      "new": "\"key\": \"upper1\",\n      \"label\": \"Upper 1\",\n      \"from\": \"lower1\""
+    },
+    {
+      "name": "the line of the session VWAP reads its first upper band",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"key\": \"value\",\n      \"label\": \"Session VWAP\",\n      \"from\": \"value\"",
+      "new": "\"key\": \"value\",\n      \"label\": \"Session VWAP\",\n      \"from\": \"upper1\""
+    },
+    {
+      "name": "the session VWAP is shaded between its second pair of bands",
+      "file": "packages/ta/indicators/session-vwap.json",
+      "old": "\"between\": [\n        \"upper1\",\n        \"lower1\"\n      ]",
+      "new": "\"between\": [\n        \"upper2\",\n        \"lower2\"\n      ]"
     }
   ]
 }

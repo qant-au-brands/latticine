@@ -21,7 +21,10 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
 **Our own**, in `packages/ta/src/own/`, sit beside the library on its base classes:
 
 - `SessionVWAP`: volume-weighted average price, restarted at the start of each trading day in
-  the chart's calendar.
+  the chart's calendar. The Session VWAP in the picker is built on `AnchoredVWAP`, anchored to
+  the session, so that it has that class's bands at two widths: `SESSION_VWAP(1, 2).upper2`.
+  Each comes at a width of 0, which is no band, so `SESSION_VWAP()` is the line alone. This
+  class stays as the plain line that a test holds the other to on every bar.
 - `AnchoredVWAP`: volume-weighted average price from an anchor, with bands at two widths of the
   volume-weighted deviation of the typical price about it (a width of 0 for none), the first
   pair shaded between. The anchor is a date and time on the clock of the chart's exchange, from
@@ -241,9 +244,9 @@ as it is read, so none of these waits for the first chart that asks for the indi
   unless the fill has tones. `"tones": ["up", "down"]` is for two lines that cross: the shading
   is then drawn both ways round, in the chart's colour for up where the first line is over the
   second and in its colour for down where it is under, and either line may be the higher.
-  `["down", "up"]` is the other way. Today four have a fill, between their bands: `abands`,
-  `bbands`, `donchian` and `keltner`. `ichimoku` has one in two tones, between its two spans as
-  they are drawn.
+  `["down", "up"]` is the other way. Today six have a fill, between their bands: `abands`,
+  `bbands`, `donchian` and `keltner`, and `anchored-vwap` and `session-vwap` between the first
+  of their two pairs. `ichimoku` has one in two tones, between its two spans as they are drawn.
 
 ## Keeping It Current
 
@@ -320,8 +323,7 @@ simulator must still fill on real prices.
 - Today's range as a share of the average daily range.
 - Time of day and day of week profiles as lines on a chart: average return, range and volume
   by slot. The Seasonality window gives them as a grid.
-- Standard deviation bands about the session VWAP (the anchored VWAP has them), and the VWAP
-  of the previous day.
+- The VWAP of the previous day.
 - Volume profile per session or range: point of control, value area high and low, and
   high and low volume nodes.
 - Market profile (time price opportunity) letters and the profile's value area.

@@ -3,15 +3,69 @@
   "id": "session-vwap",
   "name": "Session VWAP",
   "group": "session",
-  "class": "SessionVWAP",
+  "class": "AnchoredVWAP",
   "pane": "price",
-  "description": "Volume-weighted average of the typical price, restarted at the start of each trading day in the chart's calendar. None for the first day of the bars, which may have begun before they did.",
-  "params": [],
-  "construct": [],
+  "description": "Volume-weighted average of the typical price, restarted at the start of each trading day in the chart's calendar, with bands at two widths of the volume-weighted deviation of the typical price about it. Each band comes at a width of 0, which draws none. None for the first day of the bars, which may have begun before they did.",
+  "params": [
+    {
+      "key": "band1",
+      "label": "Band 1",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 10,
+      "step": 0.1
+    },
+    {
+      "key": "band2",
+      "label": "Band 2",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 10,
+      "step": 0.1
+    }
+  ],
+  "construct": [
+    "session",
+    0,
+    1,
+    "$band1",
+    "$band2"
+  ],
   "outputs": [
     {
       "key": "value",
-      "label": "Session VWAP"
+      "label": "Session VWAP",
+      "from": "value"
+    },
+    {
+      "key": "upper1",
+      "label": "Upper 1",
+      "from": "upper1"
+    },
+    {
+      "key": "lower1",
+      "label": "Lower 1",
+      "from": "lower1"
+    },
+    {
+      "key": "upper2",
+      "label": "Upper 2",
+      "from": "upper2"
+    },
+    {
+      "key": "lower2",
+      "label": "Lower 2",
+      "from": "lower2"
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "upper1",
+        "lower1"
+      ]
     }
   ]
 }
