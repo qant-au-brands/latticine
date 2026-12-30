@@ -43,14 +43,14 @@ jobs:
 
   faults:
     # Each known wrong change is made in turn and a test must fail for it. A job of its own:
-    # it takes some minutes, and the build does not wait for it. It runs in three parts side
+    # it takes some minutes, and the build does not wait for it. It runs in four parts side
     # by side, the faults dealt into them in turn, and a part that fails does not end the others.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -62,4 +62,4 @@ jobs:
       - run: npm ci
 
       - name: Planted faults
-        run: npm run faults -- --part ${{ matrix.part }}/3
+        run: npm run faults -- --part ${{ matrix.part }}/4
