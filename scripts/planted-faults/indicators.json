@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, the linear regression channel, the rolling Hurst exponent, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, the linear regression channel, the rolling Hurst exponent, the Kalman level and slope, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -2061,6 +2061,210 @@
       "file": "packages/ta/indicators/hurst.json",
       "old": "\"group\": \"statistics\"",
       "new": "\"group\": \"trend\""
+    },
+    {
+      "name": "the Kalman filter takes a level noise below 0",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "    if (!(levelNoise >= 0)) throw new Error(`the level noise must be 0 or more, not ${levelNoise}`);\n",
+      "new": ""
+    },
+    {
+      "name": "the Kalman filter takes a slope noise below 0",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "    if (!(slopeNoise >= 0)) throw new Error(`the slope noise must be 0 or more, not ${slopeNoise}`);\n",
+      "new": ""
+    },
+    {
+      "name": "the Kalman filter takes a noise that is not a number",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "if (!(levelNoise >= 0)) throw",
+      "new": "if (levelNoise < 0) throw"
+    },
+    {
+      "name": "a replaced input is not taken back out of the Kalman filter",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "    this.trackState(replace);\n",
+      "new": ""
+    },
+    {
+      "name": "the level of the Kalman filter starts at 0 and not at the first input",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "      s.level = price;\n",
+      "new": ""
+    },
+    {
+      "name": "the Kalman filter starts again on every input",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "      s.started = true;\n",
+      "new": ""
+    },
+    {
+      "name": "the Kalman filter says it needs two inputs",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "    return 1;\n",
+      "new": "    return 2;\n"
+    },
+    {
+      "name": "the level is unsure by what it shares with the slope once and not twice",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.levelVariance + 2 * s.shared + s.slopeVariance",
+      "new": "s.levelVariance + s.shared + s.slopeVariance"
+    },
+    {
+      "name": "the level noise is left out of how unsure the level is",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": " + s.slopeVariance + this.levelNoise;",
+      "new": " + s.slopeVariance;"
+    },
+    {
+      "name": "the slope noise is left out of how unsure the slope is",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const slope = s.slopeVariance + this.slopeNoise;",
+      "new": "const slope = s.slopeVariance;"
+    },
+    {
+      "name": "the slope of the Kalman filter is unsure by the level noise",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const slope = s.slopeVariance + this.slopeNoise;",
+      "new": "const slope = s.slopeVariance + this.levelNoise;"
+    },
+    {
+      "name": "what the level and the slope share does not grow by how unsure the slope is",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const shared = s.shared + s.slopeVariance;",
+      "new": "const shared = s.shared;"
+    },
+    {
+      "name": "the gain of the level takes the noise on the input as 2",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const levelGain = level / (level + 1);",
+      "new": "const levelGain = level / (level + 2);"
+    },
+    {
+      "name": "the gain of the slope takes the noise on the input as 2",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const slopeGain = shared / (level + 1);",
+      "new": "const slopeGain = shared / (level + 2);"
+    },
+    {
+      "name": "the gain of the slope is over how unsure the slope is",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const slopeGain = shared / (level + 1);",
+      "new": "const slopeGain = shared / (slope + 1);"
+    },
+    {
+      "name": "the surprise of the Kalman filter is measured from the level before it has moved on",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "const surprise = price - (s.level + s.slope);",
+      "new": "const surprise = price - s.level;"
+    },
+    {
+      "name": "the level of the Kalman filter does not move on by the slope",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.level += s.slope + levelGain * surprise;",
+      "new": "s.level += levelGain * surprise;"
+    },
+    {
+      "name": "the slope of the Kalman filter takes the level's share of a surprise",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.slope += slopeGain * surprise;",
+      "new": "s.slope += levelGain * surprise;"
+    },
+    {
+      "name": "the Kalman filter is no surer of the level for having seen an input",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.levelVariance = (1 - levelGain) * level;",
+      "new": "s.levelVariance = level;"
+    },
+    {
+      "name": "the Kalman filter is no surer of what the level and the slope share for having seen an input",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.shared = (1 - levelGain) * shared;",
+      "new": "s.shared = shared;"
+    },
+    {
+      "name": "the Kalman filter is no surer of the slope for having seen an input",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "s.slopeVariance = slope - slopeGain * shared;",
+      "new": "s.slopeVariance = slope;"
+    },
+    {
+      "name": "a slope above 0 reads bearish on the Kalman filter",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "if (result.slope > 0) return TradingSignal.BULLISH;",
+      "new": "if (result.slope > 0) return TradingSignal.BEARISH;"
+    },
+    {
+      "name": "a slope of 0 reads bullish on the Kalman filter",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "if (result.slope > 0) return",
+      "new": "if (result.slope >= 0) return"
+    },
+    {
+      "name": "a slope of 0 reads bearish on the Kalman filter",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "return result.slope < 0 ? ",
+      "new": "return result.slope <= 0 ? "
+    },
+    {
+      "name": "the reading of the Kalman filter is of its level",
+      "file": "packages/ta/src/own/KalmanTrend.ts",
+      "old": "if (result.slope > 0) return",
+      "new": "if (result.level > 0) return"
+    },
+    {
+      "name": "the level noise of the Kalman filter comes at 0.1",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"default\": 0.01,",
+      "new": "\"default\": 0.1,"
+    },
+    {
+      "name": "the slope noise of the Kalman filter comes at 0.01",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"default\": 0.001,",
+      "new": "\"default\": 0.01,"
+    },
+    {
+      "name": "the level noise of the Kalman filter may be 1000",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"default\": 0.01,\n      \"min\": 0,\n      \"max\": 100\n",
+      "new": "\"default\": 0.01,\n      \"min\": 0,\n      \"max\": 1000\n"
+    },
+    {
+      "name": "the slope noise of the Kalman filter may be 1000",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"default\": 0.001,\n      \"min\": 0,\n      \"max\": 100\n",
+      "new": "\"default\": 0.001,\n      \"min\": 0,\n      \"max\": 1000\n"
+    },
+    {
+      "name": "the slope noise of the Kalman filter has a step, so the settings box refuses a number between two of them",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"default\": 0.001,\n      \"min\": 0,\n      \"max\": 100\n",
+      "new": "\"default\": 0.001,\n      \"min\": 0,\n      \"max\": 100,\n      \"step\": 0.001\n"
+    },
+    {
+      "name": "the noises of the Kalman filter are given to the class the other way round",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "    \"$levelNoise\",\n    \"$slopeNoise\"\n",
+      "new": "    \"$slopeNoise\",\n    \"$levelNoise\"\n"
+    },
+    {
+      "name": "the slope of the Kalman filter is drawn over the price",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "      \"from\": \"slope\",\n      \"pane\": \"separate\"\n",
+      "new": "      \"from\": \"slope\"\n"
+    },
+    {
+      "name": "the Kalman filter has a pane of its own",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "  \"pane\": \"price\",\n",
+      "new": "  \"pane\": \"separate\",\n"
+    },
+    {
+      "name": "the Kalman filter is a momentum indicator",
+      "file": "packages/ta/indicators/kalman.json",
+      "old": "\"group\": \"trend\"",
+      "new": "\"group\": \"momentum\""
     }
   ]
 }

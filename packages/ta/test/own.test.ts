@@ -21,6 +21,7 @@ import {
   Hurst,
   IchimokuLines,
   InsideBar,
+  KalmanTrend,
   Kurtosis,
   Median,
   NarrowRange,
@@ -2144,4 +2145,204 @@ describe('hurst exponent', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new Hurst(32), inputs: walk(40), divergentInput: 0.9}));
+});
+
+describe('kalman filter', () => {
+  /** The level and the slope on every bar. */
+  const kalman = (levelNoise: number, slopeNoise: number, data: number[]) => {
+    const out = computeIndicator(findIndicator('kalman'), {levelNoise, slopeNoise}, closes(data));
+    return data.map((_close, i) => [out.level![i]!, out.slope![i]!] as const);
+  };
+  /** The shares the level and the slope take of a surprise of 1 on bar `i`, after closes that have not moved. */
+  const gains = (i: number, levelNoise = 0.01, slopeNoise = 0.001) => {
+    const [level, slope] = kalman(levelNoise, slopeNoise, Array.from({length: i + 1}, (_close, k) => (k === i ? 101 : 100)))[i]!;
+    return [level - 100, slope] as const;
+  };
+
+  /** Closes on a walk, with moves of about a tenth of a percent. */
+  function walk(length: number, seed = 9): number[] {
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let price = 0.65;
+    return Array.from({length}, () => (price *= 1 + (rand() - 0.5) * 0.002));
+  }
+
+  type Matrix = number[][];
+  const times = (a: Matrix, b: Matrix): Matrix => a.map(row => b[0]!.map((_v, j) => row.reduce((sum, v, k) => sum + v * b[k]![j]!, 0)));
+  const turned = (a: Matrix): Matrix => a[0]!.map((_v, j) => a.map(row => row[j]!));
+  const plus = (a: Matrix, b: Matrix): Matrix => a.map((row, i) => row.map((v, j) => v + b[i]![j]!));
+  const scaled = (a: Matrix, by: number): Matrix => a.map(row => row.map(v => v * by));
+
+  /**
+   * The filter worked again as it is written in matrices, with nothing of the class in it: the
+   * state is the level over the slope, and how unsure it is of them is a two by two matrix, which
+   * is brought up to date after each close the long way round (the form that stays true whatever
+   * the gains are).
+   */
+  function recount(data: number[], levelNoise: number, slopeNoise: number): (readonly [number, number])[] {
+    const onward = [[1, 1], [0, 1]];
+    const seen = [[1, 0]];
+    const noise = [[levelNoise, 0], [0, slopeNoise]];
+    const same = [[1, 0], [0, 1]];
+    let state = [[data[0]!], [0]];
+    let unsure = [[0, 0], [0, 0]];
+    const out: (readonly [number, number])[] = [[data[0]!, 0]];
+    for (const close of data.slice(1)) {
+      state = times(onward, state);
+      unsure = plus(times(times(onward, unsure), turned(onward)), noise);
+      const spread = times(times(seen, unsure), turned(seen))[0]![0]! + 1;
+      const gain = scaled(times(unsure, turned(seen)), 1 / spread);
+      state = plus(state, scaled(gain, close - times(seen, state)[0]![0]!));
+      const kept = plus(same, scaled(times(gain, seen), -1));
+      unsure = plus(times(times(kept, unsure), turned(kept)), times(gain, turned(gain)));
+      out.push([state[0]![0]!, state[1]![0]!]);
+    }
+    return out;
+  }
+
+  it('starts at the first close with a slope of 0, and gives each a share of every surprise after it', () => {
+    // With both noises at 1, the shares of the first four surprises are a half and nothing, then
+    // 5/7 and 2/7, then 4/5 and 2/5, then 158/193 and 81/193. The level looks for 10 and sees 12:
+    // it takes 1 of the 2. It looks for 11 and sees 18: it takes 5 of the 7 and the slope 2. It
+    // looks for 16 + 2 and sees 23: 4 and 2 of the 5. It looks for 22 + 4 and sees 45.3: 15.8 and
+    // 8.1 of the 19.3.
+    const D = closes([10, 12, 18, 23, 45.3]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 1}, D, 'level', [10, 11, 16, 22, 41.8]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 1}, D, 'slope', [0, 0, 2, 4, 12.1]);
+  });
+
+  it('with no slope noise keeps the slope at 0, and the level is an average of the closes', () => {
+    // The shares of the level are then a half, 3/5, 8/13 and 21/34, and settle at the golden
+    // ratio less 1. It sees 2 over 0 and takes 1, 5 over 1 and takes 3, 13 over 4 and takes 8,
+    // 34 over 12 and takes 21.
+    const D = closes([0, 2, 6, 17, 46]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 0}, D, 'level', [0, 1, 4, 12, 33]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 0}, D, 'slope', [0, 0, 0, 0, 0]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 0}, D, 'reading', [0, 0, 0, 0, 0]);
+    expect(gains(60, 1, 0)[0]).toBeCloseTo((Math.sqrt(5) - 1) / 2, 12);
+    expect(gains(60, 1, 0)[1]).toBe(0);
+  });
+
+  it('with no level noise moves the level only as the slope has, and with neither stays where it began', () => {
+    // It is sure of the first close and of a slope of 0, so the second close tells it nothing:
+    // only the slope can have moved, and no close has seen that yet. With the slope noise at 1,
+    // the third takes a half and a half (16 over 10: 3 and 3), and the fourth 3/4 and a half (20
+    // over 13 + 3: 3 and 2).
+    const D = closes([10, 14, 16, 20]);
+    expectOutput('kalman', {levelNoise: 0, slopeNoise: 1}, D, 'level', [10, 10, 13, 19]);
+    expectOutput('kalman', {levelNoise: 0, slopeNoise: 1}, D, 'slope', [0, 0, 3, 5]);
+    expectOutput('kalman', {levelNoise: 0, slopeNoise: 0}, D, 'level', [10, 10, 10, 10]);
+    expectOutput('kalman', {levelNoise: 0, slopeNoise: 0}, D, 'slope', [0, 0, 0, 0]);
+  });
+
+  it('comes to a straight line and its slope, and is on closes that do not move from the first bar', () => {
+    const line = Array.from({length: 301}, (_close, i) => 100 + 0.5 * i);
+    const got = kalman(0.01, 0.001, line);
+    // It begins with a slope of 0, so it is behind at first.
+    expect(got[5]![0]).toBeLessThan(line[5]! - 1);
+    expect(got[5]![1]).toBeLessThan(0.1);
+    expect(got[300]![0]).toBeCloseTo(250, 9);
+    expect(got[300]![1]).toBeCloseTo(0.5, 9);
+    // Falling, it comes to a slope below 0.
+    expect(kalman(0.01, 0.001, line.map(v => 400 - v))[300]![1]).toBeCloseTo(-0.5, 9);
+    for (const [level, slope] of kalman(0.01, 0.001, Array.from({length: 50}, () => 0.6543))) {
+      expect(level).toBe(0.6543);
+      expect(slope).toBe(0);
+    }
+  });
+
+  it('holds to the filter worked again in matrices, on every bar and at any settings', () => {
+    const data = walk(400);
+    for (const [levelNoise, slopeNoise] of [[0.01, 0.001], [1, 1], [0, 0.05], [0.3, 0], [25, 0.0001], [100, 100]] as const) {
+      const got = kalman(levelNoise, slopeNoise, data);
+      const expected = recount(data, levelNoise, slopeNoise);
+      for (let i = 0; i < data.length; i++) {
+        expect(got[i]![0], `the level at ${i} with ${levelNoise} and ${slopeNoise}`).toBeCloseTo(expected[i]![0], 10);
+        expect(got[i]![1], `the slope at ${i} with ${levelNoise} and ${slopeNoise}`).toBeCloseTo(expected[i]![1], 10);
+      }
+    }
+  });
+
+  it('has gains that come from the settings alone, so it reads the same on a series of any size', () => {
+    const data = walk(300);
+    const got = kalman(0.01, 0.001, data);
+    const large = kalman(0.01, 0.001, data.map(v => v * 1000));
+    const moved = kalman(0.01, 0.001, data.map(v => v + 500));
+    for (let i = 0; i < data.length; i++) {
+      expect(large[i]![0] / 1000, `the level at ${i}`).toBeCloseTo(got[i]![0], 10);
+      expect(large[i]![1] / 1000, `the slope at ${i}`).toBeCloseTo(got[i]![1], 10);
+      expect(moved[i]![0] - 500, `the level at ${i}`).toBeCloseTo(got[i]![0], 9);
+      expect(moved[i]![1], `the slope at ${i}`).toBeCloseTo(got[i]![1], 9);
+    }
+    // More level noise keeps the level closer to the close, and more slope noise moves the slope further.
+    const away = (levelNoise: number, slopeNoise: number) => kalman(levelNoise, slopeNoise, data).reduce((sum, [level], i) => sum + Math.abs(level - data[i]!), 0);
+    const turns = (levelNoise: number, slopeNoise: number) => kalman(levelNoise, slopeNoise, data).reduce((sum, [, slope]) => sum + Math.abs(slope), 0);
+    expect(away(0.1, 0.001)).toBeLessThan(away(0.01, 0.001));
+    expect(turns(0.01, 0.01)).toBeGreaterThan(turns(0.01, 0.001));
+  });
+
+  it('grows its gains from nothing to where they settle, which is within one percent from the 25th bar', () => {
+    // The second bar: the level is unsure by its noise alone, and the slope not at all.
+    expect(gains(1)[0]).toBeCloseTo(0.01 / 1.01, 12);
+    expect(gains(1)[1]).toBe(0);
+    const settled = gains(400);
+    expect(settled[0]).toBeCloseTo(0.2373, 4);
+    expect(settled[1]).toBeCloseTo(0.0276, 4);
+    expect(gains(399)[0]).toBeCloseTo(settled[0], 12);
+    const off = (i: number) => gains(i).map((gain, k) => Math.abs(gain / settled[k]! - 1));
+    expect(Math.max(...off(24))).toBeLessThan(0.01);
+    expect(Math.max(...off(23))).toBeGreaterThan(0.01);
+  });
+
+  it('reads bullish with the slope above 0, bearish with it below, and neither at 0', () => {
+    // The last close is 22 under the 22 + 4 it looked for, and the slope gives up 81/193 of that.
+    const D = closes([10, 12, 18, 23, 4]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 1}, D, 'slope', [0, 0, 2, 4, 4 - (81 * 22) / 193]);
+    expectOutput('kalman', {levelNoise: 1, slopeNoise: 1}, D, 'reading', [0, 0, 1, 1, -1]);
+    const out = computeIndicator(findIndicator('kalman'), {}, closes(walk(400)));
+    out.reading!.forEach((reading, i) => expect(reading, `bar ${i}`).toBe(Math.sign(out.slope![i]!)));
+    expect([...new Set(out.reading)].sort()).toEqual([-1, 0, 1]);
+  });
+
+  it('is as it was where every bar is replaced twice', () => {
+    const added = new KalmanTrend(0.01, 0.001);
+    const replaced = new KalmanTrend(0.01, 0.001);
+    walk(120).forEach((close, i) => {
+      const expected = added.add(close);
+      replaced.add(close * 3);
+      replaced.replace(close * 0.9);
+      expect(replaced.replace(close), `bar ${i}`).toEqual(expected);
+      expect(replaced.getSignal(), `the reading at bar ${i}`).toEqual(added.getSignal());
+      expect(replaced.getState(), `the state at bar ${i}`).toEqual(added.getState());
+    });
+  });
+
+  it('refuses a noise below 0 and says what it needs, and has a value from the first input', () => {
+    expect(() => new KalmanTrend(-0.01, 0.001)).toThrow('the level noise must be 0 or more, not -0.01');
+    expect(() => new KalmanTrend(0.01, -1)).toThrow('the slope noise must be 0 or more, not -1');
+    expect(() => new KalmanTrend(NaN, 0.001)).toThrow('the level noise must be 0 or more, not NaN');
+    expect(() => new KalmanTrend(0.01, NaN)).toThrow('the slope noise must be 0 or more, not NaN');
+    const filter = new KalmanTrend(0.01, 0.001);
+    expect(filter.getRequiredInputs()).toBe(1);
+    expect(filter.add(7)).toEqual({level: 7, slope: 0});
+  });
+
+  it('is a level over the price and a slope in a pane of its own, with settings that take any fraction', () => {
+    const def = findIndicator('kalman');
+    expect(def.descriptor.class).toBe('KalmanTrend');
+    expect([def.name, def.group, def.pane, def.input]).toEqual(['Kalman Filter', 'trend', 'price', 'price']);
+    // No step: with one, the settings box would refuse a number between two steps.
+    expect(def.descriptor.params).toEqual([
+      {key: 'levelNoise', label: 'Level Noise', type: 'number', default: 0.01, min: 0, max: 100},
+      {key: 'slopeNoise', label: 'Slope Noise', type: 'number', default: 0.001, min: 0, max: 100},
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind, o.pane])).toEqual([
+      ['level', 'Level', 'number', undefined],
+      ['slope', 'Slope', 'number', 'separate'],
+      ['reading', 'Reading', 'reading', undefined],
+    ]);
+    expect(def.descriptor.levels).toBeUndefined();
+    expect(def.descriptor.fills).toBeUndefined();
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new KalmanTrend(1, 1), inputs: [10, 12, 18, 23], divergentInput: 99}));
 });

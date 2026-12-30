@@ -221,13 +221,13 @@ describe('indicator descriptors', () => {
       }
     }
     expect(off).toEqual([]);
-    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['elder-ray.average price', 'linreg.slope separate', 'opening-range.distance separate']);
+    expect(indicators().flatMap(d => d.outputs.filter(o => o.pane).map(o => `${d.id}.${o.key} ${o.pane}`))).toEqual(['elder-ray.average price', 'kalman.slope separate', 'linreg.slope separate', 'opening-range.distance separate']);
   });
 
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(indicators()).toHaveLength(167);
+    expect(indicators()).toHaveLength(168);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {

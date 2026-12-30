@@ -5,6 +5,7 @@ export * from './Extreme.ts';
 export * from './HeikinAshi.ts';
 export * from './Hurst.ts';
 export * from './IchimokuLines.ts';
+export * from './KalmanTrend.ts';
 export * from './NormalisedMACD.ts';
 export * from './Patterns.ts';
 export * from './PerfectEquity.ts';

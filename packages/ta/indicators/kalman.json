@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "kalman",
+  "name": "Kalman Filter",
+  "group": "trend",
+  "class": "KalmanTrend",
+  "pane": "price",
+  "description": "The local linear trend filter: a level, and a slope that the level moves on by each bar, both corrected by a share of how far each close is from where the level was looked for. Level Noise and Slope Noise are how far each may move of itself in a bar, as shares of the noise on the close, which is taken as 1. It starts at the first close with a slope of 0.",
+  "params": [
+    {
+      "key": "levelNoise",
+      "label": "Level Noise",
+      "type": "number",
+      "default": 0.01,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "slopeNoise",
+      "label": "Slope Noise",
+      "type": "number",
+      "default": 0.001,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "construct": [
+    "$levelNoise",
+    "$slopeNoise"
+  ],
+  "outputs": [
+    {
+      "key": "level",
+      "label": "Level",
+      "from": "level"
+    },
+    {
+      "key": "slope",
+      "label": "Slope",
+      "from": "slope",
+      "pane": "separate"
+    }
+  ]
+}

@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**167 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
-JSON file in `packages/ta/indicators/`, grouped as trend (46), momentum (52), volatility (27),
+**168 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+JSON file in `packages/ta/indicators/`, grouped as trend (47), momentum (52), volatility (27),
 volume (15), price action (11), statistics (8) and session (8). 128 are the vendored library's
-classes and 39 are our own. Every indicator the library has is here. Four of its classes have no
+classes and 40 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -99,6 +99,23 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   period is 32 to 1024. There is no value where the changes of a block are all the same, as
   where the price has not moved through the 8 bars of one, nor for a series that passes through
   nought. In an expression: `HURST()`, `HURST(256)`, `HURST(64, high)`.
+- `KalmanTrend`: the local linear trend filter, which is a Kalman filter that follows a level
+  and a slope that the level moves on by each bar. The level is drawn over the price and the
+  slope in a pane of its own. A close is taken as the level with noise on it. On each bar the
+  filter looks for the level at the one before moved on by the slope, and gives a share of how
+  far the close is from that to the level and a share to the slope. The shares are its gains.
+  They come from how unsure it is of each and not from the closes, so the same settings give the
+  same gains on any instrument. The settings are Level Noise (0.01) and Slope Noise (0.001): the
+  variance of the level's own move in a bar and of the slope's, each as a share of the variance
+  of the noise on the close, which is taken as 1. More level noise keeps the level closer to the
+  close, and more slope noise turns the slope sooner. Each is 0 to 100 and takes any fraction.
+  As they come, the gains settle at 0.2373 of a surprise to the level and 0.0276 of it to the
+  slope. It starts sure of the first close and of a slope of 0, so the first bars lean on that
+  start: the gains grow from nothing, and are within one percent of where they settle from the
+  25th bar. With Slope Noise at 0 the slope stays at 0 and the level is an average of the
+  closes, and with both at 0 nothing moves from the first close. The reading is bullish with the
+  slope above 0, bearish with it below, and neither at 0. In an expression: `KALMAN()`,
+  `KALMAN().slope`, `KALMAN(0.1, 0.01, high)`.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -146,7 +163,7 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   the mark. The look-ahead check passes its equity and fails its position on exactly the last
   closed bar, and a test holds it to that. See [expressions.md](expressions.md#correlation).
 
-**Readings.** 104 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
+**Readings.** 105 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
 while warming up. A moving average, for example, reads bullish when it is higher than it was one
 period ago. The others give none: mostly the volatility measures (ATR, true range, the
 volatility estimators), ADX and its relatives, and the swing and zigzag detectors. A reading is
@@ -398,7 +415,6 @@ simulator must still fill on real prices.
   windows. The plain one, by the rescaled range, is built.
 - Linear regression R² and standard error as outputs of their own. The forecast, slope and
   intercept are there, and so is the channel of standard errors about the line.
-- Kalman filter level and slope.
 
 **Cycles and filters:**
 

@@ -539,6 +539,41 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('HURST().reading', ctx)).toThrow();
   });
 
+  it('reads the Kalman level over the price, and its slope in a pane of its own', () => {
+    const {c, h} = ctx.frame.bars;
+    const got = evaluate('KALMAN()', ctx);
+    expect(got.pane).toBe('price');
+    expect(got.outputs.map(o => [o.key, o.kind, o.pane])).toEqual([
+      ['level', 'number', undefined],
+      ['slope', 'number', 'separate'],
+      ['reading', 'reading', undefined],
+    ]);
+    expect(got.outputs[0]!.label).toBe('KALMAN(0.01, 0.001).level');
+    expect(evaluate('KALMAN().slope', ctx).pane).toBe('separate');
+    const [level, slope, reading] = ['level', 'slope', 'reading'].map(key => values(`KALMAN().${key}`, ctx));
+    expect(values('KALMAN()', ctx)).toEqual(level);
+    // It begins at the first close with a slope of 0, and has a value on every bar.
+    expect([level![0], slope![0], reading![0]]).toEqual([c[0], 0, 0]);
+    expect(level!.every(v => v !== null)).toBe(true);
+    // A level is the one before it moved on by its slope, and then by a share of the surprise:
+    // once the gains have settled, 0.2373 of it to the level and 0.0276 to the slope.
+    for (let i = 100; i < c.length; i++) {
+      const surprise = c[i]! - (level![i - 1]! + slope![i - 1]!);
+      expect(level![i]! - (level![i - 1]! + slope![i - 1]!), `the level at ${i}`).toBeCloseTo(0.237293 * surprise, 8);
+      expect(slope![i]! - slope![i - 1]!, `the slope at ${i}`).toBeCloseTo(0.027617 * surprise, 8);
+      expect(reading![i], `the reading at ${i}`).toBe(Math.sign(slope![i]!));
+    }
+    // It reads any series, and a setting is given by place or by name.
+    const high = values('KALMAN(1, 0, high)', ctx);
+    expect(high[0]).toBe(h[0]);
+    expect(high[1]).toBeCloseTo((h[0]! + h[1]!) / 2, 12);
+    expect(values('KALMAN(slopeNoise = 0, levelNoise = 1, input = high).level', ctx)).toEqual(high);
+    expect(values('KALMAN(1, 0, high).slope', ctx).every(v => v === 0)).toBe(true);
+    expect(() => evaluate('KALMAN(-0.01)', ctx)).toThrow("Kalman Filter's level noise must be from 0 to 100");
+    expect(() => evaluate('KALMAN(0.01, 101)', ctx)).toThrow("Kalman Filter's slope noise must be from 0 to 100");
+    expect(() => evaluate('KALMAN().gain', ctx)).toThrow('this has level, slope, reading');
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -703,6 +738,8 @@ describe('expressions on the sample data', () => {
       'LINREG_CHANNEL(20, 1.5, high).upper - LINREG_CHANNEL(20, 1.5, low).lower',
       'HURST()',
       'HURST(32, high) - HURST(64)',
+      'KALMAN() + KALMAN().slope + KALMAN().reading',
+      'KALMAN(0.1, 0.01, high).slope',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

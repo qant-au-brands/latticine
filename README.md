@@ -30,7 +30,7 @@ the seasonality grid) and the trade simulator that later analyses will run rules
   zoom, drag to pan, double-click to return to the latest bars. An oscillator draws its levels
   across its pane, and a band is shaded between its lines. The Ichimoku Cloud runs past the last
   bar, in room the chart keeps there for a line drawn ahead of its bar.
-- 167 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
+- 168 indicators in the picker, each declared in a JSON file, so adding one needs no code. Any
   indicator can read another's output, a price, another instrument or a longer timeframe:
   `SMA(14, HH(12))`, `ATR(24, XAUUSD)` on an AUDUSD chart, `RSI(14, H4)`.
 - Expressions for conditions, price action and signals: `H[1] > H[2] and L[1] < L[2]`,
