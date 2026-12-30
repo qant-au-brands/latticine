@@ -27,8 +27,14 @@ export async function readBody(req: http.IncomingMessage): Promise<unknown> {
   // The request is left open when it is refused part-way, so the answer can still be sent.
   for await (const chunk of req.iterator({destroyOnReturn: false}) as AsyncIterable<Buffer>) {
     bytes += chunk.length;
-    if (bytes > BODY_LIMIT) throw new ClientError(413, `the request body is over the limit of ${BODY_LIMIT.toLocaleString('en')} bytes`);
+    if (bytes > BODY_LIMIT) break;
     chunks.push(chunk);
+  }
+  if (bytes > BODY_LIMIT) {
+    // The rest of the body is let through and not kept. Left unread it held the connection: the
+    // next request on it was never read, and was cut off when the connection timed out.
+    req.resume();
+    throw new ClientError(413, `the request body is over the limit of ${BODY_LIMIT.toLocaleString('en')} bytes`);
   }
   let text: string;
   try {

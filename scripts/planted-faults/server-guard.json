@@ -87,6 +87,12 @@
       "file": "packages/server/src/main.ts",
       "old": "  return site === 'cross-site' || site === 'same-site';",
       "new": "  return site === 'cross-site';"
+    },
+    {
+      "name": "a body over the limit is left unread, and holds its connection",
+      "file": "packages/server/src/request.ts",
+      "old": "    req.resume();\n",
+      "new": ""
     }
   ]
 }

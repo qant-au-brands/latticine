@@ -1,4 +1,5 @@
 import {existsSync, readdirSync, readFileSync, rmSync} from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {request, type Reply, send, sendParts, startServer, type TestServer} from './server.ts';
@@ -51,6 +52,35 @@ describe('the body of a request', () => {
     expect(under.length).toBeLessThan(1_000_000);
     expect((await sendParts(server.port, 'PUT', '/api/exchanges/under', [under])).status).toBe(200);
     expect(description('under')).toHaveLength(998_000);
+  });
+
+  it('leaves its connection fit for the next request when it is refused for its size', async () => {
+    // One connection that is kept open, as a browser keeps one. The body is three times the
+    // limit, so most of it has not been read when the answer goes out.
+    const agent = new http.Agent({keepAlive: true, maxSockets: 1});
+    const ask = (method: string, url: string, sent?: Buffer) =>
+      new Promise<{status: number; from: number | undefined}>((resolve, reject) => {
+        const headers: Record<string, string> = {host: `127.0.0.1:${server.port}`, origin: `http://127.0.0.1:${server.port}`, 'content-type': 'application/json'};
+        if (sent) headers['content-length'] = String(sent.length);
+        const req = http.request({host: '127.0.0.1', port: server.port, method, path: url, headers, agent}, res => {
+          res.resume();
+          res.on('end', () => resolve({status: res.statusCode ?? 0, from: req.socket?.localPort}));
+        });
+        req.on('error', reject);
+        req.end(sent);
+      });
+    try {
+      const first = await ask('GET', '/api/datasets');
+      expect((await ask('PUT', '/api/exchanges/huge', body('huge', 'e'.repeat(3_000_000)))).status).toBe(413);
+      // The rest of that body was once left unread, so the next request on the connection was
+      // never read either, and was cut off when the connection timed out five seconds on.
+      const next = await ask('GET', '/api/datasets');
+      expect(next.status).toBe(200);
+      expect(next.from).toBe(first.from);
+    } finally {
+      agent.destroy();
+    }
+    expect(existsSync(saved('huge'))).toBe(false);
   });
 
   it('refuses bytes that are not UTF-8, where it once saved them as replacement characters', async () => {
