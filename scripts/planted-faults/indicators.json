@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1107,6 +1107,138 @@
       "file": "packages/ta/src/own/AnchoredVWAP.ts",
       "old": "for (let i = first; i < kept.length; i++) take(",
       "new": "for (let i = Math.max(first - 1, 0); i < kept.length; i++) take("
+    },
+    {
+      "name": "the normalised MACD is not divided by its ATR",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "const macd = ((fast - slow) / range) * 100;",
+      "new": "const macd = (fast - slow) * 100;"
+    },
+    {
+      "name": "the normalised MACD is not times 100",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "const macd = ((fast - slow) / range) * 100;",
+      "new": "const macd = (fast - slow) / range;"
+    },
+    {
+      "name": "the normalised MACD takes the fast average from the slow",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "const macd = ((fast - slow) / range) * 100;",
+      "new": "const macd = ((slow - fast) / range) * 100;"
+    },
+    {
+      "name": "the normalised MACD gives a value where its ATR is nought",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "closes < this.#slow.interval || range === null || range === 0",
+      "new": "closes < this.#slow.interval || range === null"
+    },
+    {
+      "name": "the normalised MACD begins before its slow average has its closes",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "closes < this.#slow.interval || range === null || range === 0",
+      "new": "range === null || range === 0"
+    },
+    {
+      "name": "the ATR of the normalised MACD is built with the slow period",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "this.#range = new ATR(atr);",
+      "new": "this.#range = new ATR(slow);"
+    },
+    {
+      "name": "the signal of the normalised MACD weighs its line as a period one longer would",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "this.#weight = 2 / (signal + 1);",
+      "new": "this.#weight = 2 / (signal + 2);"
+    },
+    {
+      "name": "the signal of the normalised MACD begins at nought",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "const signal = this.state.signal === null ? macd : macd * this.#weight + this.state.signal * (1 - this.#weight);",
+      "new": "const signal = macd * this.#weight + (this.state.signal ?? 0) * (1 - this.#weight);"
+    },
+    {
+      "name": "the histogram of the normalised MACD is its signal less its line",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "histogram: macd - signal}",
+      "new": "histogram: signal - macd}"
+    },
+    {
+      "name": "a replaced bar of the normalised MACD keeps what the bar it replaces put in",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "    this.trackState(replace);\n",
+      "new": ""
+    },
+    {
+      "name": "a replaced bar of the normalised MACD that has no value keeps its old one",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "      if (replace) this.result = this.previousResult;\n",
+      "new": ""
+    },
+    {
+      "name": "the normalised MACD reads bearish where its line is on its signal",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "return result.histogram < 0 ? TradingSignal.BEARISH : TradingSignal.SIDEWAYS;",
+      "new": "return TradingSignal.BEARISH;"
+    },
+    {
+      "name": "the normalised MACD reads bullish with its line below its signal",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "if (result.histogram > 0) return TradingSignal.BULLISH;",
+      "new": "if (result.histogram < 0) return TradingSignal.BULLISH;"
+    },
+    {
+      "name": "the normalised MACD says it needs the fewer of its two counts of bars",
+      "file": "packages/ta/src/own/NormalisedMACD.ts",
+      "old": "return Math.max(this.#slow.getRequiredInputs(), this.#range.getRequiredInputs());",
+      "new": "return Math.min(this.#slow.getRequiredInputs(), this.#range.getRequiredInputs());"
+    },
+    {
+      "name": "the normalised MACD is built with its fast and slow periods the wrong way round",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"$fast\",\n    \"$slow\",",
+      "new": "\"$slow\",\n    \"$fast\","
+    },
+    {
+      "name": "the normalised MACD is built with its signal period for its ATR",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"$signal\",\n    \"$atr\"",
+      "new": "\"$atr\",\n    \"$signal\""
+    },
+    {
+      "name": "the histogram of the normalised MACD reads its signal",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"from\": \"histogram\"",
+      "new": "\"from\": \"signal\""
+    },
+    {
+      "name": "the overbought output of the normalised MACD is read against its oversold setting",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"macd\",\n          \"$overbought\"",
+      "new": "\"macd\",\n          \"$oversold\""
+    },
+    {
+      "name": "the overbought output of the normalised MACD is read from its signal",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"macd\",\n          \"$overbought\"",
+      "new": "\"signal\",\n          \"$overbought\""
+    },
+    {
+      "name": "the oversold output of the normalised MACD is true above its level",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"below\": [\n          \"macd\",",
+      "new": "\"above\": [\n          \"macd\","
+    },
+    {
+      "name": "the overbought level of the normalised MACD is drawn at its oversold setting",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "\"value\": \"$overbought\",",
+      "new": "\"value\": \"$oversold\","
+    },
+    {
+      "name": "the normalised MACD lets its oversold level be above its overbought one",
+      "file": "packages/ta/indicators/macd-norm.json",
+      "old": "  \"rules\": [\n    {\n      \"atMost\": [\n        \"oversold\",\n        \"overbought\"\n      ]\n    }\n  ],\n",
+      "new": ""
     }
   ]
 }

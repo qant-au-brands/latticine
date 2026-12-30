@@ -79,7 +79,7 @@ describe('the list of indicators', () => {
     const reply = await request(server.port, 'GET', '/api/indicators');
     expect(reply.status, reply.body).toBe(200);
     const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]; fills?: {between: string[]}[]}[];
-    expect(list).toHaveLength(160);
+    expect(list).toHaveLength(161);
     const of = (id: string) => list.find(d => d.id === id)!;
     expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}, {key: 'overbought'}, {key: 'oversold'}], outputs: [{key: 'value'}, {key: 'reading'}]});
     // A level is at a setting, which the chart works out from the item. RSI, Stochastic and CCI

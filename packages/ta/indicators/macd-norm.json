@@ -1,0 +1,125 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "macd-norm",
+  "name": "Volatility-Normalised MACD",
+  "group": "momentum",
+  "class": "NormalisedMACD",
+  "pane": "separate",
+  "description": "MACD measured in average true ranges, so that it reads the same on any instrument: the fast average of the close less the slow one, over the ATR, times 100, with the average of that line as its signal and the line less the signal as its histogram. No value on a bar where the ATR is 0.",
+  "params": [
+    {
+      "key": "fast",
+      "label": "Fast",
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "slow",
+      "label": "Slow",
+      "type": "integer",
+      "default": 26,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "type": "integer",
+      "default": 9,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "atr",
+      "label": "ATR Period",
+      "type": "integer",
+      "default": 26,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "type": "number",
+      "default": 150,
+      "min": -1000,
+      "max": 1000,
+      "step": 10
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "type": "number",
+      "default": -150,
+      "min": -1000,
+      "max": 1000,
+      "step": 10
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "oversold",
+        "overbought"
+      ]
+    }
+  ],
+  "construct": [
+    "$fast",
+    "$slow",
+    "$signal",
+    "$atr"
+  ],
+  "outputs": [
+    {
+      "key": "macd",
+      "label": "MACD",
+      "from": "macd"
+    },
+    {
+      "key": "signal",
+      "label": "Signal",
+      "from": "signal"
+    },
+    {
+      "key": "histogram",
+      "label": "Histogram",
+      "from": "histogram",
+      "style": "histogram"
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought",
+      "kind": "bool",
+      "when": {
+        "above": [
+          "macd",
+          "$overbought"
+        ]
+      }
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold",
+      "kind": "bool",
+      "when": {
+        "below": [
+          "macd",
+          "$oversold"
+        ]
+      }
+    }
+  ],
+  "levels": [
+    {
+      "value": "$overbought",
+      "label": "Overbought"
+    },
+    {
+      "value": "$oversold",
+      "label": "Oversold"
+    }
+  ]
+}

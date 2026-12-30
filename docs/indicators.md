@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**160 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
-JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26),
+**161 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (26),
 volume (15), price action (11), statistics (7) and session (5). 128 are the vendored library's
-classes and 32 are our own. Every indicator the library has is here. Four of its classes have no
+classes and 33 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -57,6 +57,16 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   exponential average of the close. The library's class keeps the average to itself, so this
   one runs it, and the same average beside it, and gives all three. The average is a price, so
   it is drawn over the bars while the two powers keep their pane.
+- `NormalisedMACD`: MACD measured in average true ranges, so that it reads the same on any
+  instrument: the fast average of the close less the slow one, over the ATR, times 100. Its
+  signal is the exponential average of that line, and its histogram is the line less the signal.
+  It runs the library's averages and its ATR as they are, and a test holds the top of the
+  fraction to the library's MACD line and the bottom to its ATR on every bar. A bar on which the
+  ATR is nought has no value, and its line is not in the signal. The Overbought and Oversold
+  settings (150 and -150) are drawn as levels, with a true or false output for each side. The
+  reading is the line against its signal, and neither on a bar where the two are the same, which
+  is where the library's MACD reads bearish. In an expression: `MACD_NORM()`, `MACD_NORM(12, 26,
+  9, 26).histogram`, `MACD_NORM(overbought = 100).overbought`.
 - `IchimokuLines`: the Ichimoku Cloud in full. The library's class gives its four lines as they
   are worked at each bar and leaves the rest to a chart, so this one runs it and adds the
   lagging span (the close), the cloud under each bar (`cloudA` and `cloudB`, the two spans of
@@ -75,7 +85,7 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   the mark. The look-ahead check passes its equity and fails its position on exactly the last
   closed bar, and a test holds it to that. See [expressions.md](expressions.md#correlation).
 
-**Readings.** 103 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
+**Readings.** 104 indicators give a reading on every bar: bullish, bearish, sideways, or unknown
 while warming up. A moving average, for example, reads bullish when it is higher than it was one
 period ago. The others give none: mostly the volatility measures (ATR, true range, the
 volatility estimators), ADX and its relatives, and the swing and zigzag detectors. A reading is
@@ -85,9 +95,11 @@ the `.reading` output, +1, -1, 0 or empty. It describes the series, not a trade.
 work it from an output the class gives, with `when` (below). The Choppiness Index has two,
 beside its line: `choppy`, true while the index is above its Choppy setting (61.8), and
 `trending`, true while it is below its Trending setting (38.2). The two settings are drawn as
-levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55. The Squeeze
-has `fired`, labelled Released: true on the first bar that is no longer squeezed after a
-squeezed one, which is the bar the squeeze releases, and false on every other bar.
+levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55. The
+volatility-normalised MACD has two the same way: `overbought`, true while its line is above its
+Overbought setting (150), and `oversold`, true while it is below its Oversold setting (-150).
+The Squeeze has `fired`, labelled Released: true on the first bar that is no longer squeezed
+after a squeezed one, which is the bar the squeeze releases, and false on every other bar.
 
 **Late confirmation.** Swing highs and lows, the higher-low trail, the sequential count and the
 zigzag only give a value on the bar where a pivot or count is confirmed, which is some bars after
@@ -208,10 +220,12 @@ as it is read, so none of these waits for the first chart that asks for the indi
   of that numeric parameter, so the line follows the setting, and `{"value": 70, "label":
   "Overbought"}` is at a number. No threshold is made up: a level is one the class itself reads
   against as the file builds it, so that its reading changes there, or a setting that an output
-  of the file is worked against with `when`. A test fails on any other. Today 25 indicators have
-  levels: 24 at their overbought and oversold settings, which the class is built with, and the
+  of the file is worked against with `when`. A test fails on any other. Today 26 indicators have
+  levels: 24 at their overbought and oversold settings, which the class is built with; the
   Choppiness Index at its Choppy and Trending settings (61.8 and 38.2), which its `choppy` and
-  `trending` outputs are worked against. None is at a number.
+  `trending` outputs are worked against; and the volatility-normalised MACD at its Overbought
+  and Oversold settings (150 and -150), which its `overbought` and `oversold` outputs are worked
+  against. None is at a number.
 - `fills`: optional, the shading between two lines of the indicator: `{"between": ["upper",
   "lower"]}` names the keys of two outputs. Both are numbers and both are drawn in the same
   pane, over the price or below it. The shading runs from the first down to the second, in the
@@ -347,8 +361,7 @@ simulator must still fill on real prices.
 
 - Midpoint of a series over a period (the mid-price of the highs and lows is the middle line
   of `DONCHIAN`); moving average envelope and its percentage bands.
-- MACD with a choice of moving average type; volatility-normalised MACD; the price
-  oscillator's signal line as an output.
+- MACD with a choice of moving average type; the price oscillator's signal line as an output.
 - Aroon oscillator (up minus down); the plus and minus directional indicators and directional
   movement as outputs of ADX.
 - The trend intensity index; the inertia indicator.
@@ -379,7 +392,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 56 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 57 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

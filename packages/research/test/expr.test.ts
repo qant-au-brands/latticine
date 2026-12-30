@@ -278,6 +278,22 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD(XAUUSD, H4)', ctx)).toThrow('must be a number written out');
   });
 
+  it('reads the volatility-normalised MACD as its own fraction written out', () => {
+    const line = values('MACD_NORM()', ctx);
+    const written = values('(EMA(12) - EMA(26)) / ATR(26) * 100', ctx);
+    expect(line.findIndex(v => v !== null)).toBe(25);
+    for (let i = 25; i < line.length; i++) expect(line[i], `bar ${i}`).toBeCloseTo(written[i]!, 9);
+    const whole = evaluate('MACD_NORM()', ctx);
+    expect(whole.outputs.map(o => o.label)).toEqual(['macd', 'signal', 'histogram', 'overbought', 'oversold', 'reading'].map(key => `MACD_NORM(12, 26, 9, 26, 150, -150).${key}`));
+    expect(whole.pane).toBe('separate');
+    // The two ends are settings, by place or by name, and are kept in order.
+    const beyond = values('MACD_NORM(overbought = 50).overbought', ctx);
+    expect(beyond).toEqual(line.map(v => (v === null ? null : v > 50 ? 1 : 0)));
+    expect(beyond.filter(v => v === 1).length).toBeGreaterThan(0);
+    expect(values('MACD_NORM(12, 26, 9, 26, 150, -50).oversold', ctx)).toEqual(line.map(v => (v === null ? null : v < -50 ? 1 : 0)));
+    expect(() => evaluate('MACD_NORM(oversold = 200)', ctx)).toThrow("Volatility-Normalised MACD's oversold (200) must be at most its overbought (150)");
+  });
+
   it('takes the anchor of a VWAP by its name, and a moment in quotes on the clock of the exchange', () => {
     const {t, h, l, c, d} = ctx.frame.bars;
     const typical = (i: number) => (h[i]! + l[i]! + c[i]!) / 3;
@@ -403,6 +419,8 @@ describe('expressions on the sample data', () => {
       'ANCHORED_VWAP(lowest, bars = 30)',
       'ANCHORED_VWAP(week, XAUUSD).upper1',
       "ANCHORED_VWAP(time, '2026-03-05 09:30', H4).upper2",
+      'MACD_NORM().macd + MACD_NORM().signal + MACD_NORM().histogram + MACD_NORM().reading',
+      'MACD_NORM(12, 26, 9, 26, 50, -50).overbought + MACD_NORM(12, 26, 9, 26, 50, -50).oversold',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {SessionBars} from '@latticine/core';
-import {ElderRay, IchimokuCloud, StochasticRSI} from 'trading-signals';
+import {ATR, ElderRay, EMA, IchimokuCloud, MACD, StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AnchoredVWAP,
@@ -22,6 +22,7 @@ import {
   Kurtosis,
   Median,
   NarrowRange,
+  NormalisedMACD,
   OpeningRange,
   OutsideBar,
   ParkinsonVolatility,
@@ -929,4 +930,166 @@ describe('anchored VWAP', () => {
   describe('with each session', () => testIndicatorContract({create: () => new AnchoredVWAP('session', 0, 1, 1, 0), inputs, divergentInput: {...candle(4), day: 20260303}}));
   describe('with each week', () => testIndicatorContract({create: () => new AnchoredVWAP('week', 0, 1, 0, 2), inputs: inputs.slice(0, 4), divergentInput: {...candle(3), day: 20260309}}));
   describe('with each month', () => testIndicatorContract({create: () => new AnchoredVWAP('month', 0, 1, 1, 2), inputs: inputs.slice(0, 4), divergentInput: {...candle(3), day: 20260401}}));
+});
+
+describe('volatility-normalised MACD', () => {
+  // Fast 2, slow 3, signal 2 and an ATR of 2. The averages of the close: fast 10, 11.33, 11.11,
+  // 13.70, 13.23, 17.74, 12.58 and slow 10, 11, 11, 13, 13, 16.5, 13.25. The true ranges are 2, 3,
+  // 2, 5, 4, 8, 11, and the ATR from the second bar 2.5, 2.25, 3.625, 3.8125, 5.90625, 8.453125.
+  // The line is the fast less the slow, over the ATR, times 100, from the third bar. The signal
+  // weighs the newest line by two thirds, and begins as the line.
+  const N = bars([
+    [10, 11, 9, 10],
+    [12, 13, 11, 12],
+    [11, 12, 10, 11],
+    [15, 16, 13, 15],
+    [13, 14, 11, 13],
+    [20, 21, 19, 20],
+    [10, 11, 9, 10],
+  ]);
+  const small = {fast: 2, slow: 3, signal: 2, atr: 2};
+  const R = bars(
+    Array.from({length: 120}, (_v, i) => {
+      const close = 100 + 6 * Math.sin(i / 3) + 3 * Math.sin(i * 1.7) + i * 0.05;
+      return [close - 0.4, close + 1 + (i % 3) * 0.3, close - 1.2 - (i % 4) * 0.2, close] as [number, number, number, number];
+    })
+  );
+  const candlesOf = (data: SessionBars) => data.t.map((_t, i) => ({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!}));
+
+  it('gives the line, its signal and the histogram, worked by hand', () => {
+    expectOutput('macd-norm', small, N, 'macd', [_, _, 400 / 81, 15200 / 783, 30400 / 4941, 968000 / 45927, -3118400 / 394389]);
+    expectOutput('macd-norm', small, N, 'signal', [_, _, 4.938271604938271, 14.587767844472825, 8.964323073570817, 17.039391975670718, 0.4085211655605659]);
+    expectOutput('macd-norm', small, N, 'histogram', [_, _, 0, 4.824748119767277, -2.811722385451004, 4.037534451049949, -8.315435405055075]);
+    // Bullish with the line above its signal, bearish with it below, and neither on the bar the signal begins as the line.
+    expectOutput('macd-norm', small, N, 'reading', [_, _, 0, 1, -1, 1, -1]);
+  });
+
+  it('marks the bars beyond its two levels', () => {
+    // The line is 4.94, 19.41, 6.15, 21.08, -7.91.
+    const levels = {...small, overbought: 15, oversold: -5};
+    expectOutput('macd-norm', levels, N, 'overbought', [_, _, 0, 1, 0, 1, 0]);
+    expectOutput('macd-norm', levels, N, 'oversold', [_, _, 0, 0, 0, 0, 1]);
+    // The levels move nothing else.
+    expectOutput('macd-norm', levels, N, 'macd', [_, _, 400 / 81, 15200 / 783, 30400 / 4941, 968000 / 45927, -3118400 / 394389]);
+  });
+
+  it('holds the top of its fraction to the MACD line of the library and the bottom to its ATR, on every bar', () => {
+    const out = computeIndicator(findIndicator('macd-norm'), {}, R);
+    const top = new MACD(new EMA(12), new EMA(26), new EMA(9)).updates(R.c, false).map(r => r?.macd ?? null);
+    const bottom = new ATR(26).updates(candlesOf(R), false);
+    const smoothed = new EMA(9);
+    expect(out.macd!.findIndex(v => v !== null)).toBe(25);
+    for (let i = 0; i < R.t.length; i++) {
+      if (i < 25) {
+        for (const key of ['macd', 'signal', 'histogram', 'reading', 'overbought', 'oversold']) expect(out[key]![i], `${key} at ${i}`).toBeNull();
+        continue;
+      }
+      const line = (top[i]! / bottom[i]!) * 100;
+      expect(out.macd![i], `the line at ${i}`).toBe(line);
+      // The signal is the library's own average of the line.
+      const signal = smoothed.update(line, false);
+      expect(out.signal![i], `the signal at ${i}`).toBeCloseTo(signal, 10);
+      expect(out.histogram![i], `the histogram at ${i}`).toBeCloseTo(line - signal, 10);
+      expect(out.reading![i], `the reading at ${i}`).toBe(Math.sign(out.histogram![i]!));
+    }
+    expect([...new Set(out.reading!.slice(25))].sort()).toEqual([-1, 0, 1]);
+  });
+
+  it('waits for the ATR where its period is the longer one', () => {
+    const out = computeIndicator(findIndicator('macd-norm'), {atr: 40}, R);
+    expect(out.macd!.findIndex(v => v !== null)).toBe(39);
+    // The signal begins there, as the line.
+    expect(out.signal![39]).toBe(out.macd![39]);
+    expect(out.macd![39]).toBe(((new EMA(12).updates(R.c, false)[39]! - new EMA(26).updates(R.c, false)[39]!) / new ATR(40).updates(candlesOf(R), false)[39]!) * 100);
+    expect(new NormalisedMACD(12, 26, 9, 40).getRequiredInputs()).toBe(40);
+    expect(new NormalisedMACD(12, 26, 9, 14).getRequiredInputs()).toBe(26);
+  });
+
+  it('has no value while the price has not moved, and begins its signal at the first bar that has one', () => {
+    // Four bars with no range at all: nought over nought. The fifth moves: the fast average is
+    // 6.33 and the slow 6, over an ATR of 1. The sixth: 6.11 less 6 over an ATR of 1.5, and the
+    // signal is two thirds of that line and a third of the one before.
+    const F = bars([
+      [5, 5, 5, 5],
+      [5, 5, 5, 5],
+      [5, 5, 5, 5],
+      [5, 5, 5, 5],
+      [5, 7, 5, 7],
+      [7, 8, 6, 6],
+    ]);
+    expectOutput('macd-norm', small, F, 'macd', [_, _, _, _, 100 / 3, 200 / 27]);
+    expectOutput('macd-norm', small, F, 'signal', [_, _, _, _, 100 / 3, 1300 / 81]);
+    expectOutput('macd-norm', small, F, 'histogram', [_, _, _, _, 0, -700 / 81]);
+    expectOutput('macd-norm', small, F, 'reading', [_, _, _, _, 0, -1]);
+  });
+
+  it('is as it was where a replaced bar loses its value, or gains one', () => {
+    const flat = {high: 5, low: 5, close: 5};
+    const moved = {high: 7, low: 5, close: 7};
+    const next = {high: 8, low: 6, close: 6};
+    const after = (...candles: (typeof flat)[]) => {
+      const indicator = new NormalisedMACD(2, 3, 2, 2);
+      indicator.updates(candles, false);
+      return indicator;
+    };
+
+    // A bar with a value, replaced by one with none: its line is taken out of the signal again.
+    const lost = after(flat, flat, flat, flat);
+    const first = lost.add(moved)!;
+    expect(first.macd).toBeCloseTo(100 / 3, 10);
+    expect([first.signal, first.histogram]).toEqual([first.macd, 0]);
+    expect(lost.replace(flat)).toBeNull();
+    expect(lost.getResult()).toBeNull();
+    const plain = after(flat, flat, flat, flat, flat);
+    expect(lost.add(next)).toEqual(plain.add(next));
+    expect(lost.getState()).toEqual(plain.getState());
+
+    // A bar with none, replaced by one with a value.
+    const gained = after(flat, flat, flat, flat, flat);
+    const straight = after(flat, flat, flat, flat);
+    expect(gained.replace(moved)).toEqual(straight.add(moved));
+    expect(gained.add(next)).toEqual(straight.add(next));
+    expect(gained.getState()).toEqual(straight.getState());
+  });
+
+  it('is as it was where every bar is replaced twice', () => {
+    const added = new NormalisedMACD(12, 26, 9, 26);
+    const replaced = new NormalisedMACD(12, 26, 9, 26);
+    candlesOf(R).forEach((candle, i) => {
+      const expected = added.add(candle);
+      replaced.add({high: candle.high + 3, low: candle.low - 2, close: candle.close + 1});
+      replaced.replace({high: candle.high, low: candle.low - 5, close: candle.low});
+      expect(replaced.replace(candle), `bar ${i}`).toEqual(expected);
+      expect(replaced.getSignal(), `the reading at bar ${i}`).toEqual(added.getSignal());
+    });
+  });
+
+  it('is drawn in a pane of its own, with a level at each of its two ends and an output for each', () => {
+    const def = findIndicator('macd-norm');
+    expect(def.descriptor.class).toBe('NormalisedMACD');
+    expect([def.name, def.group, def.pane]).toEqual(['Volatility-Normalised MACD', 'momentum', 'separate']);
+    expect(def.params.map(p => [p.key, p.label, p.default])).toEqual([
+      ['fast', 'Fast', 12],
+      ['slow', 'Slow', 26],
+      ['signal', 'Signal', 9],
+      ['atr', 'ATR Period', 26],
+      ['overbought', 'Overbought', 150],
+      ['oversold', 'Oversold', -150],
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind, o.style])).toEqual([
+      ['macd', 'MACD', 'number', undefined],
+      ['signal', 'Signal', 'number', undefined],
+      ['histogram', 'Histogram', 'number', 'histogram'],
+      ['overbought', 'Overbought', 'bool', undefined],
+      ['oversold', 'Oversold', 'bool', undefined],
+      ['reading', 'Reading', 'reading', undefined],
+    ]);
+    expect(def.descriptor.levels).toEqual([
+      {value: '$overbought', label: 'Overbought'},
+      {value: '$oversold', label: 'Oversold'},
+    ]);
+    expect(() => computeIndicator(def, {overbought: -200}, N)).toThrow("Volatility-Normalised MACD's oversold (-150) must be at most its overbought (-200)");
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new NormalisedMACD(2, 3, 2, 2), inputs: candles.slice(0, 4), divergentInput: {high: 200, low: 50, close: 150}}));
 });
