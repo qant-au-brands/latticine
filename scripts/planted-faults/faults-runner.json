@@ -1,0 +1,56 @@
+{
+  "about": "The planted-fault runner in parts: every fault in one part and one only, dealt in turn across the sets, a part that cannot be is refused, and the last line names the part.",
+  "tests": [
+    "packages/server/test/faultsRunner.test.ts"
+  ],
+  "faults": [
+    {
+      "name": "a part runs every fault",
+      "file": "scripts/planted-faults.ts",
+      "old": "dealt++ % part.of === part.number - 1",
+      "new": "dealt++ % part.of >= 0"
+    },
+    {
+      "name": "the faults are dealt set by set, so a part's share follows the sizes of the sets",
+      "file": "scripts/planted-faults.ts",
+      "old": "  const faults = set.faults.filter(",
+      "new": "  dealt = 0;\n  const faults = set.faults.filter("
+    },
+    {
+      "name": "the first part takes the second part's faults, and the last part takes none",
+      "file": "scripts/planted-faults.ts",
+      "old": "=== part.number - 1);",
+      "new": "=== part.number);"
+    },
+    {
+      "name": "a part beyond the last is taken, and runs nothing",
+      "file": "scripts/planted-faults.ts",
+      "old": "Number(match[1]) > Number(match[2])) {",
+      "new": "Number(match[1]) > Number(match[2]) + 1) {"
+    },
+    {
+      "name": "a part of nought is taken, and runs nothing",
+      "file": "scripts/planted-faults.ts",
+      "old": "/^([1-9]\\d*)\\/([1-9]\\d*)$/",
+      "new": "/^(\\d+)\\/([1-9]\\d*)$/"
+    },
+    {
+      "name": "a part with nothing after it runs every fault",
+      "file": "scripts/planted-faults.ts",
+      "old": "  if (!match || Number(match[1])",
+      "new": "  if (text === undefined) wanted.length = 0;\n  else if (!match || Number(match[1])"
+    },
+    {
+      "name": "the part is left among the names of the sets",
+      "file": "scripts/planted-faults.ts",
+      "old": "wanted.splice(at, 2);",
+      "new": "wanted.slice(at, at + 2);"
+    },
+    {
+      "name": "the last line does not say which part it was",
+      "file": "scripts/planted-faults.ts",
+      "old": "${part ? `Part ${part.number} of ${part.of}: ` : ''}",
+      "new": ""
+    }
+  ]
+}

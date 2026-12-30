@@ -53,8 +53,10 @@ holds no rule of style. A comment that switches a rule off says why on the line 
 `npm run faults` makes each wrong change listed in `scripts/planted-faults/` in turn and
 requires a test to fail for it. A fault names a piece of the code by its text, so a change that
 moves that text needs the set changed with it; the run says which fault no longer applies.
-The whole run takes some minutes, so CI gives it a job of its own, and
-`npm run faults -- <set>` runs only the sets named.
+The whole run takes over an hour, so CI gives it a job of its own in three parts side by side,
+and `npm run faults -- <set>` runs only the sets named. `npm run faults -- --part 1/3` runs
+one part of three: the faults are dealt into the parts in turn, so the parts together are
+every fault once.
 
 A test that renders a part of the interface is a `.test.tsx` file in `packages/ui/test`. Its
 first line is `// @vitest-environment jsdom`, which gives it a page, and it takes `render`,

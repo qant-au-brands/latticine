@@ -3,12 +3,17 @@
  *
  *   npm run faults                  every set in scripts/planted-faults/
  *   npm run faults -- simulator     the sets named
+ *   npm run faults -- --part 1/3    one part of three
  *
  * A set is a JSON file: the tests to run, and a list of faults, each a file and one piece of
  * its text to replace. For each fault the file is changed, the tests are run and must fail,
  * and the file is put back byte for byte. The run ends with a failure when a fault is caught
  * by no test, when its text is no longer in the code (the code moved on and the set did not),
  * or when the tests of a set fail before anything is planted.
+ *
+ * In parts, the faults are dealt in turn: the first to part 1, the second to part 2, and so
+ * on through every set, so the parts together are every fault once and each takes its share
+ * of the long sets.
  *
  * It changes source files while it runs. Stopping it (Ctrl-C, or a signal to end it) puts the
  * file back at once and ends the test run under way.
@@ -108,6 +113,17 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 const wanted = process.argv.slice(2);
+let part: {number: number; of: number} | null = null;
+const at = wanted.indexOf('--part');
+if (at !== -1) {
+  const [, text] = wanted.splice(at, 2);
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text ?? '');
+  if (!match || Number(match[1]) > Number(match[2])) {
+    console.error(`--part takes a part and how many there are, such as 1/3: got ${text || 'nothing'}`);
+    process.exit(1);
+  }
+  part = {number: Number(match[1]), of: Number(match[2])};
+}
 const names = readdirSync(folder)
   .filter(f => f.endsWith('.json'))
   .map(f => f.slice(0, -5))
@@ -121,12 +137,16 @@ for (const name of wanted) {
 
 let caught = 0;
 let problems = 0;
+/** How many faults have been dealt so far, over every set of the run. */
+let dealt = 0;
 const clean = new Map<string, boolean>();
 
 for (const name of wanted.length ? wanted : names) {
   const set = JSON.parse(readFileSync(path.join(folder, `${name}.json`), 'utf8')) as FaultSet;
+  const faults = set.faults.filter(() => !part || dealt++ % part.of === part.number - 1);
+  if (faults.length === 0) continue;
   console.log(`\n${name}: ${set.about}`);
-  for (const fault of set.faults) {
+  for (const fault of faults) {
     const tests = fault.tests ?? set.tests;
     const key = tests.join(' ');
     if (!clean.has(key)) {
@@ -170,5 +190,5 @@ for (const name of wanted.length ? wanted : names) {
   }
 }
 
-console.log(`\n${caught} caught, ${problems} to look at. Every file is as it was.`);
+console.log(`\n${part ? `Part ${part.number} of ${part.of}: ` : ''}${caught} caught, ${problems} to look at. Every file is as it was.`);
 process.exit(problems ? 1 : 0);
