@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import * as library from 'trading-signals';
-import {titleCase} from '@latticine/core';
+import {titleCase, toYmd} from '@latticine/core';
 import {
   type BarInput,
   brokenRule,
@@ -21,7 +21,11 @@ import {
   readingValue,
 } from '../src/index.ts';
 
-/** 600 bars of a seeded random walk, with real highs, lows and volumes. */
+/**
+ * 600 bars of a seeded random walk, with real highs, lows and volumes. Twenty-four bars to a trading
+ * day, on the weekdays from Friday 27 February 2026: a day of February, all of March and two days of
+ * April, so that an indicator built on the day, week or month before has one.
+ */
 function walk() {
   let seed = 7;
   const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -36,7 +40,8 @@ function walk() {
     bars.h.push(Math.max(open, close) * (1 + rand() * 0.005));
     bars.l.push(Math.min(open, close) * (1 - rand() * 0.005));
     bars.v.push(1000 + Math.floor(rand() * 9000));
-    bars.d.push(20260101 + Math.floor(i / 24));
+    const weekday = Math.floor(i / 24) + 4;
+    bars.d.push(toYmd(Date.UTC(2026, 1, 23 + Math.floor(weekday / 5) * 7 + (weekday % 5))));
     price = close;
   }
   return bars;
@@ -53,6 +58,7 @@ const coverage = JSON.parse(readFileSync(new URL('../library-coverage.json', imp
 describe('indicator descriptors', () => {
   it('loads every descriptor file', () => {
     expect(indicators().length).toBeGreaterThan(0);
+    expect([bars.d[0], bars.d[24], bars.d[599]]).toEqual([20260227, 20260302, 20260402]);
   });
 
   for (const def of indicators()) {
@@ -221,7 +227,7 @@ describe('indicator descriptors', () => {
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(indicators()).toHaveLength(162);
+    expect(indicators()).toHaveLength(164);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {

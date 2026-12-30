@@ -1,4 +1,5 @@
 import {IndicatorInputShape} from 'trading-signals';
+import {weekOf} from './AnchoredVWAP.ts';
 import {type DayCandle, MultiSeries, wholeNumber} from './base.ts';
 
 /*
@@ -10,7 +11,20 @@ import {type DayCandle, MultiSeries, wholeNumber} from './base.ts';
  * the last weeks of a long one, opens part-way through a day. Nothing in the bars says so, so that
  * day is never taken for a whole one. It has no opening range, and it is not handed on as the
  * previous day. A day counts from the first day change the class sees.
+ *
+ * The classes built on the day before can be built on the trading week or month before in its
+ * place. The same holds of the first week or month they are given, so their values begin in the
+ * third.
  */
+
+/** What a class built on the one before can count in: trading days, weeks that begin on a Monday, or months. */
+export const PERIODS = ['day', 'week', 'month'] as const;
+export type Period = (typeof PERIODS)[number];
+
+/** A number for the day, week or month a trading day (yyyymmdd) is in, which changes when that does. A week is the anchored VWAP's. */
+function periodOf(period: Period, day: number): number {
+  return period === 'day' ? day : period === 'week' ? weekOf(day) : Math.floor(day / 100);
+}
 
 export interface DayPrices {
   open: number;
@@ -20,23 +34,27 @@ export interface DayPrices {
 }
 
 interface Days {
-  day: number;
-  /** How many trading days have begun in what was given, the first of them counted. */
+  /** The number of the day, week or month in progress. */
+  at: number;
+  /** How many of them have begun in what was given, the first of them counted. */
   begun: number;
   current: DayPrices | null;
   previous: DayPrices | null;
 }
 
-/** Tracks the trading day in progress and the one before it. */
+/** Tracks the trading day in progress and the one before it, or the trading week or month and the one before it. */
 abstract class ByDay<Result> extends MultiSeries<Result, DayCandle, Days> {
   override readonly inputShape = IndicatorInputShape.OPEN_HIGH_LOW_CLOSE;
+  readonly period: Period;
 
-  constructor() {
+  constructor(period: string = 'day') {
     super();
-    this.state = {day: NaN, begun: 0, current: null, previous: null};
+    if (!PERIODS.includes(period as Period)) throw new Error(`unknown period ${period}`);
+    this.period = period as Period;
+    this.state = {at: NaN, begun: 0, current: null, previous: null};
   }
 
-  /** A bar of the first day, which is not used, one of a whole day, and one of the day after it. */
+  /** A bar of the first day, week or month, which is not used, one of a whole one, and one of the one after it. */
   override getRequiredInputs() {
     return 3;
   }
@@ -45,12 +63,13 @@ abstract class ByDay<Result> extends MultiSeries<Result, DayCandle, Days> {
 
   override update({open, high, low, close, day}: DayCandle, replace: boolean) {
     this.trackState(replace);
+    const at = periodOf(this.period, day);
     const {begun, current, previous} = this.state;
     this.state =
-      day === this.state.day && current
-        ? {day, begun, previous, current: {open: current.open, high: Math.max(current.high, high), low: Math.min(current.low, low), close}}
-        : // The day that ends here is handed on unless it is the first one given.
-          {day, begun: begun + 1, previous: begun > 1 ? current : null, current: {open, high, low, close}};
+      at === this.state.at && current
+        ? {at, begun, previous, current: {open: current.open, high: Math.max(current.high, high), low: Math.min(current.low, low), close}}
+        : // The day, week or month that ends here is handed on unless it is the first one given.
+          {at, begun: begun + 1, previous: begun > 1 ? current : null, current: {open, high, low, close}};
     const prior = this.state.previous;
     if (!prior) {
       if (replace) this.result = this.previousResult;
@@ -60,7 +79,7 @@ abstract class ByDay<Result> extends MultiSeries<Result, DayCandle, Days> {
   }
 }
 
-/** The previous trading day's open, high, low and close. */
+/** The open, high, low and close of the trading day before, or of the trading week or month before. */
 export class PreviousDay extends ByDay<DayPrices> {
   protected fromPrevious(previous: DayPrices) {
     return {...previous};
@@ -77,13 +96,14 @@ export interface PivotLevels {
   s1: number;
   s2: number;
   s3: number;
-  /** The central pivot range: the pivot's distance from the previous day's midpoint, mirrored. */
+  /** The central pivot range: the pivot's distance from the midpoint of the day, week or month before, mirrored. */
   cprTop: number;
   cprBottom: number;
 }
 
 /**
- * Pivot levels from the previous trading day's high, low and close:
+ * Pivot levels from the high, low and close of the previous trading day, or of the previous
+ * trading week or month:
  * - classic: P = (H + L + C) / 3; R1 = 2P - L, S1 = 2P - H; R2 = P + (H - L), S2 = P - (H - L);
  *   R3 = H + 2(P - L), S3 = L - 2(H - P).
  * - fibonacci: P as classic; R and S at P plus or minus 0.382, 0.618 and 1 times (H - L).
@@ -94,8 +114,8 @@ export interface PivotLevels {
 export class Pivots extends ByDay<PivotLevels> {
   readonly method: PivotMethod;
 
-  constructor(method: string = 'classic') {
-    super();
+  constructor(method: string = 'classic', period: string = 'day') {
+    super(period);
     if (!['classic', 'fibonacci', 'camarilla', 'woodie'].includes(method)) throw new Error(`unknown pivot method ${method}`);
     this.method = method as PivotMethod;
   }

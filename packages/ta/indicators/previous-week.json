@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "previous-week",
+  "name": "Previous Week",
+  "group": "session",
+  "class": "PreviousDay",
+  "pane": "price",
+  "description": "The previous trading week's open, high, low and close, from the trading days of the chart's calendar. A week begins on a Monday. The first week of the bars is not used as one: it may have begun before they did.",
+  "params": [],
+  "construct": [
+    "week"
+  ],
+  "outputs": [
+    {
+      "key": "open",
+      "label": "Open",
+      "from": "open"
+    },
+    {
+      "key": "high",
+      "label": "High",
+      "from": "high"
+    },
+    {
+      "key": "low",
+      "label": "Low",
+      "from": "low"
+    },
+    {
+      "key": "close",
+      "label": "Close",
+      "from": "close"
+    }
+  ]
+}

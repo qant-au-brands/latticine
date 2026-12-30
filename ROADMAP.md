@@ -46,7 +46,7 @@ Built so far, at version 0.0.0 (the [README](README.md) has the detail):
 
 - A chart workbench on your own bar files, from one-second bars to daily, with exchanges and
   instruments held as data and edited in Settings.
-- 162 indicators declared as data, an expression language over them, and research columns
+- 164 indicators declared as data, an expression language over them, and research columns
   that never look ahead. The one exception is marked as such: the position of the perfect
   equity curve, a yardstick for measuring only, which reads the next bar.
 - Two analyses: the event study and the seasonality grid.
@@ -95,7 +95,7 @@ The indicators that are thin today are finished, and the most useful missing one
 | 1.6 | In place: the volatility-normalised MACD, which is MACD measured in average true ranges, with its overbought and oversold levels as settings and an output for each; deviation bands at two widths about the session VWAP, each switched on by its width; and the ATR percentile, which is where the ATR stands among its own last values, from 0 to 100, with high and low levels as settings and an output for each |
 | 1.7 | Session volume profile: the point of control and the value area |
 | 1.8 | Linear regression channel, a rolling Hurst exponent, and a Kalman filter's level and slope |
-| 1.9 | Previous week and month prices with weekly and monthly pivots; the opening range by minutes, with the distance of a breakout from it |
+| 1.9 | Previous week and month prices with weekly and monthly pivots; the opening range by minutes, with the distance of a breakout from it. In place: the open, high, low and close of the previous trading week and month, and pivot points from either by a setting |
 
 ### 2. Signal Families
 

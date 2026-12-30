@@ -202,6 +202,98 @@ describe('session indicators', () => {
     expect(() => new Pivots('other')).toThrow('unknown pivot method');
   });
 
+  // One bar to a trading day. The week of Monday 2 March 2026 is whole: open 10, high 15, low 7 and
+  // close 8, and its last bar is a Sunday's. The week after it: open 8, high 13, low 6, close 12.
+  // A bar of the Friday before leads them, in a week that may have begun before the data did.
+  const SEVEN: Row[] = [
+    [9, 10, 8, 9],
+    [10, 12, 9, 11],
+    [11, 15, 10, 14],
+    [14, 14, 7, 8],
+    [8, 9, 6, 7],
+    [7, 13, 7, 12],
+    [12, 13, 11, 12],
+  ];
+  const on = (days: number[]) => bars(SEVEN.map((row, i): Row => [row[0], row[1], row[2], row[3], days[i]]));
+  const WEEKS = on([20260227, 20260302, 20260304, 20260308, 20260309, 20260310, 20260316]);
+  // The same bars over months: one of January, February whole, two of March and one of April.
+  const MONTHS = on([20260130, 20260202, 20260213, 20260227, 20260302, 20260331, 20260401]);
+
+  it('give the previous trading week and month as they give the previous day', () => {
+    for (const [id, data] of [
+      ['previous-week', WEEKS],
+      ['previous-month', MONTHS],
+    ] as const) {
+      expectOutput(id, {}, data, 'open', [_, _, _, _, 10, 10, 8]);
+      expectOutput(id, {}, data, 'high', [_, _, _, _, 15, 15, 13]);
+      expectOutput(id, {}, data, 'low', [_, _, _, _, 7, 7, 6]);
+      expectOutput(id, {}, data, 'close', [_, _, _, _, 8, 8, 12]);
+    }
+    // The days are days still: each bar here is a day, so the previous day is the bar before.
+    expectOutput('previous-day', {}, WEEKS, 'high', [_, _, 12, 15, 14, 9, 13]);
+    // A week runs from Monday to Sunday whatever the month, and a month whatever the week. The
+    // last three bars are Monday 29 and Wednesday 31 December 2025 and Friday 2 January 2026:
+    // one week, with the Friday in another month. December is the five bars before that Friday.
+    const turn = on([20251128, 20251201, 20251215, 20251226, 20251229, 20251231, 20260102]);
+    expectOutput('previous-week', {}, turn, 'high', [_, _, 12, 15, 14, 14, 14]);
+    expectOutput('previous-month', {}, turn, 'open', [_, _, _, _, _, _, 10]);
+    expectOutput('previous-month', {}, turn, 'high', [_, _, _, _, _, _, 15]);
+    expectOutput('previous-month', {}, turn, 'low', [_, _, _, _, _, _, 6]);
+    expectOutput('previous-month', {}, turn, 'close', [_, _, _, _, _, _, 12]);
+  });
+
+  it('give pivots from the previous week or month, and from the previous day as they come', () => {
+    const KEYS = ['pivot', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'cprTop', 'cprBottom'];
+    for (const [period, data] of [
+      ['week', WEEKS],
+      ['month', MONTHS],
+    ] as const) {
+      const out = computeIndicator(findIndicator('pivots'), {period}, data);
+      expect(KEYS.map(k => out[k]![3]), period).toEqual(KEYS.map(() => null));
+      // The one before: high 15, low 7, close 8. P = 30 / 3 = 10; R1 = 20 - 7, S1 = 20 - 15; R2 and
+      // S2 = 10 +/- 8; R3 = 15 + 2 * 3, S3 = 7 - 2 * 5; the CPR runs from 2P - 11 = 9 to the midpoint 11.
+      for (const i of [4, 5]) expect(KEYS.map(k => out[k]![i]), `${period} [${i}]`).toEqual([10, 13, 18, 21, 5, 2, -3, 11, 9]);
+      // Then the one of two bars: high 13, low 6, close 12.
+      expect(out.pivot![6], period).toBeCloseTo(31 / 3, 12);
+      // Woodie's pivot counts the close twice: (15 + 7 + 16) / 4.
+      expect(computeIndicator(findIndicator('pivots'), {method: 'woodie', period}, data).pivot![4], period).toBe(9.5);
+    }
+    // As they come they are the day's, as they were before they had a period.
+    expect(defaultParams(findIndicator('pivots'))).toEqual({method: 'classic', period: 'day'});
+    for (const method of ['classic', 'fibonacci', 'camarilla', 'woodie']) {
+      expect(computeIndicator(findIndicator('pivots'), {method}, DAYS), method).toEqual(computeIndicator(findIndicator('pivots'), {method, period: 'day'}, DAYS));
+    }
+    // The bar before the third of WEEKS: high 12, low 9, close 11.
+    expect(computeIndicator(findIndicator('pivots'), {}, WEEKS).pivot![2]).toBeCloseTo(32 / 3, 12);
+    expect(new PreviousDay().period).toBe('day');
+    expect(new Pivots('woodie', 'month').period).toBe('month');
+    expect(() => new Pivots('classic', 'year')).toThrow('unknown period year');
+    expect(() => new PreviousDay('fortnight')).toThrow('unknown period fortnight');
+  });
+
+  it('are in the picker as Previous Week and Previous Month, and Pivot Points has the period as its last setting', () => {
+    for (const [id, name, period] of [
+      ['previous-week', 'Previous Week', 'week'],
+      ['previous-month', 'Previous Month', 'month'],
+    ] as const) {
+      const def = findIndicator(id);
+      expect([def.name, def.group, def.pane, def.descriptor.class, def.descriptor.construct]).toEqual([name, 'session', 'price', 'PreviousDay', [period]]);
+      expect(def.params).toEqual([]);
+      expect(def.outputs.map(o => [o.key, o.label])).toEqual([
+        ['open', 'Open'],
+        ['high', 'High'],
+        ['low', 'Low'],
+        ['close', 'Close'],
+      ]);
+    }
+    const pivots = findIndicator('pivots');
+    expect(pivots.params.map(p => [p.key, p.label, p.default, p.type === 'choice' ? p.options : null])).toEqual([
+      ['method', 'Method', 'classic', ['classic', 'fibonacci', 'camarilla', 'woodie']],
+      ['period', 'Period', 'day', ['day', 'week', 'month']],
+    ]);
+    expect(pivots.descriptor.construct).toEqual(['$method', '$period']);
+  });
+
   it('give the opening range once its bars have closed, for the rest of the day', () => {
     expectOutput('opening-range', {bars: 2}, DAYS, 'high', [_, _, 14, _, 16, _]);
     expectOutput('opening-range', {bars: 2}, DAYS, 'low', [_, _, 9, _, 11, _]);
@@ -290,9 +382,72 @@ describe('session indicators', () => {
     expect(compared).toBeGreaterThan(5000);
   });
 
+  it('give the same week and month wherever the reading begins, from the one they can know', () => {
+    // Two bars on each Monday, Wednesday and Friday of the nine weeks from 2 February 2026, which
+    // end with the first days of April, read whole and then from every bar in turn.
+    let seed = 13;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rows: Row[] = [];
+    const week: number[] = [];
+    let price = 100;
+    for (let w = 0; w < 9; w++) {
+      for (const weekday of [0, 2, 4]) {
+        const date = new Date(Date.UTC(2026, 1, 2 + w * 7 + weekday));
+        for (let i = 0; i < 2; i++) {
+          const open = price;
+          price = open + (rand() - 0.5) * 4;
+          rows.push([open, Math.max(open, price) + rand(), Math.min(open, price) - rand(), price, date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate()]);
+          week.push(w);
+        }
+      }
+    }
+    const month = rows.map(row => Math.floor(row[4]! / 100));
+    expect([...new Set(month)]).toEqual([202602, 202603, 202604]);
+    // Which week or month each bar is in, counted here and not by the class.
+    const CASES: [id: string, params: Record<string, number | string>, period: number[]][] = [
+      ['previous-week', {}, week],
+      ['previous-month', {}, month],
+      ['pivots', {method: 'camarilla', period: 'week'}, week],
+      ['pivots', {period: 'month'}, month],
+    ];
+    const compared = CASES.map(([id, params, period]) => {
+      let count = 0;
+      const whole = computeIndicator(findIndicator(id), params, bars(rows));
+      for (let from = 1; from < rows.length; from++) {
+        const cut = computeIndicator(findIndicator(id), params, bars(rows.slice(from)));
+        // Two weeks or months must begin in a reading before it has a whole one behind it.
+        let begun = 0;
+        let knownFrom = rows.length;
+        for (let i = from + 1; i < rows.length && knownFrom === rows.length; i++) {
+          if (period[i] !== period[i - 1] && ++begun === 2) knownFrom = i;
+        }
+        for (const key of Object.keys(whole)) {
+          for (let i = from; i < rows.length; i++) {
+            const got = cut[key]![i - from];
+            const what = `${id}.${key} read from bar ${from}, at bar ${i}`;
+            if (i < knownFrom) expect(got, what).toBeNull();
+            else {
+              expect(got, what).toBe(whole[key]![i]);
+              if (got !== null) count++;
+            }
+          }
+        }
+      }
+      return count;
+    });
+    // Few readings begin early enough to have a whole month behind them: those from the bars of February.
+    expect(compared.map(count => count > 0)).toEqual([true, true, true, true]);
+    expect(compared[0]! + compared[2]!).toBeGreaterThan(10000);
+  });
+
   const day = (i: number) => ({open: DAYS.o[i]!, high: DAYS.h[i]!, low: DAYS.l[i]!, close: DAYS.c[i]!, day: DAYS.d[i]!});
   describe('previous day', () => testIndicatorContract({create: () => new PreviousDay(), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
   describe('pivots', () => testIndicatorContract({create: () => new Pivots('camarilla'), inputs: [day(0), day(1), day(2), day(3), day(4)], divergentInput: {...day(4), day: 20260305}}));
+  const span = (data: SessionBars, i: number) => ({open: data.o[i]!, high: data.h[i]!, low: data.l[i]!, close: data.c[i]!, day: data.d[i]!});
+  describe('previous week', () =>
+    testIndicatorContract({create: () => new PreviousDay('week'), inputs: [0, 1, 2, 3, 4, 5].map(i => span(WEEKS, i)), divergentInput: {...span(WEEKS, 5), day: 20260316}}));
+  describe('pivots by the month', () =>
+    testIndicatorContract({create: () => new Pivots('woodie', 'month'), inputs: [0, 1, 2, 3, 4, 5].map(i => span(MONTHS, i)), divergentInput: {...span(MONTHS, 5), day: 20260401}}));
   describe('opening range', () => testIndicatorContract({create: () => new OpeningRange(2), inputs: [day(0), day(1), day(2), day(3)], divergentInput: {...day(3), high: 30}}));
 });
 

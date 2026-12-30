@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**162 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+**164 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
 JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (27),
-volume (15), price action (11), statistics (7) and session (5). 128 are the vendored library's
-classes and 34 are our own. Every indicator the library has is here. Four of its classes have no
+volume (15), price action (11), statistics (7) and session (7). 128 are the vendored library's
+classes and 36 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -45,9 +45,11 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
 - Volatility estimators (`Volatility.ts`), per bar and not annualised, like the library's
   Rogers-Satchell: close to close, Parkinson, Garman-Klass and Yang-Zhang; and the average range,
   which on daily bars (`AVERAGE_RANGE(14, D1)`) is the average daily range.
-- Session (`Session.ts`), on the calendar's trading day: the previous day's open, high, low and
-  close; pivot points (classic, Fibonacci, Camarilla or Woodie) with the central pivot range;
-  and the opening range, the high and low of the first bars of the day.
+- Session (`Session.ts`), on the calendar's trading day: the open, high, low and close of the
+  previous day, and of the previous trading week and month, a week beginning on a Monday; pivot
+  points (classic, Fibonacci, Camarilla or Woodie) with the central pivot range, from the day
+  before as they come and from the week or month before by their Period, as in `PIVOTS(classic,
+  week)`; and the opening range, the high and low of the first bars of the day.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -121,11 +123,13 @@ check, and the chart draws them there.
 range and session VWAP) give nothing for the first day of the bars they are given. A file read
 from a date, or the last weeks of a long one, usually opens part-way through a trading day, and
 nothing in the bars says so. So that day has no opening range and no session VWAP, and it is not
-used as a previous day: the previous day's levels and the pivots start on the third day. From
-there on the values are the same wherever the reading began, and a test holds them to that. The
-anchored VWAP gives nothing for the first trading day, week or month it is given, whichever of
-those it is anchored to. Anchored to a moment or to an extreme it reads only the bars it has, so
-it gives a value from the first bar it can.
+used as a previous day: the previous day's levels and the pivots start on the third day. The
+previous week and month, and pivots from either, leave out the first week or month they are
+given in the same way, so their levels start in the third. From there on the values are the same
+wherever the reading began, and a test holds them to that. The anchored VWAP gives nothing for
+the first trading day, week or month it is given, whichever of those it is anchored to. Anchored
+to a moment or to an extreme it reads only the bars it has, so it gives a value from the first
+bar it can.
 
 ## The Descriptor Files
 
@@ -317,8 +321,6 @@ simulator must still fill on real prices.
 
 **Session and calendar** (Latticine's calendars make these straightforward):
 
-- Pivot points from the previous week or month (the previous day's are built).
-- Previous week and month high, low, open and close.
 - Initial balance by minutes rather than bars, and the breakout distance from the opening range.
 - Today's range as a share of the average daily range.
 - Time of day and day of week profiles as lines on a chart: average return, range and volume
@@ -401,7 +403,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 58 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 60 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

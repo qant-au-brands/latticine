@@ -45,7 +45,7 @@ function take(totals: Totals, price: number, volume: number): void {
 }
 
 /** The week a trading day is in, counted in whole weeks that begin on a Monday. */
-function weekOf(day: number): number {
+export function weekOf(day: number): number {
   // 1 January 1970 was a Thursday, so the Monday of its week was three days before it.
   return Math.floor((ymdToMs(day) / DAY_MS + 3) / 7);
 }

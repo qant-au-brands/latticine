@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import type {SessionBars} from '@latticine/core';
+import {type SessionBars, toYmd} from '@latticine/core';
 import {computeIndicator, defaultParams, findIndicator, indicators, SessionVWAP} from '../src/index.ts';
 
 function bars(closes: number[], days?: number[]): SessionBars {
@@ -21,9 +21,12 @@ describe('indicators', () => {
   });
 
   it('runs every registered indicator with its defaults', () => {
-    // Several trading days, so the indicators built on the previous day have one.
+    // Twelve bars to a trading day, on the weekdays from Friday 27 February 2026: a day of February,
+    // all of March and two days of April, so the indicators built on the day, week or month before have one.
     const closes = Array.from({length: 300}, (_, i) => 100 + Math.sin(i / 7) * 5 + i * 0.01);
-    const series = bars(closes, closes.map((_, i) => 20260302 + Math.floor(i / 24)));
+    const weekday = (i: number) => Math.floor(i / 12) + 4;
+    const series = bars(closes, closes.map((_, i) => toYmd(Date.UTC(2026, 1, 23 + Math.floor(weekday(i) / 5) * 7 + (weekday(i) % 5)))));
+    expect([series.d[0], series.d[12], series.d[299]]).toEqual([20260227, 20260302, 20260402]);
     for (const def of indicators()) {
       // The bands of the session VWAP come at a width of 0, which is no band, so they are switched on.
       const out = computeIndicator(def, {...defaultParams(def), ...(def.id === 'session-vwap' ? {band1: 1, band2: 2} : {})}, series);

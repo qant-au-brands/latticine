@@ -294,6 +294,44 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD_NORM(oversold = 200)', ctx)).toThrow("Volatility-Normalised MACD's oversold (200) must be at most its overbought (150)");
   });
 
+  it('reads the previous week and month from the trading days of the chart, and pivots from either', () => {
+    const {o, h, l, c, d} = ctx.frame.bars;
+    /** The Monday a trading day's week begins on. */
+    const monday = (day: number) => {
+      const date = new Date(Date.UTC(Math.floor(day / 10000), (Math.floor(day / 100) % 100) - 1, day % 100));
+      return date.getTime() - ((date.getUTCDay() + 6) % 7) * 86_400_000;
+    };
+    /** The open, high, low and close of the span before each bar's, where `key` changes with the span: none in the first two. */
+    const before = (key: (day: number) => number) => {
+      const spans: {key: number; open: number; high: number; low: number; close: number}[] = [];
+      return Array.from(d, (day, i) => {
+        const last = spans.at(-1);
+        if (last?.key === key(day)) Object.assign(last, {high: Math.max(last.high, h[i]!), low: Math.min(last.low, l[i]!), close: c[i]!});
+        else spans.push({key: key(day), open: o[i]!, high: h[i]!, low: l[i]!, close: c[i]!});
+        return spans.length > 2 ? spans.at(-2)! : null;
+      });
+    };
+    for (const [name, spans] of [
+      ['PREVIOUS_WEEK', before(monday)],
+      ['PREVIOUS_MONTH', before(day => Math.floor(day / 100))],
+    ] as const) {
+      for (const key of ['open', 'high', 'low', 'close'] as const) expect(values(`${name}().${key}`, ctx), `${name}.${key}`).toEqual(spans.map(span => span?.[key] ?? null));
+    }
+    // The file runs from November 2025 to October 2026: fifty weeks and ten months have a whole one before them.
+    expect(new Set(values('PREVIOUS_WEEK().close', ctx)).size).toBeGreaterThan(45);
+    expect(new Set(values('PREVIOUS_MONTH().close', ctx)).size).toBeGreaterThan(9);
+    expect(evaluate('PREVIOUS_WEEK()', ctx).pane).toBe('price');
+
+    // Pivot points are the day's as they come, and take the week or the month in its place, by place or by name.
+    expect(evaluate('PIVOTS()', ctx).outputs[0]!.label).toBe('PIVOTS(classic, day).pivot');
+    for (const key of ['pivot', 'r2', 's3', 'cprTop']) expect(values(`PIVOTS(classic).${key}`, ctx), key).toEqual(values(`PIVOTS(classic, day).${key}`, ctx));
+    expect(values('PIVOTS(classic, week).pivot', ctx)).toEqual(values('(PREVIOUS_WEEK().high + PREVIOUS_WEEK().low + PREVIOUS_WEEK().close) / 3', ctx));
+    expect(values('PIVOTS(woodie, month).pivot', ctx)).toEqual(values('(PREVIOUS_MONTH().high + PREVIOUS_MONTH().low + 2 * PREVIOUS_MONTH().close) / 4', ctx));
+    expect(values('PIVOTS(period = week).r1', ctx)).toEqual(values('PIVOTS(classic, week).r1', ctx));
+    expect(values('PIVOTS(classic, week).r1', ctx)).not.toEqual(values('PIVOTS(classic, day).r1', ctx));
+    expect(() => evaluate('PIVOTS(classic, year)', ctx)).toThrow("Pivot Points's period must be one of day, week, month");
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -448,6 +486,8 @@ describe('expressions on the sample data', () => {
       'MACD_NORM(12, 26, 9, 26, 50, -50).overbought + MACD_NORM(12, 26, 9, 26, 50, -50).oversold',
       'ATR_PERCENTILE(14, 50) + ATR_PERCENTILE(14, 50, 60, 40).high + ATR_PERCENTILE(14, 50, 60, 40).low',
       'SESSION_VWAP(1, 2) + SESSION_VWAP(1, 2).upper1 + SESSION_VWAP(1, 2).lower2',
+      'PREVIOUS_WEEK().high - PREVIOUS_WEEK().low + PREVIOUS_MONTH().open - PREVIOUS_MONTH().close',
+      'PIVOTS(classic, week).r1 - PIVOTS(camarilla, month).s2 + PIVOTS(woodie, week).cprTop',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

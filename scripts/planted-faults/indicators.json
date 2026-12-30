@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1371,6 +1371,72 @@
       "file": "packages/ta/indicators/session-vwap.json",
       "old": "\"between\": [\n        \"upper1\",\n        \"lower1\"\n      ]",
       "new": "\"between\": [\n        \"upper2\",\n        \"lower2\"\n      ]"
+    },
+    {
+      "name": "the previous week is the previous month, and the other way round",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "period === 'week' ? weekOf(day) : Math.floor(day / 100);",
+      "new": "period === 'week' ? Math.floor(day / 100) : weekOf(day);"
+    },
+    {
+      "name": "the previous week is the previous day",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "return period === 'day' ? day :",
+      "new": "return period !== 'month' ? day :"
+    },
+    {
+      "name": "the previous month is the previous year",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "weekOf(day) : Math.floor(day / 100);",
+      "new": "weekOf(day) : Math.floor(day / 10_000);"
+    },
+    {
+      "name": "a period that is not the day, week or month is taken as it is",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "if (!PERIODS.includes(period as Period)) throw",
+      "new": "if (period === '') throw"
+    },
+    {
+      "name": "pivot points do not hand their period on",
+      "file": "packages/ta/src/own/Session.ts",
+      "old": "    super(period);\n",
+      "new": "    super();\n"
+    },
+    {
+      "name": "pivot points are the day's whatever their period",
+      "file": "packages/ta/indicators/pivots.json",
+      "old": "\"$method\",\n    \"$period\"",
+      "new": "\"$method\",\n    \"day\""
+    },
+    {
+      "name": "pivot points come from the week before",
+      "file": "packages/ta/indicators/pivots.json",
+      "old": "\"type\": \"choice\",\n      \"default\": \"day\",",
+      "new": "\"type\": \"choice\",\n      \"default\": \"week\","
+    },
+    {
+      "name": "the previous week is built on the month",
+      "file": "packages/ta/indicators/previous-week.json",
+      "old": "\"construct\": [\n    \"week\"\n  ]",
+      "new": "\"construct\": [\n    \"month\"\n  ]"
+    },
+    {
+      "name": "the previous month is built on the day",
+      "file": "packages/ta/indicators/previous-month.json",
+      "old": "\"construct\": [\n    \"month\"\n  ]",
+      "new": "\"construct\": [\n    \"day\"\n  ]"
+    },
+    {
+      "name": "the high of the previous week reads its low",
+      "file": "packages/ta/indicators/previous-week.json",
+      "old": "\"key\": \"high\",\n      \"label\": \"High\",\n      \"from\": \"high\"",
+      "new": "\"key\": \"high\",\n      \"label\": \"High\",\n      \"from\": \"low\""
+    },
+    {
+      "name": "the open of the previous month reads its close",
+      "file": "packages/ta/indicators/previous-month.json",
+      "old": "\"key\": \"open\",\n      \"label\": \"Open\",\n      \"from\": \"open\"",
+      "new": "\"key\": \"open\",\n      \"label\": \"Open\",\n      \"from\": \"close\""
     }
   ]
 }
