@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -903,6 +903,210 @@
       "file": "schemas/indicator.schema.json",
       "old": "\"type\": {\"const\": \"time\"},",
       "new": "\"type\": {\"const\": \"date\"},"
+    },
+    {
+      "name": "an anchored VWAP at an extreme begins at the later of two bars that share it",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "kept[i]![0] > kept[first]![0] : kept[i]![0] < kept[first]![0]",
+      "new": "kept[i]![0] >= kept[first]![0] : kept[i]![0] <= kept[first]![0]"
+    },
+    {
+      "name": "an anchored VWAP at the highest high begins at the lowest of them",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "kept[i]![0] > kept[first]![0] : kept[i]![0] < kept[first]![0]",
+      "new": "kept[i]![0] < kept[first]![0] : kept[i]![0] > kept[first]![0]"
+    },
+    {
+      "name": "an anchored VWAP at the highest high reads the lows",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "anchor === 'highest' ? candle.high : candle.low",
+      "new": "anchor === 'highest' ? candle.low : candle.high"
+    },
+    {
+      "name": "an anchored VWAP looks for its extreme before the bars are all there",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "      if (kept.length < this.bars) return null;\n",
+      "new": ""
+    },
+    {
+      "name": "an anchored VWAP looks for its extreme over one bar too many",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "else if (kept.length === this.bars) kept.shift();",
+      "new": "else if (kept.length === this.bars + 1) kept.shift();"
+    },
+    {
+      "name": "an anchored VWAP leaves out a bar that opens at its moment",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "if (candle.time < this.from) return null;",
+      "new": "if (candle.time <= this.from) return null;"
+    },
+    {
+      "name": "an anchored VWAP begins before its moment",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "      if (candle.time < this.from) return null;\n",
+      "new": ""
+    },
+    {
+      "name": "an anchored VWAP has a value for the first day, week or month it is given",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "return this.state.begun < 2 ? null : totals;",
+      "new": "return this.state.begun < 1 ? null : totals;"
+    },
+    {
+      "name": "an anchored VWAP counts its weeks from a Thursday",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "(ymdToMs(day) / DAY_MS + 3) / 7",
+      "new": "(ymdToMs(day) / DAY_MS) / 7"
+    },
+    {
+      "name": "an anchored VWAP takes the year for the month",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "Math.floor(candle.day / 100);",
+      "new": "Math.floor(candle.day / 10_000);"
+    },
+    {
+      "name": "an anchored VWAP anchored to the week follows the day",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "anchor === 'week' ? weekOf(candle.day)",
+      "new": "anchor === 'week' ? candle.day"
+    },
+    {
+      "name": "an anchored VWAP anchored to the session follows the week",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "anchor === 'session' ? candle.day",
+      "new": "anchor === 'session' ? weekOf(candle.day)"
+    },
+    {
+      "name": "an anchored VWAP carries its totals into the next day, week or month",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "const totals = same ? {...state.totals} : {...NOTHING};",
+      "new": "const totals = {...state.totals};"
+    },
+    {
+      "name": "an anchored VWAP gives the variance for the deviation",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "const deviation = Math.sqrt(totals.spread / totals.volume);",
+      "new": "const deviation = totals.spread / totals.volume;"
+    },
+    {
+      "name": "an anchored VWAP measures its deviation without the volume",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "totals.spread += volume * (price - before) * (price - totals.mean);",
+      "new": "totals.spread += (price - before) * (price - totals.mean);"
+    },
+    {
+      "name": "an anchored VWAP measures its deviation from the average before each bar alone",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "totals.spread += volume * (price - before) * (price - totals.mean);",
+      "new": "totals.spread += volume * (price - before) * (price - before);"
+    },
+    {
+      "name": "an anchored VWAP moves its average by the bar's volume alone",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "totals.mean += (volume / totals.volume) * (price - before);",
+      "new": "totals.mean += volume * (price - before);"
+    },
+    {
+      "name": "an anchored VWAP draws a band of no width on its line",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "(width === 0 ? NaN : value + side * width * deviation)",
+      "new": "(width === -1 ? NaN : value + side * width * deviation)"
+    },
+    {
+      "name": "an anchored VWAP puts its first lower band above the line",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "lower1: band(this.band1, -1)",
+      "new": "lower1: band(this.band1, 1)"
+    },
+    {
+      "name": "an anchored VWAP puts its second pair of bands at the first width",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "upper2: band(this.band2, 1)",
+      "new": "upper2: band(this.band1, 1)"
+    },
+    {
+      "name": "an anchored VWAP puts its second lower band at the first width",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "lower2: band(this.band2, -1)",
+      "new": "lower2: band(this.band1, -1)"
+    },
+    {
+      "name": "an anchored VWAP counts a volume below zero",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "const volume = Math.max(candle.volume, 0);",
+      "new": "const volume = candle.volume;"
+    },
+    {
+      "name": "an anchored VWAP leaves the close out of the typical price",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "(candle.high + candle.low + candle.close) / 3;",
+      "new": "(candle.high + candle.low) / 2;"
+    },
+    {
+      "name": "an anchored VWAP takes an anchor it does not have",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "    if (!ANCHORS.includes(anchor)) throw new Error(`unknown anchor: ${anchor}`);\n",
+      "new": ""
+    },
+    {
+      "name": "an anchored VWAP takes any number for its bars",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "    wholeNumber(bars, 1, 'the bars');\n",
+      "new": ""
+    },
+    {
+      "name": "an anchored VWAP from a moment says it needs two bars",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "return this.anchor === 'time' ? 1 :",
+      "new": "return this.anchor === 'time' ? 2 :"
+    },
+    {
+      "name": "an anchored VWAP at an extreme says it needs two bars",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "this.anchor === 'lowest' ? this.bars : 2;",
+      "new": "this.anchor === 'lowest' ? 2 : 2;"
+    },
+    {
+      "name": "an anchored VWAP keeps the last result where a replaced bar has none",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "      if (replace) this.result = this.previousResult;\n",
+      "new": ""
+    },
+    {
+      "name": "the anchored VWAP comes anchored to a moment",
+      "file": "packages/ta/indicators/anchored-vwap.json",
+      "old": "\"default\": \"session\"",
+      "new": "\"default\": \"time\""
+    },
+    {
+      "name": "the anchored VWAP is shaded between its second pair of bands",
+      "file": "packages/ta/indicators/anchored-vwap.json",
+      "old": "\"between\": [\n        \"upper1\",\n        \"lower1\"\n      ]",
+      "new": "\"between\": [\n        \"upper2\",\n        \"lower2\"\n      ]"
+    },
+    {
+      "name": "the anchored VWAP reads its first upper band from the second",
+      "file": "packages/ta/indicators/anchored-vwap.json",
+      "old": "\"key\": \"upper1\",\n      \"label\": \"Upper 1\",\n      \"from\": \"upper1\"",
+      "new": "\"key\": \"upper1\",\n      \"label\": \"Upper 1\",\n      \"from\": \"upper2\""
+    },
+    {
+      "name": "the anchored VWAP is built with its two widths the wrong way round",
+      "file": "packages/ta/indicators/anchored-vwap.json",
+      "old": "\"$band1\",\n    \"$band2\"\n  ]",
+      "new": "\"$band2\",\n    \"$band1\"\n  ]"
+    },
+    {
+      "name": "an anchored VWAP at an extreme keeps the bar that is replaced",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "      if (replace && kept.length > 0) kept.pop();\n      else if (kept.length === this.bars) kept.shift();\n",
+      "new": "      if (kept.length === this.bars) kept.shift();\n"
+    },
+    {
+      "name": "an anchored VWAP at an extreme begins at the bar before its extreme",
+      "file": "packages/ta/src/own/AnchoredVWAP.ts",
+      "old": "for (let i = first; i < kept.length; i++) take(",
+      "new": "for (let i = Math.max(first - 1, 0); i < kept.length; i++) take("
     }
   ]
 }

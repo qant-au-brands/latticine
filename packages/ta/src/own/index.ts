@@ -1,3 +1,4 @@
+export * from './AnchoredVWAP.ts';
 export * from './ElderRayLines.ts';
 export * from './Extreme.ts';
 export * from './HeikinAshi.ts';

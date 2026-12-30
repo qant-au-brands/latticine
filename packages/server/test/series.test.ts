@@ -79,7 +79,7 @@ describe('the list of indicators', () => {
     const reply = await request(server.port, 'GET', '/api/indicators');
     expect(reply.status, reply.body).toBe(200);
     const list = reply.json() as {id: string; pane: string; params: {key: string}[]; outputs: {key: string}[]; levels?: {value: number | string; label?: string}[]; fills?: {between: string[]}[]}[];
-    expect(list).toHaveLength(159);
+    expect(list).toHaveLength(160);
     const of = (id: string) => list.find(d => d.id === id)!;
     expect(of('rsi')).toMatchObject({pane: 'separate', params: [{key: 'period'}, {key: 'overbought'}, {key: 'oversold'}], outputs: [{key: 'value'}, {key: 'reading'}]});
     // A level is at a setting, which the chart works out from the item. RSI, Stochastic and CCI
@@ -107,5 +107,15 @@ describe('the list of indicators', () => {
       {key: 'reading', label: 'Reading', kind: 'reading'},
     ]);
     expect(of('ichimoku').fills).toEqual([{between: ['spanA', 'spanB'], tones: ['up', 'down']}]);
+    // The anchored VWAP: its anchor is one of a list, its moment a date and time, and its first pair of bands is shaded.
+    expect(of('anchored-vwap').params).toEqual([
+      {key: 'anchor', label: 'Anchor', type: 'choice', default: 'session', options: ['time', 'session', 'week', 'month', 'highest', 'lowest']},
+      {key: 'time', label: 'Time', type: 'time', default: '2026-01-01 00:00'},
+      {key: 'bars', label: 'Bars', type: 'integer', default: 20, min: 1, max: 1000},
+      {key: 'band1', label: 'Band 1', type: 'number', default: 1, min: 0, max: 10, step: 0.1},
+      {key: 'band2', label: 'Band 2', type: 'number', default: 2, min: 0, max: 10, step: 0.1},
+    ]);
+    expect(of('anchored-vwap').outputs.map(o => o.key)).toEqual(['value', 'upper1', 'lower1', 'upper2', 'lower2']);
+    expect(of('anchored-vwap').fills).toEqual([{between: ['upper1', 'lower1']}]);
   });
 });

@@ -63,7 +63,7 @@ describe('indicator descriptors', () => {
       // Every number or true/false field of an object result must be an output, so none is lost.
       const indicator = instantiate(def.descriptor);
       let last: unknown = null;
-      const pick = def.input === 'price' ? (i: number) => bars.c[i] : def.input === 'volume' ? (i: number) => bars.v[i] : (i: number) => ({open: bars.o[i], high: bars.h[i], low: bars.l[i], close: bars.c[i], volume: bars.v[i], day: bars.d[i]});
+      const pick = def.input === 'price' ? (i: number) => bars.c[i] : def.input === 'volume' ? (i: number) => bars.v[i] : (i: number) => ({open: bars.o[i], high: bars.h[i], low: bars.l[i], close: bars.c[i], volume: bars.v[i], day: bars.d[i], time: bars.t[i]});
       for (let i = 0; i < bars.t.length; i++) {
         const r = indicator.add(pick(i));
         if (r !== null && r !== undefined) last = r;
@@ -85,7 +85,14 @@ describe('indicator descriptors', () => {
     const dead: string[] = [];
     for (const def of indicators()) {
       const defaults = defaultParams(def);
-      const base = JSON.stringify(computeIndicator(def, defaults, bars));
+      /** What the indicator gives at these settings, or null where it refuses them. */
+      const given = (params: Record<string, ParamValue>) => {
+        try {
+          return JSON.stringify(computeIndicator(def, params, bars));
+        } catch {
+          return null;
+        }
+      };
       for (const p of def.params) {
         const others: ParamValue[] =
           p.type === 'choice'
@@ -95,12 +102,16 @@ describe('indicator descriptors', () => {
               : [p.min, p.max, (p.min + p.max) / 2, p.default * 2, p.default / 2, p.default + (p.step ?? 1), p.default - (p.step ?? 1)]
                   .map(v => (p.type === 'integer' ? Math.round(v) : v))
                   .filter((v, i, all) => v !== p.default && v >= p.min && v <= p.max && all.indexOf(v) === i);
-        const moved = others.some(v => {
-          try {
-            return JSON.stringify(computeIndicator(def, {...defaults, [p.key]: v}, bars)) !== base;
-          } catch {
-            return false;
-          }
+        // A setting may be read under one choice of another only, as the bars an anchor at an
+        // extreme looks back over are. So where it changes nothing as the indicator comes, it
+        // is moved again under each other choice the indicator has.
+        const grounds = [defaults, ...def.params.flatMap(q => (q.type === 'choice' && q !== p ? q.options.filter(o => o !== q.default).map(o => ({...defaults, [q.key]: o})) : []))];
+        const moved = grounds.some(ground => {
+          const base = given(ground);
+          return others.some(v => {
+            const got = given({...ground, [p.key]: v});
+            return got !== null && got !== base;
+          });
         });
         if (!moved) dead.push(`${def.id}.${p.key}`);
       }
@@ -205,7 +216,7 @@ describe('indicator descriptors', () => {
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(indicators()).toHaveLength(159);
+    expect(indicators()).toHaveLength(160);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {
@@ -311,9 +322,10 @@ describe('indicator descriptors', () => {
   it('shades between the bands of every band indicator, from the higher line down to the lower', () => {
     // A fill in two tones is shaded both ways round, so either of its lines may be the higher.
     const set = indicators().filter(d => d.descriptor.fills?.some(f => !f.tones));
-    expect(set.map(d => d.id)).toEqual(['abands', 'bbands', 'donchian', 'keltner']);
+    expect(set.map(d => d.id)).toEqual(['abands', 'anchored-vwap', 'bbands', 'donchian', 'keltner']);
     for (const d of set) {
-      expect(d.descriptor.fills, d.id).toEqual([{between: ['upper', 'lower']}]);
+      // The anchored VWAP has two pairs of bands, and the first is the one shaded between.
+      expect(d.descriptor.fills, d.id).toEqual([{between: d.id === 'anchored-vwap' ? ['upper1', 'lower1'] : ['upper', 'lower']}]);
       // Nothing is shaded where the first line is under the second, so the first must be the higher one.
       const out = computeIndicator(d, defaultParams(d), bars);
       for (const {between: [first, second]} of d.descriptor.fills!) {

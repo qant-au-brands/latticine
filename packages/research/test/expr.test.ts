@@ -278,6 +278,58 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD(XAUUSD, H4)', ctx)).toThrow('must be a number written out');
   });
 
+  it('takes the anchor of a VWAP by its name, and a moment in quotes on the clock of the exchange', () => {
+    const {t, h, l, c, d} = ctx.frame.bars;
+    const typical = (i: number) => (h[i]! + l[i]! + c[i]!) / 3;
+    // 5 March 2026 at 09:30 in New York is 14:30 UTC, and the first hour to open at or after it opens at 15:00.
+    const text = "ANCHORED_VWAP(time, '2026-03-05 09:30')";
+    const anchored = evaluate(text, ctx);
+    expect(anchored.pane).toBe('price');
+    expect(anchored.outputs.map(o => o.key)).toEqual(['value', 'upper1', 'lower1', 'upper2', 'lower2']);
+    const label = "ANCHORED_VWAP(time, '2026-03-05 09:30', 20, 1, 2)";
+    expect(anchored.outputs.map(o => o.label)).toEqual([label, `${label}.upper1`, `${label}.lower1`, `${label}.upper2`, `${label}.lower2`]);
+    const line = values(text, ctx);
+    const first = t.findIndex(at => at >= utc(2026, 3, 5, 14, 30));
+    expect(t[first]).toBe(utc(2026, 3, 5, 15, 0));
+    expect(line.slice(0, first).every(v => v === null)).toBe(true);
+    expect(line.slice(first).every(v => v !== null)).toBe(true);
+    // Alone in it, the first bar is at its own typical price, and so are its bands.
+    expect(line[first]).toBeCloseTo(typical(first), 12);
+    expect(values(text, ctx, 1)[first]).toBeCloseTo(typical(first), 12);
+    expect(values(text, ctx, 4)[first]).toBeCloseTo(typical(first), 12);
+    // What it is shown as is taken back in, and so is the moment by its name.
+    expect(values(label, ctx)).toEqual(line);
+    expect(values("ANCHORED_VWAP(time = '2026-03-05 09:30', anchor = TIME)", ctx)).toEqual(line);
+    expect(values(`${label}.upper2`, ctx)).toEqual(values(text, ctx, 3));
+
+    // With the session it is the session VWAP, which is how it comes.
+    expect(values('ANCHORED_VWAP(session)', ctx)).toEqual(values('SESSION_VWAP()', ctx));
+    expect(values('ANCHORED_VWAP()', ctx)).toEqual(values('SESSION_VWAP()', ctx));
+    expect(evaluate('ANCHORED_VWAP()', ctx).outputs[0]!.label).toBe("ANCHORED_VWAP(session, '2026-01-01 00:00', 20, 1, 2)");
+
+    // The week of the exchange: the trading day of Monday 9 March opens on the Sunday evening
+    // in New York, the first Sunday of summer time, which is 21:00 UTC.
+    const weekly = values('ANCHORED_VWAP(week)', ctx);
+    const monday = d.indexOf(20260309);
+    expect(t[monday]).toBe(utc(2026, 3, 8, 21, 0));
+    expect(weekly[monday]).toBeCloseTo(typical(monday), 12);
+    expect(weekly[monday - 1]).not.toBeCloseTo(typical(monday - 1), 6);
+    // It does not begin again with the Tuesday.
+    const tuesday = d.indexOf(20260310);
+    expect(weekly[tuesday]).not.toBeCloseTo(typical(tuesday), 6);
+    expect(values('ANCHORED_VWAP(session)', ctx)[tuesday]).toBeCloseTo(typical(tuesday), 12);
+
+    // An extreme, with the bars it looks back over given by name; and another instrument or a longer timeframe after the settings.
+    expect(evaluate('ANCHORED_VWAP(highest, bars = 30)', ctx).outputs[0]!.label).toBe("ANCHORED_VWAP(highest, '2026-01-01 00:00', 30, 1, 2)");
+    expect(evaluate('ANCHORED_VWAP(week, XAUUSD)', ctx).outputs[0]!.label).toBe("ANCHORED_VWAP(week, '2026-01-01 00:00', 20, 1, 2, XAUUSD)");
+    expect(evaluate('ANCHORED_VWAP(week, XAUUSD)', ctx).pane).toBe('separate');
+
+    expect(() => evaluate('ANCHORED_VWAP(year)', ctx)).toThrow("Anchored VWAP's anchor must be one of time, session, week, month, highest, lowest");
+    expect(() => evaluate('ANCHORED_VWAP(time, 20260305)', ctx)).toThrow("Anchored VWAP's time must be a date and time in quotes, such as '2026-01-01 00:00'");
+    expect(() => evaluate("ANCHORED_VWAP(time, '2026-03-08 02:30')", ctx)).toThrow("Anchored VWAP's time: 2026-03-08 02:30 is not on the clock of America/New_York, which goes forward over it");
+    expect(() => evaluate('ANCHORED_VWAP(highest, bars = 0)', ctx)).toThrow("Anchored VWAP's bars must be from 1 to 1000");
+  });
+
   it('reads RSI, CCI and Stochastic written before their levels were settings, at the levels they had', () => {
     for (const [short, full, moved] of [
       ['RSI(14)', 'RSI(14, 70, 30)', 'RSI(14, 60, 40)'],
@@ -343,6 +395,14 @@ describe('expressions on the sample data', () => {
       'ICHIMOKU(9, 26, 52, 26).lagging',
       'ICHIMOKU(9, 26, 52, 10).reading',
       'close > ICHIMOKU().cloudA and close > ICHIMOKU().cloudB',
+      'ANCHORED_VWAP(session).upper2',
+      "ANCHORED_VWAP(time, '2026-03-05 09:30').lower1",
+      'ANCHORED_VWAP(week)',
+      'ANCHORED_VWAP(month).lower2',
+      'ANCHORED_VWAP(highest, bars = 30).upper1',
+      'ANCHORED_VWAP(lowest, bars = 30)',
+      'ANCHORED_VWAP(week, XAUUSD).upper1',
+      "ANCHORED_VWAP(time, '2026-03-05 09:30', H4).upper2",
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

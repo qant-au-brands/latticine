@@ -21,6 +21,7 @@ const INDICATORS: IndicatorRef[] = [
   {id: 'yang-zhang'},
   {id: 'heikin-ashi'},
   {id: 'percentile-rank'},
+  {id: 'anchored-vwap'},
 ];
 const LONGER: Timeframe[] = ['H1', 'H4', 'D1'];
 

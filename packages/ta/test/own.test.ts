@@ -3,8 +3,10 @@ import type {SessionBars} from '@latticine/core';
 import {ElderRay, IchimokuCloud, StochasticRSI} from 'trading-signals';
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
+  AnchoredVWAP,
   AverageRange,
   computeIndicator,
+  defaultParams,
   defineIndicator,
   Doji,
   ElderRayLines,
@@ -257,6 +259,7 @@ describe('session indicators', () => {
       ['pivots', {method: 'woodie'}, 2],
       ['opening-range', {bars: 3}, 1],
       ['session-vwap', {}, 1],
+      ['anchored-vwap', {}, 1],
     ];
     let compared = 0;
     for (const [id, params, daysBegun] of CASES) {
@@ -606,4 +609,324 @@ describe('the Ichimoku Cloud in full', () => {
       inputs: candles.slice(0, 6),
       divergentInput: {high: 200, low: 50, close: 150},
     }));
+});
+
+describe('anchored VWAP', () => {
+  // A bar here is its high, low, close, volume and trading day. The typical price is
+  // (high + low + close) / 3, and every value below is worked from the typical prices by hand.
+  type Traded = [high: number, low: number, close: number, volume: number, day?: number];
+  const HOUR = 3600;
+  /** Midnight UTC on 2 March 2026, a Monday. */
+  const FIRST = Date.UTC(2026, 2, 2) / 1000;
+  const traded = (rows: Traded[]): SessionBars => ({
+    t: rows.map((_row, i) => FIRST + i * HOUR),
+    o: rows.map(r => r[2]),
+    h: rows.map(r => r[0]),
+    l: rows.map(r => r[1]),
+    c: rows.map(r => r[2]),
+    v: rows.map(r => r[3]),
+    d: rows.map(r => r[4] ?? 20260302),
+  });
+  /** A bar whose typical price is `price`. */
+  const at = (price: number, volume: number, day?: number): Traded => [price + 1, price - 1, price, volume, day];
+  const vwap = (params: Record<string, number | string>, data: SessionBars, key = 'value', zone?: string) =>
+    computeIndicator(findIndicator('anchored-vwap'), params, data, zone)[key]!;
+  const near = (got: (number | null)[], expected: (number | null)[]) => {
+    expect(got.length).toBe(expected.length);
+    got.forEach((v, i) => (expected[i] === null ? expect(v, `[${i}]`).toBeNull() : expect(v, `[${i}]`).toBeCloseTo(expected[i]!, 12)));
+  };
+
+  /** Twenty-four hourly bars for each of seven trading days from Monday 2 March 2026 and for the first of April: prices on a walk, volumes from 1 to 9. */
+  function walked(): SessionBars {
+    let seed = 7;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rows: Traded[] = [];
+    let price = 100;
+    [20260302, 20260303, 20260304, 20260305, 20260306, 20260309, 20260310, 20260401].forEach(day => {
+      for (let i = 0; i < 24; i++) {
+        const open = price;
+        price = open + (rand() - 0.5) * 4;
+        rows.push([Math.max(open, price) + rand(), Math.min(open, price) - rand(), price, 1 + Math.floor(rand() * 9), day]);
+      }
+    });
+    return traded(rows);
+  }
+
+  const ANCHORED: Record<string, number | string>[] = [
+    {anchor: 'session'},
+    {anchor: 'week'},
+    {anchor: 'month'},
+    {anchor: 'time', time: '2026-03-04 10:00'},
+    {anchor: 'highest', bars: 15},
+    {anchor: 'lowest', bars: 15},
+  ];
+
+  // Typical prices 10, 20, 30, 10, 40 and 20, on volumes 1, 3, 2, 2, 2 and 1.
+  const six = (days: number[]) => traded([at(10, 1, days[0]), at(20, 3, days[1]), at(30, 2, days[2]), at(10, 2, days[3]), at(40, 2, days[4]), at(20, 1, days[5])]);
+  const SIX = six([20260227, 20260227, 20260302, 20260302, 20260302, 20260303]);
+
+  it('is anchored to the session as it comes, with two pairs of bands', () => {
+    expect(defaultParams(findIndicator('anchored-vwap'))).toEqual({anchor: 'session', time: '2026-01-01 00:00', bars: 20, band1: 1, band2: 2});
+    expect(Object.keys(computeIndicator(findIndicator('anchored-vwap'), {}, SIX))).toEqual(['value', 'upper1', 'lower1', 'upper2', 'lower2']);
+    // The first pair is the one shaded between.
+    expect(findIndicator('anchored-vwap').descriptor.fills).toEqual([{between: ['upper1', 'lower1']}]);
+  });
+
+  it('begins again with each trading day, and gives none for the first day it is given', () => {
+    // The second day: 30 on 2. Then 10 on 2: the average is 20 and each price is 10 from it.
+    // Then 40 on 2: the average is 80 / 3, and the prices lie 10 / 3, 50 / 3 and 40 / 3 from
+    // it, so the squares, each on a third of the volume, average 1400 / 9.
+    const dev = Math.sqrt(1400) / 3;
+    near(vwap({}, SIX), [_, _, 30, 20, 80 / 3, 20]);
+    near(vwap({}, SIX, 'upper1'), [_, _, 30, 30, 80 / 3 + dev, 20]);
+    near(vwap({}, SIX, 'lower1'), [_, _, 30, 10, 80 / 3 - dev, 20]);
+    near(vwap({}, SIX, 'upper2'), [_, _, 30, 40, 80 / 3 + 2 * dev, 20]);
+    near(vwap({}, SIX, 'lower2'), [_, _, 30, 0, 80 / 3 - 2 * dev, 20]);
+  });
+
+  it('is the session VWAP where its anchor is the session', () => {
+    const data = walked();
+    expect(vwap({anchor: 'session'}, data)).toEqual(computeIndicator(findIndicator('session-vwap'), {}, data).value);
+    expect(vwap({anchor: 'session'}, data).filter(v => v !== null).length).toBeGreaterThan(30);
+  });
+
+  it('puts its bands at the widths asked for, and draws none at a width of 0', () => {
+    const value = vwap({}, SIX);
+    const dev = [_, _, 0, 10, Math.sqrt(1400) / 3, 0];
+    const wide = {band1: 0.5, band2: 3};
+    expect(vwap(wide, SIX)).toEqual(value);
+    near(vwap(wide, SIX, 'upper1'), value.map((v, i) => (v === null ? _ : v + 0.5 * dev[i]!)));
+    near(vwap(wide, SIX, 'lower1'), value.map((v, i) => (v === null ? _ : v - 0.5 * dev[i]!)));
+    near(vwap(wide, SIX, 'upper2'), value.map((v, i) => (v === null ? _ : v + 3 * dev[i]!)));
+    near(vwap(wide, SIX, 'lower2'), value.map((v, i) => (v === null ? _ : v - 3 * dev[i]!)));
+    // A width of 0 is no band, and the line and the other pair are as they were.
+    const none = [_, _, _, _, _, _];
+    expect(vwap({band1: 0}, SIX, 'upper1')).toEqual(none);
+    expect(vwap({band1: 0}, SIX, 'lower1')).toEqual(none);
+    expect(vwap({band1: 0}, SIX)).toEqual(value);
+    expect(vwap({band1: 0}, SIX, 'upper2')).toEqual(vwap({}, SIX, 'upper2'));
+    expect(vwap({band2: 0}, SIX, 'upper2')).toEqual(none);
+    expect(vwap({band2: 0}, SIX, 'lower2')).toEqual(none);
+    expect(vwap({band2: 0}, SIX, 'lower1')).toEqual(vwap({}, SIX, 'lower1'));
+  });
+
+  it('begins at the first bar that opens at or after a moment', () => {
+    const from = (time: string, zone?: string) => vwap({anchor: 'time', time}, SIX, 'value', zone);
+    // From the second bar: 20, then 120 / 5, 140 / 7, 220 / 9 and 240 / 10.
+    near(from('2026-03-02 01:00'), [_, 20, 24, 20, 220 / 9, 24]);
+    // 20 on 3 and 30 on 2 lie 4 and 6 from 24: the squares average (3 * 16 + 2 * 36) / 5 = 24.
+    expect(vwap({anchor: 'time', time: '2026-03-02 01:00'}, SIX, 'upper1')[2]).toBeCloseTo(24 + Math.sqrt(24), 12);
+    expect(vwap({anchor: 'time', time: '2026-03-02 01:00'}, SIX, 'lower2')[3]).toBeCloseTo(20 - 2 * Math.sqrt(400 / 7), 12);
+    // A minute later no bar opens until the third: 30, then 80 / 4, 160 / 6 and 180 / 7.
+    near(from('2026-03-02 01:01'), [_, _, 30, 20, 80 / 3, 180 / 7]);
+    // A moment before the bars is the first of them, and one after them is never reached.
+    near(from('2026-03-01 00:00'), [10, 70 / 4, 130 / 6, 150 / 8, 230 / 10, 250 / 11]);
+    expect(from('2026-03-02 06:00')).toEqual([_, _, _, _, _, _]);
+    // The moment is on the clock it is run with: midnight in New York is 05:00 UTC that day.
+    near(from('2026-03-02 00:00', 'America/New_York'), [_, _, _, _, _, 20]);
+    near(from('2026-03-02 00:00', 'UTC'), [10, 70 / 4, 130 / 6, 150 / 8, 230 / 10, 250 / 11]);
+    // The first day of the bars is used whole: nothing is known of a moment but the bars after it.
+    expect(from('2026-03-02 00:00')[0]).toBe(10);
+  });
+
+  it('begins again with each trading week, from its Monday, and gives none for the first week it is given', () => {
+    // A Friday, then Monday, Wednesday and Sunday of the next week, then Monday and Tuesday of the one after.
+    near(vwap({anchor: 'week'}, six([20260227, 20260302, 20260304, 20260308, 20260309, 20260310])), [_, 20, 24, 20, 40, 100 / 3]);
+    // The last day of a year and the first of the next are one week where they fall in one.
+    near(vwap({anchor: 'week'}, six([20261224, 20261228, 20261231, 20270101, 20270104, 20270105])), [_, 20, 24, 20, 40, 100 / 3]);
+    // Every bar of one week: there is no second week to begin.
+    expect(vwap({anchor: 'week'}, six([20260302, 20260303, 20260304, 20260305, 20260306, 20260308]))).toEqual([_, _, _, _, _, _]);
+  });
+
+  it('begins again with each trading month, and gives none for the first month it is given', () => {
+    near(vwap({anchor: 'month'}, six([20260227, 20260302, 20260331, 20260401, 20260402, 20260501])), [_, 20, 24, 10, 25, 20]);
+    // December into January: the month is of its year.
+    near(vwap({anchor: 'month'}, six([20261224, 20261228, 20261231, 20270101, 20270104, 20280104])), [_, _, _, 10, 25, 20]);
+  });
+
+  // Typical prices 11, 14, 12, 12, 13, 14, 13 and 12 on volumes 1, 2, 1, 3, 2, 1, 2 and 1.
+  const EIGHT = traded([
+    [12, 9, 12, 1],
+    [15, 12, 15, 2],
+    [14, 11, 11, 1],
+    [13, 10, 13, 3],
+    [15, 12, 12, 2],
+    [15, 13, 14, 1],
+    [14, 12, 13, 2],
+    [13, 11, 12, 1],
+  ]);
+
+  it('begins at the bar of the highest high of the last bars, this one included', () => {
+    // Of three bars: none until there are three. Then the high of 15 on the second bar holds
+    // for two bars (14 on 2 and 12 on 1, then 12 on 3 more). The fifth bar makes 15 again as
+    // the first leaves, and begins it. The sixth only equals it, so the fifth still holds,
+    // until it leaves in its turn and the sixth is the highest left.
+    near(vwap({anchor: 'highest', bars: 3}, EIGHT), [_, _, 40 / 3, 38 / 3, 13, 40 / 3, 66 / 5, 13]);
+    // On the fourth bar 14, 12 and 12 lie 4 / 3, 2 / 3 and 2 / 3 from 38 / 3: the squares average 8 / 9.
+    expect(vwap({anchor: 'highest', bars: 3}, EIGHT, 'upper1')[3]).toBeCloseTo(38 / 3 + Math.sqrt(8) / 3, 12);
+    expect(vwap({anchor: 'highest', bars: 3}, EIGHT, 'lower2')[3]).toBeCloseTo(38 / 3 - (2 * Math.sqrt(8)) / 3, 12);
+    // A bar that begins it is alone in it: the bands are on the line.
+    expect(['value', 'upper1', 'lower1', 'upper2', 'lower2'].map(key => vwap({anchor: 'highest', bars: 3}, EIGHT, key)[4])).toEqual([13, 13, 13, 13, 13]);
+    // Of one bar, every bar is its own highest.
+    near(vwap({anchor: 'highest', bars: 1}, EIGHT), [11, 14, 12, 12, 13, 14, 13, 12]);
+    // Of more bars than there are, there is nothing.
+    expect(vwap({anchor: 'highest', bars: 9}, EIGHT)).toEqual([_, _, _, _, _, _, _, _]);
+  });
+
+  it('begins at the bar of the lowest low of the last bars, the earlier of two that share it', () => {
+    // The lows are 9, 12, 11, 10, 12, 13, 12 and 11. The fourth bar holds for three bars. Then
+    // the fifth and the seventh share a low of 12 and the fifth, the earlier, begins it.
+    near(vwap({anchor: 'lowest', bars: 3}, EIGHT), [_, _, 51 / 4, 12, 62 / 5, 38 / 3, 66 / 5, 12]);
+  });
+
+  it('never reads a bar after the one it gives a value for', () => {
+    // Each anchor, read whole and then with the bars cut after every bar in turn.
+    const data = walked();
+    const cut = (to: number): SessionBars => ({t: data.t.slice(0, to), o: data.o.slice(0, to), h: data.h.slice(0, to), l: data.l.slice(0, to), c: data.c.slice(0, to), v: data.v.slice(0, to), d: data.d.slice(0, to)});
+    let compared = 0;
+    for (const params of ANCHORED) {
+      const whole = computeIndicator(findIndicator('anchored-vwap'), params, data);
+      for (let to = 1; to < data.t.length; to += 7) {
+        const part = computeIndicator(findIndicator('anchored-vwap'), params, cut(to));
+        for (const key of Object.keys(whole)) {
+          expect(part[key]!.at(-1), `${JSON.stringify(params)} ${key} at bar ${to - 1}`).toBe(whole[key]![to - 1]);
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(400);
+  });
+
+  it('is, on every bar, the average and the deviation worked apart from the bars since its anchor', () => {
+    // Worked here in two passes from the definition: the average of the typical prices by
+    // volume, then the root of the average squared distance from it by volume. The class
+    // carries both from bar to bar in one pass.
+    const data = walked();
+    const typical = data.h.map((h, i) => (h + data.l[i]! + data.c[i]!) / 3);
+    const monday = (day: number) => {
+      const date = new Date(Date.UTC(Math.floor(day / 10_000), (Math.floor(day / 100) % 100) - 1, day % 100));
+      return date.getTime() - ((date.getUTCDay() + 6) % 7) * 86_400_000;
+    };
+    /** The first bar of the run that bar `i` is in, by a key of the trading day, or null in the first run. */
+    const runStart = (i: number, key: (day: number) => number) => {
+      let start = i;
+      while (start > 0 && key(data.d[start - 1]!) === key(data.d[i]!)) start--;
+      return start === 0 ? null : start;
+    };
+    const extreme = (i: number, n: number, pick: (from: number) => number) => (i < n - 1 ? null : pick(i - n + 1));
+    const anchors: [params: Record<string, number | string>, start: (i: number) => number | null][] = [
+      [{anchor: 'session'}, i => runStart(i, day => day)],
+      [{anchor: 'week'}, i => runStart(i, monday)],
+      [{anchor: 'month'}, i => runStart(i, day => Math.floor(day / 100))],
+      [{anchor: 'time', time: '2026-03-04 10:00'}, i => (data.t[i]! < FIRST + 58 * HOUR ? null : 58)],
+      [
+        {anchor: 'highest', bars: 15},
+        i =>
+          extreme(i, 15, from => {
+            let best = from;
+            for (let j = from + 1; j <= i; j++) if (data.h[j]! > data.h[best]!) best = j;
+            return best;
+          }),
+      ],
+      [
+        {anchor: 'lowest', bars: 15},
+        i =>
+          extreme(i, 15, from => {
+            let best = from;
+            for (let j = from + 1; j <= i; j++) if (data.l[j]! < data.l[best]!) best = j;
+            return best;
+          }),
+      ],
+    ];
+    let compared = 0;
+    for (const [params, start] of anchors) {
+      const out = computeIndicator(findIndicator('anchored-vwap'), {...params, band1: 1.5, band2: 2.5}, data);
+      for (let i = 0; i < data.t.length; i++) {
+        const from = start(i);
+        const what = `${JSON.stringify(params)} at bar ${i}`;
+        if (from === null) {
+          expect(out.value![i], what).toBeNull();
+          continue;
+        }
+        let volume = 0;
+        let priceVolume = 0;
+        for (let j = from; j <= i; j++) {
+          volume += data.v[j]!;
+          priceVolume += typical[j]! * data.v[j]!;
+        }
+        const mean = priceVolume / volume;
+        let squares = 0;
+        for (let j = from; j <= i; j++) squares += data.v[j]! * (typical[j]! - mean) ** 2;
+        const dev = Math.sqrt(squares / volume);
+        expect(out.value![i], what).toBeCloseTo(mean, 10);
+        expect(out.upper1![i], what).toBeCloseTo(mean + 1.5 * dev, 10);
+        expect(out.lower1![i], what).toBeCloseTo(mean - 1.5 * dev, 10);
+        expect(out.upper2![i], what).toBeCloseTo(mean + 2.5 * dev, 10);
+        expect(out.lower2![i], what).toBeCloseTo(mean - 2.5 * dev, 10);
+        compared++;
+      }
+    }
+    expect(compared).toBeGreaterThan(700);
+  });
+
+  it('has no value while nothing has traded since its anchor, and counts a volume below zero as none', () => {
+    // The second day opens on two bars with no volume.
+    near(vwap({}, traded([at(10, 1, 20260227), at(20, 0), at(30, 0), at(40, 2), at(10, 2)])), [_, _, _, 40, 25]);
+    near(vwap({}, traded([at(10, 1, 20260227), at(20, -5), at(30, 1), at(40, 1)])), [_, _, 30, 35]);
+    near(vwap({anchor: 'highest', bars: 2}, traded([at(10, 0), at(20, 0), at(15, 3), at(12, 1)])), [_, _, 15, 57 / 4]);
+  });
+
+  it('goes back to the result before where the last bar is replaced by one with no value', () => {
+    const bar = (price: number, volume: number, day: number) => ({high: price + 1, low: price - 1, close: price, volume, day, time: 0});
+    const line = new AnchoredVWAP('session', 0, 1, 1, 2);
+    expect(line.add(bar(5, 1, 20260227))).toBeNull();
+    expect(line.add(bar(10, 1, 20260302))!.value).toBe(10);
+    expect(line.add(bar(20, 1, 20260303))!.value).toBe(20);
+    // Nothing traded on the bar that takes its place, so its day has no value yet.
+    expect(line.replace(bar(20, 0, 20260303))).toBeNull();
+    expect(line.getResult()!.value).toBe(10);
+    expect(line.replace(bar(30, 2, 20260303))!.value).toBe(30);
+  });
+
+  it('is as it was where a bar is replaced, however far back its extreme is looked for', () => {
+    // Every bar is given as another, replaced by a third, and replaced by itself: the reading
+    // must then be what one that was only ever added to gives. The bars an extreme is looked for
+    // in are kept apart from what the library copies before each input, and this holds them to it.
+    const data = walked();
+    const bar = (i: number) => ({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!, volume: data.v[i]!, day: data.d[i]!, time: data.t[i]!});
+    for (const [anchor, bars] of [
+      ['highest', 1],
+      ['highest', 5],
+      ['lowest', 15],
+    ] as const) {
+      const plain = new AnchoredVWAP(anchor, 0, bars, 1, 2);
+      const replaced = new AnchoredVWAP(anchor, 0, bars, 1, 2);
+      for (let i = 0; i < 80; i++) {
+        const expected = plain.add(bar(i));
+        replaced.add({...bar(i), high: 500, low: 1, volume: 50});
+        replaced.replace({...bar(i), high: 400, low: 2});
+        expect(replaced.replace(bar(i)), `${anchor} of ${bars} at bar ${i}`).toEqual(expected);
+      }
+    }
+  });
+
+  it('refuses an anchor it does not have, and bars that are not a whole number of at least 1', () => {
+    expect(() => new AnchoredVWAP('other' as never, 0, 3, 1, 2)).toThrow('unknown anchor: other');
+    expect(() => new AnchoredVWAP('highest', 0, 0, 1, 2)).toThrow('the bars must be a whole number of at least 1, not 0');
+    expect(() => new AnchoredVWAP('lowest', 0, 2.5, 1, 2)).toThrow('the bars must be a whole number of at least 1, not 2.5');
+  });
+
+  it('says how many bars it needs before its first value', () => {
+    // One from a moment; a bar of a first day, week or month and one of the next; and the bars an extreme is looked for in.
+    const needs = (anchor: ConstructorParameters<typeof AnchoredVWAP>[0], bars: number) => new AnchoredVWAP(anchor, 0, bars, 1, 2).getRequiredInputs();
+    expect([needs('time', 7), needs('session', 7), needs('week', 7), needs('month', 7), needs('highest', 7), needs('lowest', 9)]).toEqual([1, 2, 2, 2, 7, 9]);
+  });
+
+  const candle = (i: number) => ({high: EIGHT.h[i]!, low: EIGHT.l[i]!, close: EIGHT.c[i]!, volume: EIGHT.v[i]!, day: [20260227, 20260302, 20260302, 20260303, 20260309][i]!, time: i * HOUR});
+  const inputs = [candle(0), candle(1), candle(2), candle(3), candle(4)];
+  describe('from an extreme', () => testIndicatorContract({create: () => new AnchoredVWAP('highest', 0, 3, 1, 2), inputs, divergentInput: {...candle(4), high: 30, volume: 9}}));
+  describe('from a moment', () => testIndicatorContract({create: () => new AnchoredVWAP('time', 2 * HOUR, 1, 1, 2), inputs, divergentInput: {...candle(4), close: 30, volume: 9}}));
+  describe('with each session', () => testIndicatorContract({create: () => new AnchoredVWAP('session', 0, 1, 1, 0), inputs, divergentInput: {...candle(4), day: 20260303}}));
+  describe('with each week', () => testIndicatorContract({create: () => new AnchoredVWAP('week', 0, 1, 0, 2), inputs: inputs.slice(0, 4), divergentInput: {...candle(3), day: 20260309}}));
+  describe('with each month', () => testIndicatorContract({create: () => new AnchoredVWAP('month', 0, 1, 1, 2), inputs: inputs.slice(0, 4), divergentInput: {...candle(3), day: 20260401}}));
 });

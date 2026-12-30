@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**159 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+**160 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
 JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (51), volatility (26),
-volume (15), price action (11), statistics (7) and session (4). 128 are the vendored library's
-classes and 31 are our own. Every indicator the library has is here. Four of its classes have no
+volume (15), price action (11), statistics (7) and session (5). 128 are the vendored library's
+classes and 32 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -22,6 +22,16 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
 
 - `SessionVWAP`: volume-weighted average price, restarted at the start of each trading day in
   the chart's calendar.
+- `AnchoredVWAP`: volume-weighted average price from an anchor, with bands at two widths of the
+  volume-weighted deviation of the typical price about it (a width of 0 for none), the first
+  pair shaded between. The anchor is a date and time on the clock of the chart's exchange, from
+  the first bar that opens at or after it; the start of each trading day, week or month in the
+  chart's calendar, a week beginning on a Monday; or the bar of the highest high or lowest low
+  of the last bars, this one included. An extreme is found from the bars so far and never from
+  a later one, so the line begins again when a new one is made, and where two bars share it
+  the earlier holds. Anchored to the session, which is how it comes, its line is the session
+  VWAP. In an expression: `ANCHORED_VWAP(time, '2026-10-01 09:30')`, `ANCHORED_VWAP(week)`,
+  `ANCHORED_VWAP(highest, bars = 50).upper2`.
 - `Streak`: how many inputs in a row have risen (+) or fallen (-). Its reading is bullish once
   the streak reaches a set number of rises, and bearish once it reaches that many falls. It
   stacks on any series: `STREAK(14, SMA(20))` reads as "the average has risen for 14 bars".
@@ -89,7 +99,10 @@ range and session VWAP) give nothing for the first day of the bars they are give
 from a date, or the last weeks of a long one, usually opens part-way through a trading day, and
 nothing in the bars says so. So that day has no opening range and no session VWAP, and it is not
 used as a previous day: the previous day's levels and the pivots start on the third day. From
-there on the values are the same wherever the reading began, and a test holds them to that.
+there on the values are the same wherever the reading began, and a test holds them to that. The
+anchored VWAP gives nothing for the first trading day, week or month it is given, whichever of
+those it is anchored to. Anchored to a moment or to an extreme it reads only the bars it has, so
+it gives a value from the first bar it can.
 
 ## The Descriptor Files
 
@@ -144,7 +157,8 @@ as it is read, so none of these waits for the first chart that asks for the indi
   read on the clock of the chart's exchange; its `default` is one, and it has no other field.
   The class is handed the instant it stands for, in UTC seconds, which is what the time of a bar
   is. Where the clocks go back and a time comes twice, it is the first of the two. A time the
-  clocks go forward over is refused, as a date that does not exist is. No file has one yet.
+  clocks go forward over is refused, as a date that does not exist is. The anchored VWAP has
+  one, the moment it is anchored to.
 - `rules`: optional, the orders two numeric parameters must keep, which their ranges cannot
   say. `{"less": ["short", "long"]}` is a short period below a long one;
   `{"atMost": ["oversold", "overbought"]}` is an oversold level no higher than an overbought
@@ -285,8 +299,8 @@ simulator must still fill on real prices.
 - Today's range as a share of the average daily range.
 - Time of day and day of week profiles as lines on a chart: average return, range and volume
   by slot. The Seasonality window gives them as a grid.
-- Anchored VWAP (from a chosen bar or a session event), VWAP standard deviation bands, and
-  VWAP of the previous day.
+- Standard deviation bands about the session VWAP (the anchored VWAP has them), and the VWAP
+  of the previous day.
 - Volume profile per session or range: point of control, value area high and low, and
   high and low volume nodes.
 - Market profile (time price opportunity) letters and the profile's value area.
