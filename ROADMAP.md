@@ -83,7 +83,10 @@ starts with the analysis features, and each later task builds on the ones before
 
 ### 1. Indicator Depth
 
-The indicators that are thin today are finished, and the most useful missing ones are added.
+All nine steps are in place: the indicators that were thin are finished, and the most useful
+missing ones are added. What is still missing is listed in
+[docs/indicators.md](docs/indicators.md#still-missing), and task 15 takes up the rest of that
+list.
 
 | Step | What it delivers |
 |---|---|
