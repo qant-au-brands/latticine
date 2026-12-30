@@ -426,6 +426,47 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('OPENING_RANGE(2, 1441)', ctx)).toThrow("Opening Range's minutes must be from 0 to 1440");
   });
 
+  it('reads the volume profile of the day so far, and of the day before', () => {
+    const {h, l, d} = ctx.frame.bars;
+    const [poc, vah, val] = ['poc', 'vah', 'val'].map(key => values(`VOLUME_PROFILE().${key}`, ctx));
+    expect(evaluate('VOLUME_PROFILE()', ctx).outputs.map(o => o.label)).toEqual(['poc', 'vah', 'val'].map(key => `VOLUME_PROFILE(24, 70, today).${key}`));
+    expect(evaluate('VOLUME_PROFILE()', ctx).pane).toBe('price');
+    expect(values('VOLUME_PROFILE()', ctx)).toEqual(poc);
+    // The first day of the file is not used. From then on the three are in order, inside the range of
+    // the day so far. The day before reads what the day so far read on its last bar, and the day
+    // after the first has none. With one row and all of the volume, the three are the middle of the
+    // day so far, its high and its low.
+    const before = ['poc', 'vah', 'val'].map(key => values(`VOLUME_PROFILE(24, 70, previous).${key}`, ctx));
+    const whole = ['poc', 'vah', 'val'].map(key => values(`VOLUME_PROFILE(1, 100).${key}`, ctx));
+    const second = d.findIndex(day => day !== d[0]);
+    expect(poc!.findIndex(v => v !== null)).toBe(second);
+    expect(before[0]!.findIndex(v => v !== null)).toBe(d.findIndex((day, i) => i > second && day !== d[second]));
+    const nothing: (number | null)[] = [null, null, null];
+    let [top, bottom] = [-Infinity, Infinity];
+    let last = nothing;
+    let handed = nothing;
+    for (let i = second; i < d.length; i++) {
+      if (d[i] !== d[i - 1]) {
+        [top, bottom] = [-Infinity, Infinity];
+        handed = last;
+      }
+      top = Math.max(top, h[i]!);
+      bottom = Math.min(bottom, l[i]!);
+      expect(val![i]! >= bottom && val![i]! <= poc![i]! && poc![i]! <= vah![i]! && vah![i]! <= top, `bar ${i}`).toBe(true);
+      expect([whole[0]![i], whole[1]![i], whole[2]![i]], `bar ${i}`).toEqual([bottom + (top - bottom) / 2, top, bottom]);
+      expect([before[0]![i], before[1]![i], before[2]![i]], `bar ${i}`).toEqual(handed);
+      last = [poc![i]!, vah![i]!, val![i]!];
+    }
+    expect(new Set(poc).size).toBeGreaterThan(1000);
+    // A setting is given by place or by name.
+    expect(values('VOLUME_PROFILE(session = previous).vah', ctx)).toEqual(before[1]);
+    expect(values('VOLUME_PROFILE(1, valueArea = 100).vah', ctx)).toEqual(whole[1]);
+    expect(evaluate('VOLUME_PROFILE(session = previous)', ctx).outputs[0]!.label).toBe('VOLUME_PROFILE(24, 70, previous).poc');
+    expect(() => evaluate('VOLUME_PROFILE(0)', ctx)).toThrow("Session Volume Profile's rows must be from 1 to 1000");
+    expect(() => evaluate('VOLUME_PROFILE(24, 101)', ctx)).toThrow("Session Volume Profile's value area must be from 1 to 100");
+    expect(() => evaluate('VOLUME_PROFILE(24, 70, tomorrow)', ctx)).toThrow("Session Volume Profile's session must be one of today, previous");
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -584,6 +625,8 @@ describe('expressions on the sample data', () => {
       'PIVOTS(classic, week).r1 - PIVOTS(camarilla, month).s2 + PIVOTS(woodie, week).cprTop',
       'OPENING_RANGE(2, 90).high - OPENING_RANGE(2, 90).low + OPENING_RANGE(2, 90).distance',
       'OPENING_RANGE(3).distance',
+      'VOLUME_PROFILE() + VOLUME_PROFILE().vah + VOLUME_PROFILE().val',
+      'VOLUME_PROFILE(12, 50, previous).vah - VOLUME_PROFILE(12, 50, previous).val',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

@@ -31,6 +31,7 @@ import {
   PerfectEquity,
   Pivots,
   PreviousDay,
+  SessionProfile,
   SessionVWAP,
   ShootingStar,
   Skewness,
@@ -1483,4 +1484,312 @@ describe('ATR percentile', () => {
 
   // The last of the six bars reads 50, and the bar put in its place first reads 100.
   describe('contract', () => testIndicatorContract({create: () => new ATRPercentile(2, 2), inputs: candles, divergentInput: {high: 200, low: 50, close: 150}}));
+});
+
+describe('session volume profile', () => {
+  // A bar here is its high, its low, its volume and its trading day. Four rows and a value area
+  // of 70 percent keep every number below one that can be worked by hand.
+  type Traded = [high: number, low: number, volume: number, day: number];
+  const traded = (rows: Traded[]): SessionBars => ({
+    t: rows.map((_row, i) => i * 3600),
+    o: rows.map(r => r[1]),
+    h: rows.map(r => r[0]),
+    l: rows.map(r => r[1]),
+    c: rows.map(r => r[0]),
+    v: rows.map(r => r[2]),
+    d: rows.map(r => r[3]),
+  });
+  const [A, B, C, D] = [20260302, 20260303, 20260304, 20260305];
+  const FOUR = traded([
+    [105, 95, 3, A],
+    [108, 100, 8, B],
+    [104, 102, 6, B],
+    [112, 108, 4, B],
+    [103, 103, 10, B],
+    [100, 94, 9, B],
+    [50, 50, 1, C],
+    [50, 50, 0, C],
+    [60, 58, 0, D],
+    [61, 59, 2, D],
+  ]);
+  const small = {rows: 4, valueArea: 70};
+  const levels = (params: Record<string, number | string>, data: SessionBars) => {
+    const out = computeIndicator(findIndicator('volume-profile'), params, data);
+    return data.t.map((_t, i) => (out.poc![i] === null ? null : [out.poc![i], out.vah![i], out.val![i]]));
+  };
+
+  it('gives the point of control and the value area of the day so far, worked by hand', () => {
+    // The first day is not used. On the second:
+    // - 100 to 108 on 8: rows of 2 from 100, with 2 in each. All are the same, so of the two
+    //   nearest the middle the lower holds: 102 to 104, with its middle at 103. The area takes the
+    //   row above, then the next above, the upper of two that are the same each time: 6 of 8.
+    // - 102 to 104 on 6 lies in that row: 2, 8, 2, 2. With the row above, the area holds 10 of 14.
+    // - 108 to 112 on 4 is a new high: rows of 3 from 100. The first bar puts 3, 3 and 2 in the
+    //   first three, the second 3 and 3 in the first two, and this one 1 and 3 in the last two:
+    //   6, 6, 3, 3. Of the two of 6 the second is nearer the middle: 103 to 106, at 104.5. The
+    //   area takes the row below, which is the fuller, and then the row above: 15 of 18.
+    // - 103 on 10 has no range and is on the line between two rows, so it is in the upper: 6,
+    //   16, 3, 3. With the row below, the area holds 22 of 28.
+    // - 94 to 100 on 9 is a new low: rows of 4.5 from 94. The bars put 3, 4.5 and 0.5 in the
+    //   last three; 3 and 3 in the middle two; 4 in the last; 10 in the third, where 103 now is;
+    //   and 6.75 and 2.25 in the first two: 6.75, 8.25, 17.5, 4.5. The third holds, at 105.25,
+    //   and the area takes the two below it: 32.5 of 37.
+    // The third day has one price only, and its second bar has no volume. The fourth begins on a
+    // bar with no volume, so it has no profile yet; then 59 to 61 on 2, in rows of 0.75 from 58:
+    // 0, 0.5, 0.75, 0.75. Of the two of 0.75 the lower is nearer the middle, at 59.875, and with
+    // the row above the area holds 1.5 of 2 and ends at the high of the day.
+    expect(levels(small, FOUR)).toEqual([_, [103, 108, 102], [103, 106, 102], [104.5, 109, 100], [104.5, 106, 100], [105.25, 107.5, 94], [50, 50, 50], [50, 50, 50], _, [59.875, 61, 59.5]]);
+  });
+
+  it('gives the levels the day before ended on, held through the day', () => {
+    // The second day has none: the day before it is the first, which is not used.
+    const ended = [105.25, 107.5, 94];
+    expect(levels({...small, session: 'previous'}, FOUR)).toEqual([_, _, _, _, _, _, ended, ended, [50, 50, 50], [50, 50, 50]]);
+  });
+
+  it('stops the value area at the first row that brings it to its percent, and not one after', () => {
+    // The first bar of the second day puts 2 in each of four rows, and the area grows from the
+    // second: a quarter of the volume, then a half with the third, then three quarters with the top.
+    const first = (valueArea: number) => levels({rows: 4, valueArea}, FOUR)[1];
+    expect(first(25)).toEqual([103, 104, 102]);
+    expect(first(26)).toEqual([103, 106, 102]);
+    expect(first(50)).toEqual([103, 106, 102]);
+    expect(first(51)).toEqual([103, 108, 102]);
+    expect(first(75)).toEqual([103, 108, 102]);
+    expect(first(76)).toEqual([103, 108, 100]);
+    // At the end of the day the rows are 6.75, 8.25, 17.5 and 4.5, of 37.
+    const last = (valueArea: number) => levels({rows: 4, valueArea}, FOUR)[5];
+    expect(last(47)).toEqual([105.25, 107.5, 103]);
+    expect(last(48)).toEqual([105.25, 107.5, 98.5]);
+    expect(last(88)).toEqual([105.25, 112, 94]);
+    expect(last(100)).toEqual([105.25, 112, 94]);
+  });
+
+  it('cuts the range of the day into as many rows as it is asked for', () => {
+    // With one row the point of control is the middle of the range and the area is all of it.
+    expect(levels({rows: 1, valueArea: 70}, FOUR)).toEqual([_, [104, 108, 100], [104, 108, 100], [106, 112, 100], [106, 112, 100], [103, 112, 94], [50, 50, 50], [50, 50, 50], _, [59.5, 61, 58]]);
+    // With two, the first bar puts 4 in each, the lower holds, and the area takes the other.
+    expect(levels({rows: 2, valueArea: 70}, FOUR)[1]).toEqual([102, 108, 100]);
+    // With eight, the end of the day is rows of 2.25 from 94: the 10 at 103 are in the fifth.
+    expect(levels({rows: 8, valueArea: 30}, FOUR)[5]).toEqual([104.125, 105.25, 103]);
+  });
+
+  it('puts a bar with no range that is at the high of the day in the top row', () => {
+    // 100 to 108 on 8 puts 2 in each of four rows, and 108 on 5 is at the end of the last: 2, 2,
+    // 2, 7. The area takes the two rows below it: 11 of 13.
+    const data = traded([
+      [105, 95, 3, A],
+      [108, 100, 8, B],
+      [108, 108, 5, B],
+    ]);
+    expect(levels(small, data)[2]).toEqual([107, 108, 102]);
+  });
+
+  it('has no profile for a day in which nothing has traded, and hands none on', () => {
+    const quiet = traded([
+      [105, 95, 3, A],
+      [108, 100, 0, B],
+      [112, 104, -5, B],
+      [60, 58, 2, C],
+      [70, 62, 4, D],
+    ]);
+    // A volume below zero is counted as none. The one bar of each of the last two days puts the
+    // same in each of its four rows.
+    expect(levels(small, quiet)).toEqual([_, _, _, [58.75, 60, 58.5], [65, 70, 64]]);
+    expect(levels({...small, session: 'previous'}, quiet)).toEqual([_, _, _, _, [58.75, 60, 58.5]]);
+  });
+
+  /** Thirty hourly bars for each of six trading days: prices on a walk, volumes from `least` to 9. */
+  function walked(least = 0): SessionBars {
+    let seed = 7;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rows: Traded[] = [];
+    let price = 100;
+    [20260302, 20260303, 20260304, 20260305, 20260306, 20260309].forEach(day => {
+      for (let i = 0; i < 30; i++) {
+        const open = price;
+        price = open + (rand() - 0.5) * 4;
+        rows.push([Math.max(open, price) + rand(), Math.min(open, price) - rand(), least + Math.floor(rand() * (10 - least)), day]);
+      }
+    });
+    return traded(rows);
+  }
+
+  /** The three levels at bar `i`, counted over again from every bar of its day with nothing carried from the bar before. */
+  function recount(data: SessionBars, i: number, rows: number, percent: number): number[] | null {
+    let start = i;
+    while (start > 0 && data.d[start - 1] === data.d[i]) start--;
+    const top = Math.max(...data.h.slice(start, i + 1));
+    const bottom = Math.min(...data.l.slice(start, i + 1));
+    const step = (top - bottom) / rows;
+    const volumes = Array.from({length: rows}, (_row, k) => {
+      let sum = 0;
+      for (let j = start; j <= i; j++) sum += (data.v[j]! * Math.max(0, Math.min(data.h[j]!, bottom + (k + 1) * step) - Math.max(data.l[j]!, bottom + k * step))) / (data.h[j]! - data.l[j]!);
+      return sum;
+    });
+    const total = volumes.reduce((a, b) => a + b, 0);
+    if (total === 0) return null;
+    // Rows within a billionth of the volume of the day of each other are the same.
+    const slack = total * 1e-9;
+    const middle = (rows - 1) / 2;
+    const fullest = volumes.map((_volume, k) => k).filter(k => volumes[k]! >= Math.max(...volumes) - slack);
+    const most = fullest.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b)[0]!;
+    let from = most;
+    let to = most;
+    let area = volumes[most]!;
+    while (area < (percent / 100) * total - slack && (from > 0 || to < rows - 1)) {
+      if (to < rows - 1 && (from === 0 || volumes[to + 1]! >= volumes[from - 1]! - slack)) area += volumes[++to]!;
+      else area += volumes[--from]!;
+    }
+    return [bottom + (most + 0.5) * step, bottom + (to + 1) * step, bottom + from * step];
+  }
+
+  it('holds to a count made over again from every bar of the day, whatever the rows and the area', () => {
+    const data = walked();
+    let compared = 0;
+    for (const [rows, valueArea] of [
+      [24, 70],
+      [7, 50],
+      [3, 90],
+      [100, 68],
+    ] as const) {
+      const got = levels({rows, valueArea}, data);
+      const before = levels({rows, valueArea, session: 'previous'}, data);
+      for (let i = 0; i < data.t.length; i++) {
+        const what = `${rows} rows, ${valueArea} percent, bar ${i}`;
+        // The first day is not used, and the day after it has no day before.
+        const expected = i < 30 ? null : recount(data, i, rows, valueArea);
+        const ended = i < 60 ? null : recount(data, i - (i % 30) - 1, rows, valueArea);
+        if (expected === null) expect(got[i], what).toBeNull();
+        else expected.forEach((level, k) => expect(got[i]![k], `${what}, level ${k}`).toBeCloseTo(level, 9));
+        if (ended === null) expect(before[i], what).toBeNull();
+        else ended.forEach((level, k) => expect(before[i]![k], `${what}, level ${k} of the day before`).toBeCloseTo(level, 9));
+        if (expected) compared++;
+      }
+    }
+    expect(compared).toBeGreaterThan(550);
+  });
+
+  it('takes rows that are the same on paper as the same, whatever the last digits of their sums', () => {
+    // One bar spread over the whole range puts the same in every row, but for a digit or two at
+    // the end of each sum. So the row just under the middle holds, and the area runs up from it
+    // to the high before it runs down: 13 rows of 24 to the top, and 4 more below, are the first
+    // to hold 70 percent. Each bar of the walk is tried as the only bar of a day.
+    const data = walked(1);
+    for (let i = 0; i < data.t.length; i++) {
+      const [high, low] = [data.h[i]!, data.l[i]!];
+      const alone = traded([[1, 0.5, 1, A], [high, low, data.v[i]!, B]]);
+      const [poc, vah, val] = levels({}, alone)[1] as number[];
+      expect(poc, `bar ${i}`).toBeCloseTo(low + (11.5 * (high - low)) / 24, 10);
+      expect(vah, `bar ${i}`).toBe(high);
+      expect(val, `bar ${i}`).toBeCloseTo(low + (7 * (high - low)) / 24, 10);
+      // A share that is the percent itself is enough: three rows of four are 75 percent, and the fourth is not taken.
+      expect(levels({rows: 4, valueArea: 75}, alone)[1]![2], `bar ${i}`).toBeCloseTo(low + (high - low) / 4, 10);
+    }
+  });
+
+  it('keeps its levels in order and inside the range of the day, with the whole range at 100 percent', () => {
+    // Every bar here has traded, so the rows at the two ends of the range hold volume.
+    const data = walked(1);
+    const got = levels({rows: 24, valueArea: 70}, data);
+    const whole = levels({rows: 24, valueArea: 100}, data);
+    for (let i = 30; i < data.t.length; i++) {
+      const start = i - (i % 30);
+      const top = Math.max(...data.h.slice(start, i + 1));
+      const bottom = Math.min(...data.l.slice(start, i + 1));
+      const [poc, vah, val] = got[i] as number[];
+      expect(val! >= bottom && val! < poc! && poc! < vah! && vah! <= top, `bar ${i}`).toBe(true);
+      // The area that holds all of the volume ends at the high and the low of the day themselves.
+      expect([whole[i]![1], whole[i]![2]], `bar ${i}`).toEqual([top, bottom]);
+    }
+    expect(got.filter(v => v !== null)).toHaveLength(150);
+    // The top row ends at the high of the day itself. Counted up from the low in steps, the top
+    // of the 718 rows of this day falls one digit short of it.
+    const [low, high] = [0.5220537185668945, 0.8882701541983912];
+    expect(low + 718 * ((high - low) / 718)).toBeLessThan(high);
+    expect(levels({rows: 718, valueArea: 100}, traded([[1, 0.5, 1, A], [high, low, 5, B]]))[1]!.slice(1)).toEqual([high, low]);
+  });
+
+  it('is as it was where every bar is replaced twice, the first bar of a day among them', () => {
+    // The bars of the day are kept apart from what the library copies before each input, and
+    // this holds them to it. Every bar is given first as a bar of a day of its own, far outside
+    // the range. In one reading that is replaced by the bar itself, so that the bars of the day
+    // it had ended come back. In the other it is replaced by a bar of the day of the bar before,
+    // which for the first bar of a day is the day that had ended, and that by the bar itself.
+    const data = walked();
+    const bar = (i: number) => ({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!, volume: data.v[i]!, day: data.d[i]!});
+    for (const session of ['today', 'previous']) {
+      const plain = new SessionProfile(7, 70, session);
+      const once = new SessionProfile(7, 70, session);
+      const twice = new SessionProfile(7, 70, session);
+      let values = 0;
+      for (let i = 0; i < data.t.length; i++) {
+        const expected = plain.add(bar(i));
+        const far = {...bar(i), high: 500, low: 1, volume: 50, day: 20270101};
+        once.add(far);
+        expect(once.replace(bar(i)), `${session} at bar ${i}, replaced once`).toEqual(expected);
+        twice.add(far);
+        twice.replace({...bar(i), high: data.h[i]! + 3, low: data.l[i]! - 2, volume: 7, day: data.d[Math.max(i - 1, 0)]!});
+        expect(twice.replace(bar(i)), `${session} at bar ${i}, replaced twice`).toEqual(expected);
+        if (expected) values++;
+      }
+      expect(values, session).toBeGreaterThan(110);
+    }
+  });
+
+  it('goes back to the result before where the last bar is replaced by one with no value', () => {
+    const bar = (price: number, volume: number, day: number) => ({high: price + 1, low: price - 1, close: price, volume, day});
+    const profile = new SessionProfile(4, 70);
+    expect(profile.add(bar(5, 1, A))).toBeNull();
+    expect(profile.add(bar(10, 1, B))!.poc).toBe(9.75);
+    expect(profile.add(bar(20, 1, C))!.poc).toBe(19.75);
+    // Nothing traded on the bar that takes its place, so its day has no profile yet.
+    expect(profile.replace(bar(20, 0, C))).toBeNull();
+    expect(profile.getResult()!.poc).toBe(9.75);
+    expect(profile.replace(bar(30, 2, C))!.poc).toBe(29.75);
+  });
+
+  it('refuses rows that are not a whole number of at least 1, an area that is not a percent, and a session it does not have', () => {
+    expect(() => new SessionProfile(0, 70)).toThrow('the rows must be a whole number of at least 1, not 0');
+    expect(() => new SessionProfile(2.5, 70)).toThrow('the rows must be a whole number of at least 1, not 2.5');
+    expect(() => new SessionProfile(24, 0)).toThrow('the value area must be above 0 and at most 100, not 0');
+    expect(() => new SessionProfile(24, 100.5)).toThrow('the value area must be above 0 and at most 100, not 100.5');
+    expect(() => new SessionProfile(24, NaN)).toThrow('the value area must be above 0 and at most 100, not NaN');
+    expect(() => new SessionProfile(24, 70, 'tomorrow')).toThrow('unknown session: tomorrow');
+    expect(new SessionProfile(24, 100).session).toBe('today');
+  });
+
+  it('says how many bars it needs before its first value', () => {
+    // A bar of the first day, which is not used, and one of the next; for the day before, one of the day after that as well.
+    expect([new SessionProfile(24, 70).getRequiredInputs(), new SessionProfile(24, 70, 'previous').getRequiredInputs()]).toEqual([2, 3]);
+  });
+
+  it('is drawn over the price as three lines, shaded between the two ends of the value area', () => {
+    const def = findIndicator('volume-profile');
+    expect(def.descriptor.class).toBe('SessionProfile');
+    expect([def.name, def.group, def.pane, def.input]).toEqual(['Session Volume Profile', 'session', 'price', 'high-low-close-volume']);
+    expect(def.params.map(p => [p.key, p.label, p.type, p.default])).toEqual([
+      ['rows', 'Rows', 'integer', 24],
+      ['valueArea', 'Value Area', 'number', 70],
+      ['session', 'Session', 'choice', 'today'],
+    ]);
+    expect(def.params.map(p => (p.type === 'choice' ? p.options : p.type === 'time' ? null : [p.min, p.max]))).toEqual([
+      [1, 1000],
+      [1, 100],
+      ['today', 'previous'],
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind])).toEqual([
+      ['poc', 'Point of Control', 'number'],
+      ['vah', 'Value Area High', 'number'],
+      ['val', 'Value Area Low', 'number'],
+    ]);
+    expect(def.descriptor.fills).toEqual([{between: ['vah', 'val']}]);
+    expect(def.descriptor.levels).toBeUndefined();
+  });
+
+  const candle = (i: number) => ({high: FOUR.h[i]!, low: FOUR.l[i]!, close: FOUR.c[i]!, volume: FOUR.v[i]!, day: FOUR.d[i]!});
+  // The last bar is the new high of the second day; the bar put in its place first is a new low.
+  describe('of the day so far', () => testIndicatorContract({create: () => new SessionProfile(4, 70), inputs: [0, 1, 2, 3].map(candle), divergentInput: {...candle(3), high: 99, low: 90}}));
+  // The last bar begins the third day; the bar put in its place first is one more of the second.
+  describe('of the day before', () => testIndicatorContract({create: () => new SessionProfile(4, 70, 'previous'), inputs: [0, 1, 2, 3, 4, 5, 6].map(candle), divergentInput: {...candle(6), day: B}}));
 });

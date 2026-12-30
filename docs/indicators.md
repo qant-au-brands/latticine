@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**164 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+**165 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
 JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (27),
-volume (15), price action (11), statistics (7) and session (7). 128 are the vendored library's
-classes and 36 are our own. Every indicator the library has is here. Four of its classes have no
+volume (15), price action (11), statistics (7) and session (8). 128 are the vendored library's
+classes and 37 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -55,6 +55,23 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   open within that many minutes of the day's first, as in `OPENING_RANGE(2, 30)`. A class is not
   told how long a bar is, so that range is known from the first bar that opens at or after the
   end of the minutes, one bar later than the same bars counted as bars.
+- `SessionProfile`: the volume profile of each trading day, which is where its volume lies by
+  price. The range of the day so far is cut into Rows equal rows (24), and the volume of each
+  bar is spread evenly over the bar's own range. The point of control is the middle of the row
+  with the most volume. The value area grows from that row, one row at a time and the fuller
+  side first, until it holds Value Area percent (70) of the day's volume, and its top and bottom
+  are the other two levels. The three are those of the day so far, and move as it trades; with
+  Session as `previous` they are those the day before ended on, held through the day. The rows
+  are a share of the range and not a step of price, so nothing has to be set for the instrument.
+  They are worked again at each new high or low of the day, and a level can move then with no
+  trade near it. Of rows with the same volume the one nearer the middle of the range holds, then
+  the lower, and of two sides with the same the area takes the upper. So on the first bar of a
+  day, where every row has the same, the point of control is the row just under the middle and
+  the area runs up from it to the high before it runs down. Volume is what the file counts,
+  which for many instruments is ticks. A day is worked again from all of its bars at each new
+  high or low: that is nothing on bars of a minute, about a second for a day of one-second bars,
+  and several where such a day makes a new high or low on most of its bars. In an expression:
+  `VOLUME_PROFILE()`, `VOLUME_PROFILE().vah`, `VOLUME_PROFILE(48, 68, previous).poc`.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -124,17 +141,17 @@ zigzag only give a value on the bar where a pivot or count is confirmed, which i
 the pivot itself. The value sits on the bar where it became known, so they pass the look-ahead
 check, and the chart draws them there.
 
-**The first day.** The four indicators built on the trading day (previous day, pivots, opening
-range and session VWAP) give nothing for the first day of the bars they are given. A file read
-from a date, or the last weeks of a long one, usually opens part-way through a trading day, and
-nothing in the bars says so. So that day has no opening range and no session VWAP, and it is not
-used as a previous day: the previous day's levels and the pivots start on the third day. The
-previous week and month, and pivots from either, leave out the first week or month they are
-given in the same way, so their levels start in the third. From there on the values are the same
-wherever the reading began, and a test holds them to that. The anchored VWAP gives nothing for
-the first trading day, week or month it is given, whichever of those it is anchored to. Anchored
-to a moment or to an extreme it reads only the bars it has, so it gives a value from the first
-bar it can.
+**The first day.** The five indicators built on the trading day (previous day, pivots, opening
+range, session VWAP and volume profile) give nothing for the first day of the bars they are
+given. A file read from a date, or the last weeks of a long one, usually opens part-way through
+a trading day, and nothing in the bars says so. So that day has no opening range, no session
+VWAP and no volume profile, and it is not used as a previous day: the previous day's levels, the
+pivots and the volume profile of the day before start on the third day. The previous week and
+month, and pivots from either, leave out the first week or month they are given in the same way,
+so their levels start in the third. From there on the values are the same wherever the reading
+began, and a test holds them to that. The anchored VWAP gives nothing for the first trading day,
+week or month it is given, whichever of those it is anchored to. Anchored to a moment or to an
+extreme it reads only the bars it has, so it gives a value from the first bar it can.
 
 ## The Descriptor Files
 
@@ -253,9 +270,10 @@ as it is read, so none of these waits for the first chart that asks for the indi
   unless the fill has tones. `"tones": ["up", "down"]` is for two lines that cross: the shading
   is then drawn both ways round, in the chart's colour for up where the first line is over the
   second and in its colour for down where it is under, and either line may be the higher.
-  `["down", "up"]` is the other way. Today six have a fill, between their bands: `abands`,
-  `bbands`, `donchian` and `keltner`, and `anchored-vwap` and `session-vwap` between the first
-  of their two pairs. `ichimoku` has one in two tones, between its two spans as they are drawn.
+  `["down", "up"]` is the other way. Today seven have a fill: `abands`, `bbands`, `donchian` and
+  `keltner` between their bands, `anchored-vwap` and `session-vwap` between the first of their
+  two pairs, and `volume-profile` between the two ends of its value area. `ichimoku` has one in
+  two tones, between its two spans as they are drawn.
 
 ## Keeping It Current
 
@@ -330,8 +348,9 @@ simulator must still fill on real prices.
 - Time of day and day of week profiles as lines on a chart: average return, range and volume
   by slot. The Seasonality window gives them as a grid.
 - The VWAP of the previous day.
-- Volume profile per session or range: point of control, value area high and low, and
-  high and low volume nodes.
+- Volume profile over a range that is not a session, its high and low volume nodes, and the
+  profile drawn as a histogram at the side of the chart. The point of control and the value area
+  of each session are built.
 - Market profile (time price opportunity) letters and the profile's value area.
 - Overnight and day session ranges, and the gap between one session's close and the next open.
 
@@ -407,7 +426,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 60 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 61 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

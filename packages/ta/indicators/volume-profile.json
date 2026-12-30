@@ -1,0 +1,68 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "volume-profile",
+  "name": "Session Volume Profile",
+  "group": "session",
+  "class": "SessionProfile",
+  "pane": "price",
+  "description": "Where the volume of the trading day lies by price. The range of the day so far is cut into Rows equal rows, and the volume of each bar is spread evenly over the bar's own range. The point of control is the middle of the row with the most volume, and the value area grows from that row, one row at a time and the fuller side first, until it holds Value Area percent of the day's volume. With Session as today the three levels are those of the day so far, and move as it trades; as previous they are those the day before ended on. None for the first day of the bars, which may have begun before they did.",
+  "params": [
+    {
+      "key": "rows",
+      "label": "Rows",
+      "type": "integer",
+      "default": 24,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "valueArea",
+      "label": "Value Area",
+      "type": "number",
+      "default": 70,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "session",
+      "label": "Session",
+      "type": "choice",
+      "default": "today",
+      "options": [
+        "today",
+        "previous"
+      ]
+    }
+  ],
+  "construct": [
+    "$rows",
+    "$valueArea",
+    "$session"
+  ],
+  "outputs": [
+    {
+      "key": "poc",
+      "label": "Point of Control",
+      "from": "poc"
+    },
+    {
+      "key": "vah",
+      "label": "Value Area High",
+      "from": "vah"
+    },
+    {
+      "key": "val",
+      "label": "Value Area Low",
+      "from": "val"
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "vah",
+        "val"
+      ]
+    }
+  ]
+}

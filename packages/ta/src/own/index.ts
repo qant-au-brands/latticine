@@ -8,6 +8,7 @@ export * from './NormalisedMACD.ts';
 export * from './Patterns.ts';
 export * from './PerfectEquity.ts';
 export * from './Session.ts';
+export * from './SessionProfile.ts';
 export * from './SessionVWAP.ts';
 export * from './Statistics.ts';
 export * from './StochasticRSILines.ts';

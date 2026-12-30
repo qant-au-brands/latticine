@@ -46,7 +46,7 @@ Built so far, at version 0.0.0 (the [README](README.md) has the detail):
 
 - A chart workbench on your own bar files, from one-second bars to daily, with exchanges and
   instruments held as data and edited in Settings.
-- 164 indicators declared as data, an expression language over them, and research columns
+- 165 indicators declared as data, an expression language over them, and research columns
   that never look ahead. The one exception is marked as such: the position of the perfect
   equity curve, a yardstick for measuring only, which reads the next bar.
 - Two analyses: the event study and the seasonality grid.
@@ -93,7 +93,7 @@ The indicators that are thin today are finished, and the most useful missing one
 | 1.4 | In place: Choppiness Index levels, as settings, with trending and choppy outputs; Squeeze Momentum with an output for the bar the squeeze releases; Elder-Ray with its average shown, drawn over the price |
 | 1.5 | In place: Anchored VWAP, anchored to a date and time, to the start of each session, week or month, or to the highest high or lowest low of N bars, with deviation bands at two widths |
 | 1.6 | In place: the volatility-normalised MACD, which is MACD measured in average true ranges, with its overbought and oversold levels as settings and an output for each; deviation bands at two widths about the session VWAP, each switched on by its width; and the ATR percentile, which is where the ATR stands among its own last values, from 0 to 100, with high and low levels as settings and an output for each |
-| 1.7 | Session volume profile: the point of control and the value area |
+| 1.7 | In place: the session volume profile, which is where the volume of each trading day lies by price, with the point of control and the two ends of the value area, for the day so far or for the day before |
 | 1.8 | Linear regression channel, a rolling Hurst exponent, and a Kalman filter's level and slope |
 | 1.9 | In place: the open, high, low and close of the previous trading week and month, and pivot points from either by a setting; and the opening range by minutes, with the distance of the close outside it in a pane of its own |
 

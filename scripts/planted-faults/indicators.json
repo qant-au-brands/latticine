@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1515,6 +1515,234 @@
       "file": "packages/ta/indicators/opening-range.json",
       "old": "\"label\": \"Breakout Distance\",\n      \"from\": \"distance\"",
       "new": "\"label\": \"Breakout Distance\",\n      \"from\": \"high\""
+    },
+    {
+      "name": "the volume profile gives a value on the first day of the bars",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "this.state.begun > 1 ? this.state.current : null;",
+      "new": "this.state.current;"
+    },
+    {
+      "name": "the first day of the bars is handed on as the day before of the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "s.begun > 1 ? s.current : null};",
+      "new": "s.current};"
+    },
+    {
+      "name": "the volume profile of the day before is that of the day so far",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "this.session === 'previous' ? this.state.previous :",
+      "new": "this.session === 'today' ? this.state.previous :"
+    },
+    {
+      "name": "the volume profile counts a volume below zero",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "const traded = Math.max(volume, 0);",
+      "new": "const traded = volume;"
+    },
+    {
+      "name": "the rows of the volume profile are not worked again at a new high of the day",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "if (again || !same || top !== s.high || bottom !== s.low) {",
+      "new": "if (again || !same || bottom !== s.low) {"
+    },
+    {
+      "name": "the rows of the volume profile are not worked again at a new low of the day",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "if (again || !same || top !== s.high || bottom !== s.low) {",
+      "new": "if (again || !same || top !== s.high) {"
+    },
+    {
+      "name": "the rows of the volume profile are not worked again after a replaced bar",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "      again = true;\n",
+      "new": ""
+    },
+    {
+      "name": "the bars of the day before do not come back where the bar that began a day is replaced",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "      if (this.#began) this.#kept = this.#before;\n      else this.#kept.length -= 3;\n",
+      "new": "      if (!this.#began) this.#kept.length -= 3;\n"
+    },
+    {
+      "name": "a replaced bar stays among the bars of its day in the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "      else this.#kept.length -= 3;\n",
+      "new": ""
+    },
+    {
+      "name": "the bars of the day before stay among those of the day in the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "      this.#before = this.#kept;\n      this.#kept = [];\n",
+      "new": "      this.#before = this.#kept;\n"
+    },
+    {
+      "name": "a new day of the volume profile keeps the high of the day before",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "const top = same ? Math.max(s.high, high) : high;",
+      "new": "const top = Math.max(s.high, high);"
+    },
+    {
+      "name": "a new day of the volume profile keeps the low of the day before",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "const bottom = same ? Math.min(s.low, low) : low;",
+      "new": "const bottom = Math.min(s.low, low);"
+    },
+    {
+      "name": "a bar with no range puts its volume in the lowest row of the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "      rows[first]! += volume;\n",
+      "new": "      rows[0]! += volume;\n"
+    },
+    {
+      "name": "a day of one price has no volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "    if (step === 0) {\n      rows[0]! += volume;\n      return;\n    }\n",
+      "new": ""
+    },
+    {
+      "name": "a bar with no range at the high of the day falls off the top of the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "const first = Math.min(rows.length - 1, Math.floor((low - bottom) / step));",
+      "new": "const first = Math.floor((low - bottom) / step);"
+    },
+    {
+      "name": "the volume of a bar is shared out by rows and not by price in the volume profile",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "rows[k]! += (volume * within) / (high - low);",
+      "new": "rows[k]! += volume / (last - first + 1);"
+    },
+    {
+      "name": "the point of control is the bottom of its row",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "poc: bottom + (most + 0.5) * step,",
+      "new": "poc: bottom + most * step,"
+    },
+    {
+      "name": "of rows with the same volume the lowest is the point of control",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "(most < 0 || Math.abs(k - middle) < Math.abs(most - middle))",
+      "new": "most < 0"
+    },
+    {
+      "name": "of two rows as near the middle the upper is the point of control",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "Math.abs(k - middle) < Math.abs(most - middle)",
+      "new": "Math.abs(k - middle) <= Math.abs(most - middle)"
+    },
+    {
+      "name": "rows of the volume profile that differ in their last digits are not the same",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "if (rows[k]! >= peak - slack &&",
+      "new": "if (rows[k]! >= peak &&"
+    },
+    {
+      "name": "the value area takes the lower of two sides with the same",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "area += above >= below - slack ? rows[++to]! : rows[--from]!;",
+      "new": "area += above > below ? rows[++to]! : rows[--from]!;"
+    },
+    {
+      "name": "sides of the value area that differ in their last digits are not the same",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "above >= below - slack ?",
+      "new": "above >= below ?"
+    },
+    {
+      "name": "a share that is the percent itself is not enough for the value area",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "const enough = (this.valueArea / 100) * total - slack;",
+      "new": "const enough = (this.valueArea / 100) * total;"
+    },
+    {
+      "name": "the value area of the volume profile is a share of one and not a percent",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "(this.valueArea / 100) * total",
+      "new": "this.valueArea * total"
+    },
+    {
+      "name": "the top of the value area is one row low",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "bottom + (to + 1) * step, val:",
+      "new": "bottom + to * step, val:"
+    },
+    {
+      "name": "the bottom of the value area is one row high",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "val: bottom + from * step};",
+      "new": "val: bottom + (from + 1) * step};"
+    },
+    {
+      "name": "the top of a value area that reaches the last row is a sum of steps",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "vah: to === rows.length - 1 ? top : bottom + (to + 1) * step,",
+      "new": "vah: bottom + (to + 1) * step,"
+    },
+    {
+      "name": "the volume profile of the day before says it needs two bars",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "return this.session === 'previous' ? 3 : 2;",
+      "new": "return 2;"
+    },
+    {
+      "name": "the volume profile takes any number for its rows",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "    wholeNumber(rows, 1, 'the rows');\n",
+      "new": ""
+    },
+    {
+      "name": "the volume profile takes any number for its value area",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "    if (!(valueArea > 0 && valueArea <= 100)) throw new Error(`the value area must be above 0 and at most 100, not ${valueArea}`);\n",
+      "new": ""
+    },
+    {
+      "name": "the value area of the volume profile may be nothing at all",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "valueArea > 0 &&",
+      "new": "valueArea >= 0 &&"
+    },
+    {
+      "name": "the volume profile takes any word for its session",
+      "file": "packages/ta/src/own/SessionProfile.ts",
+      "old": "    if (!PROFILE_SESSIONS.includes(session as ProfileSession)) throw new Error(`unknown session: ${session}`);\n",
+      "new": ""
+    },
+    {
+      "name": "the volume profile is built with its value area for its rows",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"$rows\",\n    \"$valueArea\"",
+      "new": "\"$valueArea\",\n    \"$rows\""
+    },
+    {
+      "name": "the top of the value area reads its bottom",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"label\": \"Value Area High\",\n      \"from\": \"vah\"",
+      "new": "\"label\": \"Value Area High\",\n      \"from\": \"val\""
+    },
+    {
+      "name": "the volume profile is shaded from the bottom of its value area up",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"between\": [\n        \"vah\",\n        \"val\"",
+      "new": "\"between\": [\n        \"val\",\n        \"vah\""
+    },
+    {
+      "name": "the rows of the volume profile run to ten thousand",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"default\": 24,\n      \"min\": 1,\n      \"max\": 1000",
+      "new": "\"default\": 24,\n      \"min\": 1,\n      \"max\": 10000"
+    },
+    {
+      "name": "the volume profile comes as that of the day before",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"default\": \"today\"",
+      "new": "\"default\": \"previous\""
+    },
+    {
+      "name": "the value area of the volume profile comes at 68 percent",
+      "file": "packages/ta/indicators/volume-profile.json",
+      "old": "\"default\": 70,",
+      "new": "\"default\": 68,"
     }
   ]
 }
