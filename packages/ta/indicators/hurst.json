@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "hurst",
+  "name": "Hurst Exponent",
+  "group": "statistics",
+  "class": "Hurst",
+  "pane": "separate",
+  "description": "The Hurst exponent of the last Period changes in the log of the close, by the rescaled range. About a half for a series with no memory, above it where moves tend to carry on and below it where they tend to turn back. It says how the price has moved and not which way.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 128,
+      "min": 32,
+      "max": 1024
+    }
+  ],
+  "construct": [
+    "$period"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "Hurst"
+    }
+  ],
+  "levels": [
+    {
+      "value": 0.5
+    }
+  ]
+}

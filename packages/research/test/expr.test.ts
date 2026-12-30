@@ -515,6 +515,30 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('LINREG_CHANNEL().reading', ctx)).toThrow('this has middle, upper, lower');
   });
 
+  it('reads the Hurst exponent of the closes, or of any series that does not pass through nought', () => {
+    const got = evaluate('HURST()', ctx);
+    expect(got.outputs.map(o => [o.label, o.kind])).toEqual([['HURST(128)', 'number']]);
+    expect(got.pane).toBe('separate');
+    const values128 = values('HURST()', ctx);
+    // 128 changes need 129 closes. On the sample hours it stays between 0.3 and 0.75, about 0.55.
+    expect(values128.findIndex(v => v !== null)).toBe(128);
+    const known = values128.slice(128) as number[];
+    expect(known.every(v => v > 0.3 && v < 0.75)).toBe(true);
+    const mean = known.reduce((a, b) => a + b, 0) / known.length;
+    expect(mean).toBeGreaterThan(0.53);
+    expect(mean).toBeLessThan(0.57);
+    // A shorter period moves further, and it reads any series.
+    const short = values('HURST(32, high)', ctx).slice(32) as number[];
+    expect(Math.max(...short) - Math.min(...short)).toBeGreaterThan(Math.max(...known) - Math.min(...known));
+    expect(values('HURST(period = 32, input = high)', ctx).slice(32)).toEqual(short);
+    // The changes are in the log of each value over the one before, so a series that passes
+    // through nought, as the change in the close does, has no value.
+    expect(values('HURST(32, close - close[1])', ctx).every(v => v === null)).toBe(true);
+    expect(() => evaluate('HURST(31)', ctx)).toThrow("Hurst Exponent's period must be from 32 to 1024");
+    expect(() => evaluate('HURST(1025)', ctx)).toThrow("Hurst Exponent's period must be from 32 to 1024");
+    expect(() => evaluate('HURST().reading', ctx)).toThrow();
+  });
+
   it('reads the ATR percentile as a count over the ATR of the chart', () => {
     const rank = values('ATR_PERCENTILE(14, 50)', ctx);
     const range = values('ATR(14)', ctx);
@@ -677,6 +701,8 @@ describe('expressions on the sample data', () => {
       'VOLUME_PROFILE(12, 50, previous).vah - VOLUME_PROFILE(12, 50, previous).val',
       'LINREG_CHANNEL() + LINREG_CHANNEL().upper + LINREG_CHANNEL().lower',
       'LINREG_CHANNEL(20, 1.5, high).upper - LINREG_CHANNEL(20, 1.5, low).lower',
+      'HURST()',
+      'HURST(32, high) - HURST(64)',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

@@ -3,6 +3,7 @@ export * from './ATRPercentile.ts';
 export * from './ElderRayLines.ts';
 export * from './Extreme.ts';
 export * from './HeikinAshi.ts';
+export * from './Hurst.ts';
 export * from './IchimokuLines.ts';
 export * from './NormalisedMACD.ts';
 export * from './Patterns.ts';

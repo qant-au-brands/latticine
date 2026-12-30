@@ -18,6 +18,7 @@ import {
   Hammer,
   HeikinAshi,
   HistoricalVolatility,
+  Hurst,
   IchimokuLines,
   InsideBar,
   Kurtosis,
@@ -32,6 +33,7 @@ import {
   Pivots,
   PreviousDay,
   RegressionChannel,
+  rescaledRange,
   SessionProfile,
   SessionVWAP,
   ShootingStar,
@@ -1938,4 +1940,208 @@ describe('linear regression channel', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new RegressionChannel(6, 2), inputs: TWO.c.slice(0, 8), divergentInput: 40}));
+});
+
+describe('hurst exponent', () => {
+  // Closes that go up or down by one percent a bar, so that every change in the log is one size
+  // and only its sign differs. The steps come in two runs of eight, the second the first turned
+  // over: up, up, up, down, up, up, up, down, and then down, down, down, up, down, down, down, up.
+  const P = [1, 1, 1, -1, 1, 1, 1, -1];
+  const signs = (runs: number) => Array.from({length: runs}, (_run, r) => P.map(s => (r % 2 ? -s : s))).flat();
+  const stepped = (steps: number[], from = 100) => {
+    const out = [from];
+    for (const s of steps) out.push(s > 0 ? out.at(-1)! * 1.01 : out.at(-1)! / 1.01);
+    return out;
+  };
+  const hurst = (period: number, data: number[]) => computeIndicator(findIndicator('hurst'), {period}, closes(data)).value!;
+  /** The slope of the least squares line through points given as a length and a rescaled range, on their logs. */
+  const slope = (points: [length: number, range: number][]) => {
+    const xs = points.map(p => Math.log(p[0]));
+    const ys = points.map(p => Math.log(p[1]));
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    return xs.reduce((sum, x, i) => sum + (x - mx) * (ys[i]! - my), 0) / xs.reduce((sum, x) => sum + (x - mx) ** 2, 0);
+  };
+
+  /** Closes on a walk, with moves of about a tenth of a percent. */
+  function walk(length: number, seed = 5): number[] {
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let price = 0.65;
+    return Array.from({length}, () => (price *= 1 + (rand() - 0.5) * 0.002));
+  }
+
+  /** The exponent of the changes up to bar `i`, worked over again from the definition with nothing kept. */
+  function recount(data: number[], i: number, period: number): number {
+    const changes = data.slice(i - period, i + 1).map((c, k, all) => (k === 0 ? NaN : Math.log(c / all[k - 1]!))).slice(1);
+    const points: [number, number][] = [];
+    for (let size = period, blocks = 1; size >= 8; size = Math.floor(size / 2), blocks *= 2) {
+      let sum = 0;
+      for (let b = 1; b <= blocks; b++) {
+        const block = changes.slice(period - b * size, period - (b - 1) * size);
+        const mean = block.reduce((a, v) => a + v, 0) / size;
+        const runs = block.map((_v, k) => block.slice(0, k + 1).reduce((a, v) => a + v - mean, 0));
+        const deviation = Math.sqrt(block.reduce((a, v) => a + (v - mean) ** 2, 0) / size);
+        sum += (Math.max(0, ...runs) - Math.min(0, ...runs)) / deviation;
+      }
+      points.push([size, sum / blocks]);
+    }
+    return slope(points);
+  }
+
+  it('gives the rescaled range of a block: the range of its running sum about its mean, over its deviation', () => {
+    // 2, 0, 2, 0 ... has a mean of 1, so it runs 1, 0, 1, 0: a range of 1 over a deviation of 1.
+    expect(rescaledRange([2, 0, 2, 0, 2, 0, 2, 0], 0, 8)).toBe(1);
+    // The eight steps of the first run add up to 4, a mean of 0.5. About it they run 0.5, 1, 1.5,
+    // 0, 0.5, 1, 1.5, 0: a range of 1.5. Six are 0.5 from the mean and two are 1.5, squares of 6,
+    // and the root of 6 over 8 is the root of 0.75. So the rescaled range is the root of 3.
+    expect(rescaledRange(P, 0, 8)).toBeCloseTo(Math.sqrt(3), 14);
+    // The two runs together add up to nought and run up to 5 and down to -1: a range of 6, over a
+    // deviation of 1. A block is read from where it starts, for as many as it is long.
+    expect(rescaledRange(signs(2), 0, 16)).toBe(6);
+    expect(rescaledRange([9, 9, ...signs(2), 9], 2, 16)).toBe(6);
+    expect(rescaledRange(signs(2), 8, 8)).toBeCloseTo(Math.sqrt(3), 14);
+    // 3, -1, -1, -1 has a mean of 0 and runs 3, 2, 1, 0, over a deviation of the root of 3. Turned
+    // over it runs -3, -2, -1, 0, and the range is the same.
+    expect(rescaledRange([3, -1, -1, -1], 0, 4)).toBeCloseTo(Math.sqrt(3), 14);
+    expect(rescaledRange([-3, 1, 1, 1], 0, 4)).toBeCloseTo(Math.sqrt(3), 14);
+    // Values that are all the same have no deviation to measure in.
+    expect(rescaledRange([0.1, 0.1, 0.1, 0.1, 0.1, 0.1], 0, 6)).toBeNaN();
+    expect(rescaledRange([0.1, 0.1, 0.1, 0.1, 0.1, 0.2], 0, 5)).toBeNaN();
+    expect(rescaledRange([0.1, 0.1, 0.1, 0.1, 0.1, 0.2], 1, 5)).toBeGreaterThan(0);
+  });
+
+  it('gives the slope of the log of the rescaled range on the log of the length, worked by hand', () => {
+    // 32 changes are two pairs of runs. Whole, and as two blocks of 16, each block is pairs of
+    // runs: a rescaled range of 6. As four blocks of 8 each is one run: the root of 3. Three
+    // lengths that double each time, so the slope is the rise from the first to the last over two
+    // doublings: log(6 / root 3) over 2 log 2, which is 0.5 + log 3 / (4 log 2), or 0.896.
+    const data = stepped(signs(8));
+    const got = hurst(32, data);
+    expect(got.slice(0, 32)).toEqual(Array.from({length: 32}, () => _));
+    expect(got[32]).toBeCloseTo(0.5 + Math.log(3) / (4 * Math.log(2)), 12);
+    expect(got[32]).toBeCloseTo(0.8962, 4);
+    // Sixteen bars on, the last 32 changes are the same two pairs of runs again. One bar on they
+    // are not: no block begins where a run does.
+    expect(got[48]).toBeCloseTo(got[32]!, 12);
+    expect(Math.abs(got[33]! - got[32]!)).toBeGreaterThan(0.01);
+    // 64 changes: a rescaled range of 6 at 64, 32 and 16, and the root of 3 at 8. Four lengths
+    // that double: the line through 0, 0, 0 and -d at -1.5, -0.5, 0.5 and 1.5 doublings back has
+    // a slope of 0.3 d, with d the log of 6 over root 3 in doublings: 0.3 (1 + log 3 / (2 log 2)).
+    expect(hurst(64, data)[64]).toBeCloseTo(0.3 * (1 + Math.log(3) / (2 * Math.log(2))), 12);
+    expect(hurst(64, data)[64]).toBeCloseTo(0.5377, 4);
+    // Steps that turn back every bar run to one step and no further, whatever the length: a
+    // rescaled range of 1 at each, and a slope of nought.
+    expect(hurst(32, stepped(Array.from({length: 40}, (_step, i) => (i % 2 ? -1 : 1))))[40]).toBeCloseTo(0, 12);
+  });
+
+  it('rounds a length that does not divide down, and counts its blocks back from the newest change', () => {
+    // 33 changes: the last step of the run before, which is up, and then two pairs of runs. Halved
+    // and rounded down the lengths are 16 and 8, and their blocks are the last 32 changes: 6, and
+    // the root of 3. The whole 33 add up to one step, a mean of 1/33. Their running sum is at 6
+    // after 8 changes and at nought after 32, so about the mean it runs from 6 - 8/33 down to
+    // -32/33: a range of 74/11, over a deviation of the root of 1 - 1/1089.
+    const data = stepped(signs(6));
+    const whole = 74 / 11 / Math.sqrt(1 - 1 / 1089);
+    expect(hurst(33, data)[48]).toBeCloseTo(
+      slope([
+        [33, whole],
+        [16, 6],
+        [8, Math.sqrt(3)],
+      ]),
+      12,
+    );
+    // Counted from the oldest change instead, the blocks of 16 would begin one step early, and no
+    // block of 8 would be one run.
+    expect(hurst(33, data)[48]).toBeCloseTo(0.9519, 4);
+  });
+
+  it('holds to a count made over again from the definition, on every bar and at any period', () => {
+    const data = walk(400);
+    let compared = 0;
+    for (const period of [32, 39, 64, 100, 128, 255]) {
+      const got = hurst(period, data);
+      for (let i = 0; i < data.length; i++) {
+        if (i < period) expect(got[i], `period ${period}, bar ${i}`).toBeNull();
+        else {
+          expect(got[i], `period ${period}, bar ${i}`).toBeCloseTo(recount(data, i, period), 10);
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBe(6 * 400 - 32 - 39 - 64 - 100 - 128 - 255);
+  });
+
+  it('reads about a half on a walk with no memory, more on one that carries on and less on one that turns back', () => {
+    // Each change is a draw of its own; then a share of the change before is added to it, or taken from it.
+    const made = (carry: number) => {
+      let seed = 77;
+      const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      const out = [100];
+      let before = 0;
+      for (let i = 0; i < 3000; i++) {
+        before = (rand() - 0.5) * 0.002 + carry * before;
+        out.push(out.at(-1)! * Math.exp(before));
+      }
+      return out;
+    };
+    const average = (carry: number) => {
+      const values = hurst(128, made(carry)).filter(v => v !== null);
+      return values.reduce((a, b) => a + b, 0) / values.length;
+    };
+    const [back, none, on] = [average(-0.5), average(0), average(0.5)];
+    // The plain estimate reads a little above a half where there is no memory.
+    expect(none).toBeGreaterThan(0.52);
+    expect(none).toBeLessThan(0.62);
+    expect(on).toBeGreaterThan(none + 0.08);
+    expect(back).toBeLessThan(none - 0.08);
+  });
+
+  it('has no value where the changes of a block are all the same', () => {
+    // Nine closes that do not move are eight changes of nought. They are the newest block of 8 on
+    // their last bar and are not a block on the bars either side of it.
+    const data = walk(60);
+    for (let i = 41; i <= 49; i++) data[i] = data[41]!;
+    const got = hurst(32, data);
+    expect([got[48], got[50]].every(v => v !== null)).toBe(true);
+    expect(got[49]).toBeNull();
+    // The block of 8 before the newest is those eight changes again, eight bars on.
+    expect(got[57]).toBeNull();
+    expect(got.filter(v => v === null)).toHaveLength(32 + 2);
+    // A close that doubles every bar has the same change in every block of every length.
+    expect(hurst(32, Array.from({length: 41}, (_close, i) => 2 ** i)).every(v => v === null)).toBe(true);
+  });
+
+  it('is as it was where every bar is replaced twice', () => {
+    const data = walk(120);
+    const plain = new Hurst(32);
+    const replaced = new Hurst(32);
+    let values = 0;
+    data.forEach((close, i) => {
+      const expected = plain.add(close);
+      replaced.add(close * 3);
+      replaced.replace(close * 0.9);
+      expect(replaced.replace(close), `bar ${i}`).toEqual(expected);
+      if (expected !== null) values++;
+    });
+    expect(values).toBe(88);
+  });
+
+  it('refuses a period below 32, which would leave fewer than three lengths, and says what it needs', () => {
+    expect(() => new Hurst(31)).toThrow('the period must be a whole number of at least 32, not 31');
+    expect(() => new Hurst(64.5)).toThrow('the period must be a whole number of at least 32, not 64.5');
+    // The period is in changes, and the first close has none.
+    expect([new Hurst(32).getRequiredInputs(), new Hurst(1024).getRequiredInputs()]).toEqual([33, 1025]);
+  });
+
+  it('is one line in a pane of its own, with a level at a half and no reading', () => {
+    const def = findIndicator('hurst');
+    expect(def.descriptor.class).toBe('Hurst');
+    expect([def.name, def.group, def.pane, def.input]).toEqual(['Hurst Exponent', 'statistics', 'separate', 'price']);
+    expect(def.params.map(p => [p.key, p.label, p.type, p.default, p.type === 'choice' || p.type === 'time' ? null : [p.min, p.max]])).toEqual([['period', 'Period', 'integer', 128, [32, 1024]]]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind])).toEqual([['value', 'Hurst', 'number']]);
+    expect(def.descriptor.levels).toEqual([{value: 0.5}]);
+    expect(def.descriptor.fills).toBeUndefined();
+  });
+
+  describe('contract', () => testIndicatorContract({create: () => new Hurst(32), inputs: walk(40), divergentInput: 0.9}));
 });

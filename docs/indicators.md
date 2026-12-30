@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**166 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+**167 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
 JSON file in `packages/ta/indicators/`, grouped as trend (46), momentum (52), volatility (27),
-volume (15), price action (11), statistics (7) and session (8). 128 are the vendored library's
-classes and 38 are our own. Every indicator the library has is here. Four of its classes have no
+volume (15), price action (11), statistics (8) and session (8). 128 are the vendored library's
+classes and 39 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -84,6 +84,21 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   before the library's forecast, and a test holds it to that on every bar. It has no reading. In
   an expression: `LINREG_CHANNEL()`, `LINREG_CHANNEL(50, 1.5).upper`, `LINREG_CHANNEL(20, 2,
   high).lower`.
+- `Hurst`: the Hurst exponent of the last Period changes in the log of the close (128), by the
+  rescaled range, in a pane of its own with a line at 0.5. It is about a half for a series with
+  no memory, above it where moves tend to carry on (persistence) and below it where they tend to
+  turn back (reversion). It says how a series has moved and not which way, so it has no reading.
+  The changes are taken whole, then as 2 blocks of half the length, then 4 of a quarter, and so
+  on while a block has 8 at least; a length that does not divide is rounded down, and its blocks
+  are counted back from the newest change. Each block has a rescaled range, which is the range
+  of its running sum about its mean over its standard deviation, and the value is the slope of
+  the log of the average rescaled range of a length on the log of that length. This is the plain
+  estimate, with no correction for short windows, so a walk with no memory reads a little above
+  the line: about 0.59 at a period of 32, 0.57 at 128 and 0.55 at 1024. Read it against that,
+  and not against 0.5 to the digit. At a short period it can pass a little outside 0 and 1. The
+  period is 32 to 1024. There is no value where the changes of a block are all the same, as
+  where the price has not moved through the 8 bars of one, nor for a series that passes through
+  nought. In an expression: `HURST()`, `HURST(256)`, `HURST(64, high)`.
 - Patterns (`Patterns.ts`), each true or false: inside and outside bars, narrow range (NR4,
   NR7), doji, hammer, shooting star, bullish and bearish engulfing, and gaps up and down. They
   test the bars' shape only, not the trend before them.
@@ -269,11 +284,14 @@ as it is read, so none of these waits for the first chart that asks for the indi
   of that numeric parameter, so the line follows the setting, and `{"value": 70, "label":
   "Overbought"}` is at a number. No threshold is made up: a level is one the class itself reads
   against as the file builds it, so that its reading changes there, or a setting that an output
-  of the file is worked against with `when`. A test fails on any other. Today 27 indicators have
-  levels: 24 at their overbought and oversold settings, which the class is built with, and three
-  at settings that outputs of the file are worked against. Those are the Choppiness Index at
-  Choppy and Trending (61.8 and 38.2), the volatility-normalised MACD at Overbought and Oversold
-  (150 and -150), and the ATR percentile at High and Low (80 and 20). None is at a number.
+  of the file is worked against with `when`. A test fails on any other but one, which it names.
+  Today 28 indicators have levels: 24 at their overbought and oversold settings, which the class
+  is built with, three at settings that outputs of the file are worked against, and one at a
+  number. The three are the Choppiness Index at Choppy and Trending (61.8 and 38.2), the
+  volatility-normalised MACD at Overbought and Oversold (150 and -150), and the ATR percentile
+  at High and Low (80 and 20). The one at a number is the Hurst exponent at 0.5, which is what
+  that measure is for a series with no memory. It is not a threshold: nothing is read against
+  it, and the class gives no reading.
 - `fills`: optional, the shading between two lines of the indicator: `{"between": ["upper",
   "lower"]}` names the keys of two outputs. Both are numbers and both are drawn in the same
   pane, over the price or below it. The shading runs from the first down to the second, in the
@@ -376,7 +394,8 @@ simulator must still fill on real prices.
   error, are built, as expression functions.)
 - Rolling Sharpe, Sortino, Calmar and Omega ratios; rolling maximum drawdown and time under water.
 - Volatility of volatility.
-- Hurst exponent, fractal dimension, variance ratio, sample entropy.
+- Fractal dimension, variance ratio and sample entropy; and a Hurst exponent corrected for short
+  windows. The plain one, by the rescaled range, is built.
 - Linear regression R² and standard error as outputs of their own. The forecast, slope and
   intercept are there, and so is the channel of standard errors about the line.
 - Kalman filter level and slope.
@@ -438,7 +457,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 62 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 63 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.

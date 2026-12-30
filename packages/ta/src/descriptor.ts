@@ -131,7 +131,9 @@ export type WhenDescriptor = {above: [string, string]} | {below: [string, string
  * A horizontal line across the indicator's pane, to read its values against: at a number, or at
  * the value of a numeric parameter (`"$key"`), so that the line follows the setting. No level is
  * made up: it is a threshold the class itself reads against, as the file builds it, or a setting
- * that an output of the file is worked against. A test fails on any other.
+ * that an output of the file is worked against. A test fails on any other but one, which it
+ * names: the half on the Hurst exponent, which is what that measure is for a series with no
+ * memory, and which nothing is read against.
  */
 export interface LevelDescriptor {
   value: number | string;

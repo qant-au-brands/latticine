@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, the linear regression channel, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, the bands about the session VWAP, the previous week and month and pivot points from either, the opening range by minutes and the breakout distance, the session volume profile, the linear regression channel, the rolling Hurst exponent, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1869,6 +1869,198 @@
       "file": "packages/ta/indicators/linreg-channel.json",
       "old": "\"pane\": \"price\"",
       "new": "\"pane\": \"separate\""
+    },
+    {
+      "name": "the deviation of a rescaled range divides by one less than the count",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "return (top - bottom) / Math.sqrt(squares / size);",
+      "new": "return (top - bottom) / Math.sqrt(squares / (size - 1));"
+    },
+    {
+      "name": "the running sum of a rescaled range is of the values and not of their distances from the mean",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    run += off;\n",
+      "new": "    run += values[i]!;\n"
+    },
+    {
+      "name": "a rescaled range takes the lowest running sum for nought",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (run > top) top = run;\n    else if (run < bottom) bottom = run;\n",
+      "new": "    if (run > top) top = run;\n"
+    },
+    {
+      "name": "a rescaled range takes the highest running sum for nought",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (run > top) top = run;\n    else if (run < bottom) bottom = run;\n",
+      "new": "    if (run < bottom) bottom = run;\n"
+    },
+    {
+      "name": "a block of equal values has a rescaled range",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "  if (same) return NaN;\n",
+      "new": ""
+    },
+    {
+      "name": "a block is all the same where its last value is its first",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (values[i] !== first) same = false;\n",
+      "new": "    same = values[i] === first;\n"
+    },
+    {
+      "name": "the rescaled range reads its block from the start of the values",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    total += values[i]!;\n",
+      "new": "    total += values[i - start]!;\n"
+    },
+    {
+      "name": "the Hurst exponent reads the changes in the input and not in its log",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "changes.push(Math.log(value / this.#before));",
+      "new": "changes.push(value / this.#before - 1);"
+    },
+    {
+      "name": "the Hurst exponent takes a period of 16",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "wholeNumber(period, 4 * SMALLEST);",
+      "new": "wholeNumber(period, 2 * SMALLEST);"
+    },
+    {
+      "name": "the Hurst exponent counts blocks of 4",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "const SMALLEST = 8;",
+      "new": "const SMALLEST = 4;"
+    },
+    {
+      "name": "a length of the Hurst exponent that does not divide is rounded up",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "size = Math.floor(size / 2)) {",
+      "new": "size = Math.ceil(size / 2)) {"
+    },
+    {
+      "name": "every block of a length is the newest one in the Hurst exponent",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "this.#ranges[k]![(newest - b * size) % this.period]!;",
+      "new": "this.#ranges[k]![newest % this.period]!;"
+    },
+    {
+      "name": "the blocks of a length are one change apart in the Hurst exponent",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "this.#ranges[k]![(newest - b * size) % this.period]!;",
+      "new": "this.#ranges[k]![(newest - b) % this.period]!;"
+    },
+    {
+      "name": "the Hurst exponent adds up the rescaled ranges of a length and does not average them",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "const y = Math.log(ranges / blocks);",
+      "new": "const y = Math.log(ranges);"
+    },
+    {
+      "name": "every length of the Hurst exponent has one block",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "      const blocks = 2 ** k;\n",
+      "new": "      const blocks = 1;\n"
+    },
+    {
+      "name": "the Hurst exponent is the slope on the length and not on its log",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "const x = Math.log(size);",
+      "new": "const x = size;"
+    },
+    {
+      "name": "the Hurst exponent is the slope of the rescaled range and not of its log",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "const y = Math.log(ranges / blocks);",
+      "new": "const y = ranges / blocks;"
+    },
+    {
+      "name": "the slope of the Hurst exponent is taken about nought and not about the mean of the lengths",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "/ (points * sumXX - sumX * sumX);",
+      "new": "/ (points * sumXX);"
+    },
+    {
+      "name": "a replaced input leaves its change in the window of the Hurst exponent",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (replace) changes.pop();\n    else if (changes.length === this.period) changes.shift();\n",
+      "new": "    if (changes.length === this.period) changes.shift();\n"
+    },
+    {
+      "name": "a replaced input is measured from itself in the Hurst exponent",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "      this.#before = this.#last;\n    }\n    this.#last = value;\n",
+      "new": "    }\n    this.#before = this.#last;\n    this.#last = value;\n"
+    },
+    {
+      "name": "a replaced input is counted as a new one by the Hurst exponent",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (!replace) {\n      this.#inputs++;\n",
+      "new": "    this.#inputs++;\n    if (!replace) {\n"
+    },
+    {
+      "name": "the first input of the Hurst exponent has a change",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    if (this.#inputs === 1) return null;\n",
+      "new": ""
+    },
+    {
+      "name": "a rescaled range is kept under the number after its own",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "const at = (this.#inputs - 1) % this.period;",
+      "new": "const at = this.#inputs % this.period;"
+    },
+    {
+      "name": "the Hurst exponent keeps the oldest block of a length and not the newest",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "rescaledRange(changes, changes.length - size, size);",
+      "new": "rescaledRange(changes, 0, size);"
+    },
+    {
+      "name": "the Hurst exponent says it needs as many inputs as its period",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "    return this.period + 1;\n",
+      "new": "    return this.period;\n"
+    },
+    {
+      "name": "the Hurst exponent has a value one change early",
+      "file": "packages/ta/src/own/Hurst.ts",
+      "old": "if (changes.length < this.period) return null;",
+      "new": "if (changes.length < this.period - 1) return null;"
+    },
+    {
+      "name": "the Hurst exponent comes at a period of 100",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"default\": 128,",
+      "new": "\"default\": 100,"
+    },
+    {
+      "name": "the period of the Hurst exponent may be 16",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"min\": 32,",
+      "new": "\"min\": 16,"
+    },
+    {
+      "name": "the period of the Hurst exponent may be 2048",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"max\": 1024",
+      "new": "\"max\": 2048"
+    },
+    {
+      "name": "the level of the Hurst exponent is off the half",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"value\": 0.5",
+      "new": "\"value\": 0.55"
+    },
+    {
+      "name": "the Hurst exponent is drawn over the price",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"pane\": \"separate\"",
+      "new": "\"pane\": \"price\""
+    },
+    {
+      "name": "the Hurst exponent is a trend indicator",
+      "file": "packages/ta/indicators/hurst.json",
+      "old": "\"group\": \"statistics\"",
+      "new": "\"group\": \"trend\""
     }
   ]
 }
