@@ -1,5 +1,5 @@
 {
-  "about": "Reading an expression, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, the least squares line, a date and time among the settings of an indicator, and the mark on a value that reads the next bar.",
+  "about": "Reading an expression, the brackets its label keeps, how deep it may go, the totals sum and count carry from bar to bar, the sums the correlations share, the least squares line, a date and time among the settings of an indicator, and the mark on a value that reads the next bar.",
   "tests": [
     "packages/research/test/expr.test.ts",
     "packages/research/test/correlation.test.ts",
@@ -537,6 +537,66 @@
       "file": "packages/research/src/frame/frame.ts",
       "old": "...indicatorColumns(rb, ref.indicators ?? [], source.calendar.timezone)]) {",
       "new": "...indicatorColumns(rb, ref.indicators ?? [], rs.calendar.timezone)]) {"
+    },
+    {
+      "name": "a label drops the brackets of its left side",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "`${held(a.label, node.left, left)} ${node.op}",
+      "new": "`${a.label} ${node.op}"
+    },
+    {
+      "name": "a label drops the brackets of its right side",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "${held(b.label, node.right, right)}`;",
+      "new": "${b.label}`;"
+    },
+    {
+      "name": "a label brackets the left of a sum that is itself a sum",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "return hold === 4 ? [5, 5] : [hold, hold + 1];",
+      "new": "return hold === 4 ? [5, 5] : [hold + 1, hold + 1];"
+    },
+    {
+      "name": "a label leaves the right of a subtraction without its brackets",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "return hold === 4 ? [5, 5] : [hold, hold + 1];",
+      "new": "return hold === 4 ? [5, 5] : [hold, hold];"
+    },
+    {
+      "name": "a label leaves a comparison inside a comparison without its brackets",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "return hold === 4 ? [5, 5] :",
+      "new": "return hold === 4 ? [4, 4] :"
+    },
+    {
+      "name": "a label leaves the left of a power without its brackets",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "if (op === '^') return [ATOM, MINUS];",
+      "new": "if (op === '^') return [MINUS, MINUS];"
+    },
+    {
+      "name": "a label brackets nothing under a leading minus",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "`-${held(v.label, node.of, MINUS)}`",
+      "new": "`-${v.label}`"
+    },
+    {
+      "name": "a label brackets nothing under not",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "`not ${held(v.label, node.of, NOT)}`",
+      "new": "`not ${v.label}`"
+    },
+    {
+      "name": "a label brackets nothing before its bars back",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "`${held(o.label, node.of, ATOM)}[${node.bars}]`",
+      "new": "`${o.label}[${node.bars}]`"
+    },
+    {
+      "name": "in a label a product holds no tighter than a sum",
+      "file": "packages/research/src/expr/evaluate.ts",
+      "old": "'*': 6, '/': 6, '%': 6,",
+      "new": "'*': 5, '/': 5, '%': 5,"
     }
   ]
 }

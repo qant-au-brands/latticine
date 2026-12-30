@@ -5,7 +5,7 @@ import {barCloses} from '../frame/time.ts';
 import {autocorrelation, concordance, covariance, distanceCorrelation, exponentialMoments, partialAutocorrelation, partialCorrelation, pearson, quadrantCorrelation, rollingKendall, spearman, trendCorrelation, xiCorrelation} from '../stats/correlation.ts';
 import {lastResidual, lineIntercept, lineSlope, orthogonalSlope, standardError} from '../stats/leastSquares.ts';
 import {rollingSum} from '../stats/numerics.ts';
-import {type Arg, ExprError, type Node, parse} from './parse.ts';
+import {type Arg, type BinaryOp, ExprError, type Node, parse} from './parse.ts';
 
 /**
  * What a series holds. Numbers are plain values; `bool` is 1 (true) or 0 (false); `reading` is
@@ -245,12 +245,12 @@ class Evaluator {
         return this.#field(node);
       case 'shift': {
         const v = this.#series(this.eval(node.of), node.at);
-        return {...v, outputs: v.outputs.map(o => ({...o, label: `${o.label}[${node.bars}]`, values: shift(o.values, node.bars)}))};
+        return {...v, outputs: v.outputs.map(o => ({...o, label: `${held(o.label, node.of, ATOM)}[${node.bars}]`, values: shift(o.values, node.bars)}))};
       }
       case 'unary': {
         const v = this.#first(this.eval(node.of), node.at);
-        if (node.op === '-') return this.#single(map1(v.values, x => -x), 'number', `-${v.label}`);
-        return this.#single(map1(v.values, x => (Number.isNaN(x) ? NaN : x ? 0 : 1)), 'bool', `not ${v.label}`);
+        if (node.op === '-') return this.#single(map1(v.values, x => -x), 'number', `-${held(v.label, node.of, MINUS)}`);
+        return this.#single(map1(v.values, x => (Number.isNaN(x) ? NaN : x ? 0 : 1)), 'bool', `not ${held(v.label, node.of, NOT)}`);
       }
       case 'binary':
         return this.#binary(node);
@@ -334,7 +334,8 @@ class Evaluator {
   #binary(node: Extract<Node, {type: 'binary'}>): Value {
     const a = this.#first(this.eval(node.left), node.left.at);
     const b = this.#first(this.eval(node.right), node.right.at);
-    const label = `${a.label} ${node.op} ${b.label}`;
+    const [left, right] = sides(node.op);
+    const label = `${held(a.label, node.left, left)} ${node.op} ${held(b.label, node.right, right)}`;
     const x = a.values;
     const y = b.values;
     const out = new Float64Array(this.#n);
@@ -647,6 +648,35 @@ class Evaluator {
 }
 
 /** A number written out, as a period must be, with or without a minus sign: its value, or NaN for anything else. */
+/*
+ * A label is read back as an expression, so it keeps the brackets its expression needs. How
+ * tightly each kind of node holds together is the order the parser reads them in: or, and, not,
+ * one comparison, sums, products, a leading minus, a power, and then a name, a number, a call or
+ * anything with [n] or a field after it.
+ */
+const HOLD: Record<BinaryOp, number> = {or: 1, and: 2, '>': 4, '>=': 4, '<': 4, '<=': 4, '==': 4, '!=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6, '^': 8};
+const NOT = 3;
+const MINUS = 7;
+const ATOM = 9;
+
+/** The label of `node`, in brackets where it holds together less tightly than `least`, the place it is put, asks. */
+function held(label: string, node: Node, least: number): string {
+  const hold = node.type === 'binary' ? HOLD[node.op] : node.type === 'unary' ? (node.op === 'not' ? NOT : MINUS) : ATOM;
+  return hold < least ? `(${label})` : label;
+}
+
+/**
+ * What the left and the right of an operator must hold together as tightly as. Sums, products,
+ * and and or group to the left, so the right side must be tighter than the operator itself. A
+ * comparison takes a sum on each side and no other comparison. A power takes a name, number or
+ * call on its left, and on its right another power or a leading minus.
+ */
+function sides(op: BinaryOp): [left: number, right: number] {
+  const hold = HOLD[op];
+  if (op === '^') return [ATOM, MINUS];
+  return hold === 4 ? [5, 5] : [hold, hold + 1];
+}
+
 function written(n: Node): number {
   return n.type === 'number' ? n.value : n.type === 'unary' && n.op === '-' && n.of.type === 'number' ? -n.of.value : NaN;
 }

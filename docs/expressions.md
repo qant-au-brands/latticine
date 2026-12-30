@@ -64,10 +64,12 @@ From loosest to tightest:
 | `-x` | a number |
 | `^` | a power, grouping to the right: `2 ^ 3 ^ 2` is 512, and `-2 ^ 2` is -4 |
 
-Brackets group as usual. True is 1 and false is 0, so a condition can be summed or multiplied.
-An unknown value (an indicator still warming up, a missing bar of another instrument) makes a
-comparison unknown, except that `unknown and false` is false and `unknown or true` is true.
-Dividing by zero, or taking a remainder by zero, is unknown.
+Brackets group as usual. The name an expression is shown under on a chart keeps the brackets it
+needs and no others, so it can be typed back in as it is: `(H - L) / 2` is shown as that, and
+`(H - L) - 1` as `H - L - 1`. True is 1 and false is 0, so a condition can be summed or
+multiplied. An unknown value (an indicator still warming up, a missing bar of another
+instrument) makes a comparison unknown, except that `unknown and false` is false and `unknown or
+true` is true. Dividing by zero, or taking a remainder by zero, is unknown.
 
 Inside a call, `name = value` names an argument when the call has one of that name
 (`MACD(slow = 30)`, `signal(long = ...)`), and is otherwise a comparison: `SMA(14, close = open)`

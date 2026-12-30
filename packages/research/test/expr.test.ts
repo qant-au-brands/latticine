@@ -57,6 +57,49 @@ describe('expressions on hand-built bars', () => {
     expect(values('not (H > 6)', ctx)).toEqual([1, 0, 1, 0, 0, 0]);
   });
 
+  it('writes a label that reads back as the expression it names, with brackets where they are needed and nowhere else', () => {
+    // An expression, and the label it is shown under. The parser groups sums and products to the
+    // left and powers to the right, and takes one comparison at a time.
+    const cases: [text: string, label: string][] = [
+      ['(H - L) / 2', '(H - L) / 2'],
+      ['H - L / 2', 'H - L / 2'],
+      ['H - (L - 1)', 'H - (L - 1)'],
+      ['(H - L) - 1', 'H - L - 1'],
+      ['H / (L * 2)', 'H / (L * 2)'],
+      ['(H * L) / 2', 'H * L / 2'],
+      ['(H + L) * (H - L)', '(H + L) * (H - L)'],
+      ['-(H + L)', '-(H + L)'],
+      ['-H + L', '-H + L'],
+      ['H * -L', 'H * -L'],
+      ['(H + L)[1]', '(H + L)[1]'],
+      ['(-H) ^ 2', '(-H) ^ 2'],
+      ['-H ^ 2', '-H ^ 2'],
+      ['2 ^ (H - L)', '2 ^ (H - L)'],
+      ['2 ^ -L', '2 ^ -L'],
+      ['(H ^ 2) ^ 2', '(H ^ 2) ^ 2'],
+      ['H ^ 2 ^ 2', 'H ^ 2 ^ 2'],
+      ['H + L > 9', 'H + L > 9'],
+      ['(H > L) == (L > 1)', '(H > L) == (L > 1)'],
+      ['H > L and L > 1 or H > 9', 'H > L and L > 1 or H > 9'],
+      ['H > L and (L > 1 or H > 9)', 'H > L and (L > 1 or H > 9)'],
+      ['(H > 6 or L > 4) and H > 5', '(H > 6 or L > 4) and H > 5'],
+      ['not (H > 6 and L > 2)', 'not (H > 6 and L > 2)'],
+      ['not H > 6', 'not H > 6'],
+      ['(not H > 6) and L > 2', 'not H > 6 and L > 2'],
+      ['SMA(2, (H + L) / 2) - (L - 1)', 'SMA(2, (H + L) / 2) - (L - 1)'],
+    ];
+    for (const [text, label] of cases) {
+      expect(evaluate(text, ctx).outputs[0]!.label, text).toBe(label);
+      // The label is the same series as what was typed, and is its own label.
+      expect(values(label, ctx), text).toEqual(values(text, ctx));
+      expect(evaluate(label, ctx).outputs[0]!.label, text).toBe(label);
+    }
+    // Brackets change what these are, so a label without them named another series.
+    expect(values('(H - L) / 2', ctx)).not.toEqual(values('H - L / 2', ctx));
+    expect(values('-(H + L)', ctx)).not.toEqual(values('-H + L', ctx));
+    expect(values('(H + L)[1]', ctx)).not.toEqual(values('H + L[1]', ctx));
+  });
+
   it('feeds one indicator into another', () => {
     // HH(2) is 7, 7, 9, 9, 10 from the second bar; its two-bar average follows a bar later.
     expect(values('SMA(2, HH(2))', ctx)).toEqual([null, null, 7, 8, 9, 9.5]);
@@ -276,6 +319,11 @@ describe('expressions on the sample data', () => {
     expect(values('ATR(XAUUSD)', ctx)).toEqual(column('XAUUSD.atr_14'));
     expect(evaluate('MACD(XAUUSD)', ctx).outputs[0]!.label).toBe('MACD(12, 26, 9, XAUUSD).macd');
     expect(() => evaluate('MACD(XAUUSD, H4)', ctx)).toThrow('must be a number written out');
+  });
+
+  it('labels the fraction of the volatility-normalised MACD with its brackets', () => {
+    const text = '(EMA(12) - EMA(26)) / ATR(26) * 100';
+    expect(evaluate(text, ctx).outputs[0]!.label).toBe(text);
   });
 
   it('reads the volatility-normalised MACD as its own fraction written out', () => {
