@@ -294,6 +294,24 @@ describe('expressions on the sample data', () => {
     expect(() => evaluate('MACD_NORM(oversold = 200)', ctx)).toThrow("Volatility-Normalised MACD's oversold (200) must be at most its overbought (150)");
   });
 
+  it('reads the ATR percentile as a count over the ATR of the chart', () => {
+    const rank = values('ATR_PERCENTILE(14, 50)', ctx);
+    const range = values('ATR(14)', ctx);
+    expect(rank.findIndex(v => v !== null)).toBe(63);
+    for (const i of [63, 64, 500, 2000, rank.length - 1]) {
+      const before = range.slice(i - 50, i) as number[];
+      expect(rank[i], `bar ${i}`).toBe((100 * before.filter(v => v < range[i]!).length) / 50);
+    }
+    expect(evaluate('ATR_PERCENTILE()', ctx).outputs.map(o => o.label)).toEqual(['', '.high', '.low'].map(key => `ATR_PERCENTILE(14, 100, 80, 20)${key}`));
+    expect(evaluate('ATR_PERCENTILE()', ctx).pane).toBe('separate');
+    // The two levels are settings, by place or by name, and are kept in order.
+    const high = values('ATR_PERCENTILE(14, 50, 90, 10).high', ctx);
+    expect(high).toEqual(rank.map(v => (v === null ? null : v > 90 ? 1 : 0)));
+    expect(high.filter(v => v === 1).length).toBeGreaterThan(0);
+    expect(values('ATR_PERCENTILE(14, 50, low = 10).low', ctx)).toEqual(rank.map(v => (v === null ? null : v < 10 ? 1 : 0)));
+    expect(() => evaluate('ATR_PERCENTILE(low = 90)', ctx)).toThrow("ATR Percentile's low (90) must be at most its high (80)");
+  });
+
   it('takes the anchor of a VWAP by its name, and a moment in quotes on the clock of the exchange', () => {
     const {t, h, l, c, d} = ctx.frame.bars;
     const typical = (i: number) => (h[i]! + l[i]! + c[i]!) / 3;
@@ -421,6 +439,7 @@ describe('expressions on the sample data', () => {
       "ANCHORED_VWAP(time, '2026-03-05 09:30', H4).upper2",
       'MACD_NORM().macd + MACD_NORM().signal + MACD_NORM().histogram + MACD_NORM().reading',
       'MACD_NORM(12, 26, 9, 26, 50, -50).overbought + MACD_NORM(12, 26, 9, 26, 50, -50).oversold',
+      'ATR_PERCENTILE(14, 50) + ATR_PERCENTILE(14, 50, 60, 40).high + ATR_PERCENTILE(14, 50, 60, 40).low',
     ];
     const full = expressions.map(e => evaluate(e, context(aud, 'H1', instruments)).outputs[0]!.values);
     const cuts = [utc(2026, 3, 6, 22, 0), utc(2026, 3, 9, 14, 30), utc(2026, 7, 15, 3, 0)];

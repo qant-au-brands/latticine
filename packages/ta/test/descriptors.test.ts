@@ -189,7 +189,7 @@ describe('indicator descriptors', () => {
     // accelerations of the Parabolic SAR, the two thresholds of every indicator that has them, and
     // the two levels of the Choppiness Index.
     expect(indicators().filter(d => d.params.some(p => p.key === 'oversold')).every(d => d.descriptor.rules?.some(r => 'atMost' in r && r.atMost.join() === 'oversold,overbought'))).toBe(true);
-    expect(rules).toBe(32);
+    expect(rules).toBe(33);
   });
 
   it('draws no line of an indicator over the price off the price scale, unless the output says so', () => {
@@ -216,7 +216,7 @@ describe('indicator descriptors', () => {
   it('names every indicator, setting and output in Title Case', () => {
     const wrong = indicators().flatMap(d => [d.name, ...d.params.map(p => p.label), ...d.outputs.map(o => o.label), ...(d.descriptor.levels ?? []).flatMap(l => l.label ?? [])].filter(text => titleCase(text) !== text).map(text => `${d.id}: ${text}`));
     expect(wrong).toEqual([]);
-    expect(indicators()).toHaveLength(161);
+    expect(indicators()).toHaveLength(162);
   });
 
   it('covers every indicator class in the vendored library, or says why not', () => {
@@ -352,7 +352,7 @@ describe('indicator descriptors', () => {
     // just there: at the number, or at the setting, which is moved off its default first. Or it
     // is a setting that an output of the file is worked against, true on one side of it.
     const set = indicators().filter(d => d.descriptor.levels);
-    expect(set).toHaveLength(26);
+    expect(set).toHaveLength(27);
     let checked = 0;
     let worked = 0;
     for (const d of set) {
@@ -377,9 +377,9 @@ describe('indicator descriptors', () => {
       }
     }
     expect(checked).toBe(48);
-    // The two levels of the Choppiness Index and the two of the volatility-normalised MACD, which
-    // their classes do not read.
-    expect(worked).toBe(4);
+    // The two levels of the Choppiness Index, of the volatility-normalised MACD and of the ATR
+    // percentile, which their classes do not read.
+    expect(worked).toBe(6);
   });
 
   it('gives RSI, Stochastic and CCI the numbers of their classes as they come, wherever the levels are set', () => {

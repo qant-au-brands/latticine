@@ -4,6 +4,7 @@ import {ATR, ElderRay, EMA, IchimokuCloud, MACD, StochasticRSI} from 'trading-si
 import {testIndicatorContract} from '../../../vendor/trading-signals/src/fixtures/testIndicatorContract.ts';
 import {
   AnchoredVWAP,
+  ATRPercentile,
   AverageRange,
   computeIndicator,
   defaultParams,
@@ -932,6 +933,15 @@ describe('anchored VWAP', () => {
   describe('with each month', () => testIndicatorContract({create: () => new AnchoredVWAP('month', 0, 1, 1, 2), inputs: inputs.slice(0, 4), divergentInput: {...candle(3), day: 20260401}}));
 });
 
+/** 120 bars that rise and fall, with ranges that change from bar to bar. */
+const R = bars(
+  Array.from({length: 120}, (_v, i) => {
+    const close = 100 + 6 * Math.sin(i / 3) + 3 * Math.sin(i * 1.7) + i * 0.05;
+    return [close - 0.4, close + 1 + (i % 3) * 0.3, close - 1.2 - (i % 4) * 0.2, close] as [number, number, number, number];
+  })
+);
+const candlesOf = (data: SessionBars) => data.t.map((_t, i) => ({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!}));
+
 describe('volatility-normalised MACD', () => {
   // Fast 2, slow 3, signal 2 and an ATR of 2. The averages of the close: fast 10, 11.33, 11.11,
   // 13.70, 13.23, 17.74, 12.58 and slow 10, 11, 11, 13, 13, 16.5, 13.25. The true ranges are 2, 3,
@@ -948,13 +958,6 @@ describe('volatility-normalised MACD', () => {
     [10, 11, 9, 10],
   ]);
   const small = {fast: 2, slow: 3, signal: 2, atr: 2};
-  const R = bars(
-    Array.from({length: 120}, (_v, i) => {
-      const close = 100 + 6 * Math.sin(i / 3) + 3 * Math.sin(i * 1.7) + i * 0.05;
-      return [close - 0.4, close + 1 + (i % 3) * 0.3, close - 1.2 - (i % 4) * 0.2, close] as [number, number, number, number];
-    })
-  );
-  const candlesOf = (data: SessionBars) => data.t.map((_t, i) => ({high: data.h[i]!, low: data.l[i]!, close: data.c[i]!}));
 
   it('gives the line, its signal and the histogram, worked by hand', () => {
     expectOutput('macd-norm', small, N, 'macd', [_, _, 400 / 81, 15200 / 783, 30400 / 4941, 968000 / 45927, -3118400 / 394389]);
@@ -1092,4 +1095,101 @@ describe('volatility-normalised MACD', () => {
   });
 
   describe('contract', () => testIndicatorContract({create: () => new NormalisedMACD(2, 3, 2, 2), inputs: candles.slice(0, 4), divergentInput: {high: 200, low: 50, close: 150}}));
+});
+
+describe('ATR percentile', () => {
+  // Every close is 10 and every bar straddles it, so a bar's true range is its high less its low:
+  // 2, 2, 6, 2, 2, 2, 10, 2, 2. The ATR of 2 begins on the second bar as the mean of the first
+  // two, 2, and then is half the one before and half the bar's range: 4, 3, 2.5, 2.25, 6.125,
+  // 4.0625, 3.03125. Against the three before it: 2.5 is above one of 2, 4, 3; 2.25 is above none
+  // of 4, 3, 2.5; 6.125 is above all three; 4.0625 is above two of 2.5, 2.25, 6.125; and 3.03125
+  // is above one of 2.25, 6.125, 4.0625.
+  const P = bars([2, 2, 6, 2, 2, 2, 10, 2, 2].map(range => [10, 10 + range / 2, 10 - range / 2, 10]));
+  const small = {period: 2, lookback: 3};
+
+  it('gives the percent of the values before it that this one is above, worked by hand', () => {
+    expectOutput('atr-percentile', small, P, 'value', [_, _, _, _, 100 / 3, 0, 100, 200 / 3, 100 / 3]);
+  });
+
+  it('marks the bars beyond its two levels, and no bar that is at one', () => {
+    // The line is 33.3, 0, 100, 66.7, 33.3.
+    expectOutput('atr-percentile', {...small, high: 60, low: 40}, P, 'high', [_, _, _, _, 0, 0, 1, 1, 0]);
+    expectOutput('atr-percentile', {...small, high: 60, low: 40}, P, 'low', [_, _, _, _, 1, 1, 0, 0, 1]);
+    expectOutput('atr-percentile', {...small, high: 100, low: 0}, P, 'high', [_, _, _, _, 0, 0, 0, 0, 0]);
+    expectOutput('atr-percentile', {...small, high: 100, low: 0}, P, 'low', [_, _, _, _, 0, 0, 0, 0, 0]);
+    // The levels move nothing else.
+    expectOutput('atr-percentile', {...small, high: 60, low: 40}, P, 'value', [_, _, _, _, 100 / 3, 0, 100, 200 / 3, 100 / 3]);
+  });
+
+  it('reads 0 where the ATR has not moved: a value the same as this one is not below it', () => {
+    const flat = bars(Array.from({length: 8}, () => [10, 11, 9, 10] as Row));
+    expectOutput('atr-percentile', small, flat, 'value', [_, _, _, _, 0, 0, 0, 0]);
+  });
+
+  it('holds to the ATR of the library, counted over again on every bar', () => {
+    const out = computeIndicator(findIndicator('atr-percentile'), {period: 14, lookback: 20}, R).value!;
+    const range = new ATR(14).updates(candlesOf(R), false);
+    for (let i = 0; i < R.t.length; i++) {
+      if (i < 13 + 20) {
+        expect(out[i], `bar ${i}`).toBeNull();
+        continue;
+      }
+      const before = range.slice(i - 20, i) as number[];
+      expect(out[i], `bar ${i}`).toBe((100 * before.filter(v => v < range[i]!).length) / 20);
+    }
+    expect(new Set(out.slice(33)).size).toBeGreaterThan(8);
+  });
+
+  it('has no value until there are as many values of the ATR before this one as it looks back over', () => {
+    expect(computeIndicator(findIndicator('atr-percentile'), {}, R).value!.findIndex(v => v !== null)).toBe(113);
+    expect(new ATRPercentile(14, 100).getRequiredInputs()).toBe(114);
+    expect(new ATRPercentile(5, 30).getRequiredInputs()).toBe(35);
+  });
+
+  it('is as it was where every bar is replaced twice', () => {
+    const added = new ATRPercentile(3, 5);
+    const replaced = new ATRPercentile(3, 5);
+    candlesOf(R).forEach((candle, i) => {
+      const expected = added.add(candle);
+      replaced.add({high: candle.high + 3, low: candle.low - 2, close: candle.close + 1});
+      replaced.replace({high: candle.high, low: candle.low - 5, close: candle.low});
+      expect(replaced.replace(candle), `bar ${i}`).toEqual(expected);
+    });
+  });
+
+  it('refuses a lookback that is not a whole number of at least 1', () => {
+    expect(() => new ATRPercentile(14, 0)).toThrow('the lookback must be a whole number of at least 1, not 0');
+    expect(() => new ATRPercentile(14, 2.5)).toThrow('the lookback must be a whole number of at least 1, not 2.5');
+  });
+
+  it('is drawn in a pane of its own, with a level at each of its two ends and an output for each', () => {
+    const def = findIndicator('atr-percentile');
+    expect(def.descriptor.class).toBe('ATRPercentile');
+    expect([def.name, def.group, def.pane]).toEqual(['ATR Percentile', 'volatility', 'separate']);
+    expect(def.params.map(p => [p.key, p.label, p.default])).toEqual([
+      ['period', 'Period', 14],
+      ['lookback', 'Lookback', 100],
+      ['high', 'High', 80],
+      ['low', 'Low', 20],
+    ]);
+    expect(def.params.map(p => (p.type === 'integer' || p.type === 'number' ? [p.min, p.max] : null))).toEqual([
+      [1, 1000],
+      [1, 1000],
+      [0, 100],
+      [0, 100],
+    ]);
+    expect(def.outputs.map(o => [o.key, o.label, o.kind])).toEqual([
+      ['value', 'ATR Percentile', 'number'],
+      ['high', 'High', 'bool'],
+      ['low', 'Low', 'bool'],
+    ]);
+    expect(def.descriptor.levels).toEqual([
+      {value: '$high', label: 'High'},
+      {value: '$low', label: 'Low'},
+    ]);
+    expect(() => computeIndicator(def, {low: 90}, P)).toThrow("ATR Percentile's low (90) must be at most its high (80)");
+  });
+
+  // The last of the six bars reads 50, and the bar put in its place first reads 100.
+  describe('contract', () => testIndicatorContract({create: () => new ATRPercentile(2, 2), inputs: candles, divergentInput: {high: 200, low: 50, close: 150}}));
 });

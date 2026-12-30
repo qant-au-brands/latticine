@@ -1,5 +1,5 @@
 {
-  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, and what a damaged or unusable indicator file is told.",
+  "about": "Our own indicators and the indicator files: a flat window, the first day of the day-based indicators, the lines of Stochastic RSI, the average of the Elder Ray Index, an output with a pane of its own or drawn over the price from one, the orders two settings must keep, an output worked from another output, a line drawn ahead of its bar or behind it, a fill in two tones, an output kept off the chart, the Ichimoku Cloud in full, a setting that is a date and time and the instant its clock shows it, the time of each bar, the anchored VWAP from each of its anchors and its bands, the volatility-normalised MACD, the ATR percentile, and what a damaged or unusable indicator file is told.",
   "tests": [
     "packages/ta/test/own.test.ts",
     "packages/ta/test/ta.test.ts",
@@ -1239,6 +1239,102 @@
       "file": "packages/ta/indicators/macd-norm.json",
       "old": "  \"rules\": [\n    {\n      \"atMost\": [\n        \"oversold\",\n        \"overbought\"\n      ]\n    }\n  ],\n",
       "new": ""
+    },
+    {
+      "name": "the ATR percentile counts a value the same as this one as below it",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "if (kept[i]! < range) below++;",
+      "new": "if (kept[i]! <= range) below++;"
+    },
+    {
+      "name": "the ATR percentile counts the values above this one",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "if (kept[i]! < range) below++;",
+      "new": "if (kept[i]! > range) below++;"
+    },
+    {
+      "name": "the ATR percentile looks back from this bar's own value, and not from the one before",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "for (let i = 0; i < this.lookback; i++)",
+      "new": "for (let i = 1; i <= this.lookback; i++)"
+    },
+    {
+      "name": "the ATR percentile is a share of one more than its lookback",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "return this.setResult((100 * below) / this.lookback, replace);",
+      "new": "return this.setResult((100 * below) / (this.lookback + 1), replace);"
+    },
+    {
+      "name": "the ATR percentile is out of 1, not 100",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "return this.setResult((100 * below) / this.lookback, replace);",
+      "new": "return this.setResult(below / this.lookback, replace);"
+    },
+    {
+      "name": "the ATR percentile has a value one bar early",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "if (kept.length <= this.lookback) return null;",
+      "new": "if (kept.length < this.lookback) return null;"
+    },
+    {
+      "name": "the ATR percentile keeps one value too few to look back over",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "else if (kept.length > this.lookback) kept.shift();",
+      "new": "else if (kept.length >= this.lookback) kept.shift();"
+    },
+    {
+      "name": "a replaced bar of the ATR percentile leaves its value among those before",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "    if (replace && kept.length > 0) kept.pop();\n    else if (kept.length > this.lookback) kept.shift();\n",
+      "new": "    if (kept.length > this.lookback) kept.shift();\n"
+    },
+    {
+      "name": "the ATR percentile says it needs only the bars of its ATR",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "return this.#range.getRequiredInputs() + this.lookback;",
+      "new": "return this.#range.getRequiredInputs();"
+    },
+    {
+      "name": "the ATR percentile takes any number for its lookback",
+      "file": "packages/ta/src/own/ATRPercentile.ts",
+      "old": "    wholeNumber(lookback, 1, 'the lookback');\n",
+      "new": ""
+    },
+    {
+      "name": "the ATR percentile is built with its lookback for its period",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "\"$period\",\n    \"$lookback\"",
+      "new": "\"$lookback\",\n    \"$period\""
+    },
+    {
+      "name": "the high output of the ATR percentile is read against its low setting",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "\"value\",\n          \"$high\"",
+      "new": "\"value\",\n          \"$low\""
+    },
+    {
+      "name": "the low output of the ATR percentile is true above its level",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "\"below\": [\n          \"value\",",
+      "new": "\"above\": [\n          \"value\","
+    },
+    {
+      "name": "the high level of the ATR percentile is drawn at its low setting",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "\"value\": \"$high\",",
+      "new": "\"value\": \"$low\","
+    },
+    {
+      "name": "the ATR percentile lets its low level be above its high one",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "  \"rules\": [\n    {\n      \"atMost\": [\n        \"low\",\n        \"high\"\n      ]\n    }\n  ],\n",
+      "new": ""
+    },
+    {
+      "name": "the lookback of the ATR percentile runs to ten thousand",
+      "file": "packages/ta/indicators/atr-percentile.json",
+      "old": "\"label\": \"Lookback\",\n      \"type\": \"integer\",\n      \"default\": 100,\n      \"min\": 1,\n      \"max\": 1000",
+      "new": "\"label\": \"Lookback\",\n      \"type\": \"integer\",\n      \"default\": 100,\n      \"min\": 1,\n      \"max\": 10000"
     }
   ]
 }

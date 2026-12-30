@@ -1,0 +1,95 @@
+{
+  "$schema": "../../../schemas/indicator.schema.json",
+  "id": "atr-percentile",
+  "name": "ATR Percentile",
+  "group": "volatility",
+  "class": "ATRPercentile",
+  "pane": "separate",
+  "description": "Where the average true range stands against its own recent past: of the last Lookback values of the ATR before this bar's, the percent that this bar's is above, from 0 to 100. A value the same as this bar's is not below it. No value until there are Lookback values before this one.",
+  "params": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "integer",
+      "default": 14,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "lookback",
+      "label": "Lookback",
+      "type": "integer",
+      "default": 100,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "high",
+      "label": "High",
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "low",
+      "label": "Low",
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "rules": [
+    {
+      "atMost": [
+        "low",
+        "high"
+      ]
+    }
+  ],
+  "construct": [
+    "$period",
+    "$lookback"
+  ],
+  "outputs": [
+    {
+      "key": "value",
+      "label": "ATR Percentile"
+    },
+    {
+      "key": "high",
+      "label": "High",
+      "kind": "bool",
+      "when": {
+        "above": [
+          "value",
+          "$high"
+        ]
+      }
+    },
+    {
+      "key": "low",
+      "label": "Low",
+      "kind": "bool",
+      "when": {
+        "below": [
+          "value",
+          "$low"
+        ]
+      }
+    }
+  ],
+  "levels": [
+    {
+      "value": "$high",
+      "label": "High"
+    },
+    {
+      "value": "$low",
+      "label": "Low"
+    }
+  ]
+}

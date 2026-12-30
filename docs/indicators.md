@@ -5,10 +5,10 @@ to come. Writing indicators into conditions and signals is in [expressions.md](e
 
 ## What There Is
 
-**161 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
-JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (26),
+**162 indicators**, every one in the chart's picker, in frames and in expressions. Each is a
+JSON file in `packages/ta/indicators/`, grouped as trend (45), momentum (52), volatility (27),
 volume (15), price action (11), statistics (7) and session (5). 128 are the vendored library's
-classes and 33 are our own. Every indicator the library has is here. Four of its classes have no
+classes and 34 are our own. Every indicator the library has is here. Four of its classes have no
 file of their own: `Period`, a rolling window helper that `highest` and `lowest` already cover;
 `StochasticRSI` and `ElderRay`, which run inside our own `StochasticRSILines` and
 `ElderRayLines` so that what each works out and keeps to itself can be shown, the %K and %D
@@ -67,6 +67,13 @@ see [expressions.md](expressions.md#how-much-work-one-expression-may-ask-for).
   reading is the line against its signal, and neither on a bar where the two are the same, which
   is where the library's MACD reads bearish. In an expression: `MACD_NORM()`, `MACD_NORM(12, 26,
   9, 26).histogram`, `MACD_NORM(overbought = 100).overbought`.
+- `ATRPercentile`: where the average true range stands against its own recent past. Of the last
+  Lookback values of the ATR before this bar's, it is the percent that this bar's is above, from
+  0 to 100, and there is no value until there are that many before it. A value the same as this
+  bar's is not below it, so an ATR that has not moved reads 0; `PERCENTILE_RANK(100, ATR(14))`
+  counts such a value as half. It runs the library's ATR as it is. The High and Low settings (80
+  and 20) are drawn as levels, with a true or false output for each side. In an expression:
+  `ATR_PERCENTILE()`, `ATR_PERCENTILE(14, 250)`, `ATR_PERCENTILE(14, 100, 90, 10).high`.
 - `IchimokuLines`: the Ichimoku Cloud in full. The library's class gives its four lines as they
   are worked at each bar and leaves the rest to a chart, so this one runs it and adds the
   lagging span (the close), the cloud under each bar (`cloudA` and `cloudB`, the two spans of
@@ -98,8 +105,9 @@ beside its line: `choppy`, true while the index is above its Choppy setting (61.
 levels across its pane, and `CHOP(14, 55, 45).choppy` reads the index against 55. The
 volatility-normalised MACD has two the same way: `overbought`, true while its line is above its
 Overbought setting (150), and `oversold`, true while it is below its Oversold setting (-150).
-The Squeeze has `fired`, labelled Released: true on the first bar that is no longer squeezed
-after a squeezed one, which is the bar the squeeze releases, and false on every other bar.
+The ATR percentile has `high` and `low`, against its High and Low settings (80 and 20). The
+Squeeze has `fired`, labelled Released: true on the first bar that is no longer squeezed after a
+squeezed one, which is the bar the squeeze releases, and false on every other bar.
 
 **Late confirmation.** Swing highs and lows, the higher-low trail, the sequential count and the
 zigzag only give a value on the bar where a pivot or count is confirmed, which is some bars after
@@ -220,12 +228,11 @@ as it is read, so none of these waits for the first chart that asks for the indi
   of that numeric parameter, so the line follows the setting, and `{"value": 70, "label":
   "Overbought"}` is at a number. No threshold is made up: a level is one the class itself reads
   against as the file builds it, so that its reading changes there, or a setting that an output
-  of the file is worked against with `when`. A test fails on any other. Today 26 indicators have
-  levels: 24 at their overbought and oversold settings, which the class is built with; the
-  Choppiness Index at its Choppy and Trending settings (61.8 and 38.2), which its `choppy` and
-  `trending` outputs are worked against; and the volatility-normalised MACD at its Overbought
-  and Oversold settings (150 and -150), which its `overbought` and `oversold` outputs are worked
-  against. None is at a number.
+  of the file is worked against with `when`. A test fails on any other. Today 27 indicators have
+  levels: 24 at their overbought and oversold settings, which the class is built with, and three
+  at settings that outputs of the file are worked against. Those are the Choppiness Index at
+  Choppy and Trending (61.8 and 38.2), the volatility-normalised MACD at Overbought and Oversold
+  (150 and -150), and the ATR percentile at High and Low (80 and 20). None is at a number.
 - `fills`: optional, the shading between two lines of the indicator: `{"between": ["upper",
   "lower"]}` names the keys of two outputs. Both are numbers and both are drawn in the same
   pane, over the price or below it. The shading runs from the first down to the second, in the
@@ -392,7 +399,7 @@ simulator must still fill on real prices.
 
 - **Multi-output readings.** An indicator with several outputs gives one reading; a reading per
   output (for example the upper band's) would need its own descriptor field.
-- **Readings for the 57 without one.** For example ADX above a level, or ATR rising. An
+- **Readings for the 58 without one.** For example ADX above a level, or ATR rising. An
   expression covers them today: `ADX(14) > 25`, `ATR(14) > ATR(14)[1]`.
 - **Known values.** The registry tests check shapes and ranges, not values. The library's own
   known-value tests are not run here; our own classes have known-value tests.
